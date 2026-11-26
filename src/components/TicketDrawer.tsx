@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Badge,
   Box,
@@ -10,17 +10,19 @@ import {
   HStack,
   IconButton,
   Input,
-  Link,
   Menu,
   NativeSelect,
   Portal,
   Separator,
+  Spinner,
   Stack,
   Tabs,
   Text,
   Textarea,
 } from '@chakra-ui/react';
 import {
+  LuCircleX,
+  LuGitPullRequest,
   LuSparkles,
   LuUndo2,
   LuCircleCheck,
@@ -60,6 +62,68 @@ const CI_LABEL = {
   success: 'CI ok',
   failure: 'CI epäonnistui',
 } as const;
+
+const CI_ICON = {
+  none: null,
+  pending: <Spinner size="xs" />,
+  success: <LuCircleCheck />,
+  failure: <LuCircleX />,
+} as const;
+
+const CI_COLOR = {
+  none: 'gray',
+  pending: 'yellow',
+  success: 'green',
+  failure: 'red',
+} as const;
+
+/** Status, priority and PR/CI as one row of matching chips. */
+function TicketMeta({ ticket, queued }: { ticket: Ticket; queued: boolean }) {
+  const status = queued ? 'Jonossa' : STATUS_LABEL[ticket.status];
+  const color = queued ? 'cyan' : STATUS_COLOR[ticket.status];
+  return (
+    <HStack gap={1.5} flexWrap="wrap">
+      <Badge size="md" variant="subtle" colorPalette={color} gap={1.5}>
+        <Box boxSize="6px" borderRadius="full" bg={`${color}.solid`} />
+        {status}
+      </Badge>
+      {ticket.priority !== 'normal' ? (
+        <Badge
+          size="md"
+          variant="subtle"
+          colorPalette={ticket.priority === 'high' ? 'red' : 'gray'}
+        >
+          {ticket.priority === 'high' ? 'Kiireellinen' : 'Matala prioriteetti'}
+        </Badge>
+      ) : null}
+      {ticket.prUrl && ticket.prNumber ? (
+        <Badge
+          asChild
+          size="md"
+          variant="subtle"
+          colorPalette={CI_COLOR[ticket.ciState]}
+          gap={1.5}
+          title={`${CI_LABEL[ticket.ciState]} – avaa GitHubissa`}
+          _hover={{ textDecoration: 'underline' }}
+        >
+          <a href={ticket.prUrl} target="_blank" rel="noreferrer">
+            <LuGitPullRequest />
+            PR #{ticket.prNumber}
+            {CI_ICON[ticket.ciState] ? (
+              <>
+                <Box as="span" opacity={0.5}>
+                  ·
+                </Box>
+                {CI_ICON[ticket.ciState]}
+                {CI_LABEL[ticket.ciState]}
+              </>
+            ) : null}
+          </a>
+        </Badge>
+      ) : null}
+    </HStack>
+  );
+}
 
 const AUTHOR_LABEL = {
   user: 'Sinä',
@@ -397,6 +461,7 @@ export function TicketDrawer({
   const [editing, setEditing] = useState(false);
   const [action, setAction] = useState<string | null>(null);
   const [tab, setTab] = useState('details');
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const run = async (
     name: string,
@@ -464,6 +529,7 @@ export function TicketDrawer({
   return (
     <Drawer.Root
       open={ticket !== null}
+      initialFocusEl={() => contentRef.current}
       onOpenChange={e => {
         if (!e.open) {
           setEditing(false);
@@ -478,6 +544,9 @@ export function TicketDrawer({
         <Drawer.Backdrop />
         <Drawer.Positioner>
           <Drawer.Content
+            ref={contentRef}
+            tabIndex={-1}
+            outline="none"
             borderTopRadius={{ base: '2xl', md: 0 }}
             maxH={{ base: '94dvh', md: '100dvh' }}
             pb="env(safe-area-inset-bottom)"
@@ -486,51 +555,7 @@ export function TicketDrawer({
               <>
                 <Drawer.Header pr={12}>
                   <Stack gap={2}>
-                    <HStack gap={2} flexWrap="wrap">
-                      <Badge
-                        colorPalette={
-                          queued ? 'cyan' : STATUS_COLOR[ticket.status]
-                        }
-                      >
-                        {queued ? 'Jonossa' : STATUS_LABEL[ticket.status]}
-                      </Badge>
-                      {ticket.priority !== 'normal' ? (
-                        <Badge
-                          variant="outline"
-                          colorPalette={
-                            ticket.priority === 'high' ? 'red' : 'gray'
-                          }
-                        >
-                          {ticket.priority === 'high'
-                            ? 'Kiireellinen'
-                            : 'Matala prioriteetti'}
-                        </Badge>
-                      ) : null}
-                      {ticket.prUrl ? (
-                        <Link
-                          href={ticket.prUrl}
-                          target="_blank"
-                          fontSize="sm"
-                          color="purple.fg"
-                        >
-                          PR #{ticket.prNumber} <LuExternalLink />
-                        </Link>
-                      ) : null}
-                      {ticket.prNumber ? (
-                        <Badge
-                          variant="outline"
-                          colorPalette={
-                            ticket.ciState === 'failure'
-                              ? 'red'
-                              : ticket.ciState === 'success'
-                                ? 'green'
-                                : 'gray'
-                          }
-                        >
-                          {CI_LABEL[ticket.ciState]}
-                        </Badge>
-                      ) : null}
-                    </HStack>
+                    <TicketMeta ticket={ticket} queued={queued} />
                     <Drawer.Title fontSize="lg" lineHeight="1.35">
                       {ticket.title}
                     </Drawer.Title>
