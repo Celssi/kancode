@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   Button,
   HStack,
@@ -17,6 +23,12 @@ import { createTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AppDialog } from '@/components/ui/app-dialog';
+import { imageFiles, uploadAttachment } from '@/lib/attachments';
+import {
+  AddImagesButton,
+  PasteHint,
+  PendingImages,
+} from '@/components/Attachments';
 
 type Target = 'backlog' | 'todo';
 
@@ -42,6 +54,32 @@ export function NewTicketDialog({
   const [target, setTarget] = useState<Target>('backlog');
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [images, setImages] = useState<{ file: File; url: string }[]>([]);
+
+  const addImages = (files: File[]) =>
+    setImages(list => [
+      ...list,
+      ...files.map(file => ({ file, url: URL.createObjectURL(file) })),
+    ]);
+  const removeImage = (index: number) =>
+    setImages(list => {
+      URL.revokeObjectURL(list[index].url);
+      return list.filter((_, i) => i !== index);
+    });
+
+  const onPaste = (e: ClipboardEvent) => {
+    const { files } = imageFiles(e.clipboardData?.files);
+    if (files.length) {
+      e.preventDefault();
+      addImages(files);
+    }
+  };
+  const onDrop = (e: DragEvent) => {
+    const { files, rejected } = imageFiles(e.dataTransfer?.files);
+    if (files.length || rejected) e.preventDefault();
+    if (rejected) toaster.warning({ title: 'Vain kuvat, max 10 Mt' });
+    if (files.length) addImages(files);
+  };
 
   useEffect(() => {
     if (status) setTarget(status);
@@ -82,7 +120,10 @@ export function NewTicketDialog({
         priority: draft.priority,
         status: 'backlog',
       });
+      for (const image of images) await uploadAttachment(id, image.file);
       if (target === 'todo') await api(`/api/tickets/${id}/start`, {});
+      images.forEach(image => URL.revokeObjectURL(image.url));
+      setImages([]);
       setDraft(EMPTY);
       setBeforeRefine(null);
       onClose();
@@ -139,7 +180,13 @@ export function NewTicketDialog({
         </HStack>
       }
     >
-      <Stack gap={3} onKeyDown={onKeyDown}>
+      <Stack
+        gap={3}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        onDragOver={e => e.preventDefault()}
+        onDrop={onDrop}
+      >
         <Input
           autoFocus
           size="lg"
@@ -184,17 +231,22 @@ export function NewTicketDialog({
               </Button>
             ) : null}
           </HStack>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={refine}
-            loading={refining}
-            loadingText="Claude hioo…"
-            disabled={!draft.title.trim()}
-          >
-            <LuSparkles /> Hio Claudella
-          </Button>
+          <HStack gap={2}>
+            <AddImagesButton onFiles={addImages}>Kuva</AddImagesButton>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={refine}
+              loading={refining}
+              loadingText="Claude hioo…"
+              disabled={!draft.title.trim()}
+            >
+              <LuSparkles /> Hio Claudella
+            </Button>
+          </HStack>
         </HStack>
+        <PendingImages files={images} onRemove={removeImage} />
+        {images.length === 0 ? <PasteHint /> : null}
         <Stack gap={1.5} pt={1}>
           <Text fontSize="xs" fontWeight="medium" color="fg.muted">
             Sarake

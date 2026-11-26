@@ -44,6 +44,12 @@ import {
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { Markdown } from '@/components/Markdown';
+import { AddImagesButton, TicketImages } from '@/components/Attachments';
+import {
+  deleteAttachment,
+  imageFiles,
+  uploadAttachment,
+} from '@/lib/attachments';
 import { RunLog } from '@/components/RunLog';
 
 const AUTHOR_LABEL = {
@@ -132,6 +138,78 @@ function Comments({ ticket }: { ticket: Ticket }) {
           {ticket.status === 'needs_input' ? 'Vastaa ja jatka' : 'Lähetä'}
         </Button>
       </Stack>
+    </Stack>
+  );
+}
+
+function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
+  const [uploading, setUploading] = useState(0);
+  const attachments = ticket.attachments ?? [];
+
+  const upload = async (files: File[]) => {
+    setUploading(n => n + files.length);
+    for (const file of files) {
+      try {
+        await uploadAttachment(ticket.id, file);
+      } catch (error) {
+        toaster.error({
+          title: 'Kuvan lataus epäonnistui',
+          description: error instanceof Error ? error.message : undefined,
+        });
+      } finally {
+        setUploading(n => n - 1);
+      }
+    }
+  };
+
+  return (
+    <Stack
+      gap={2}
+      mt={6}
+      onPaste={e => {
+        const { files } = imageFiles(e.clipboardData?.files);
+        if (files.length && !locked) {
+          e.preventDefault();
+          void upload(files);
+        }
+      }}
+      onDragOver={e => e.preventDefault()}
+      onDrop={e => {
+        const { files } = imageFiles(e.dataTransfer?.files);
+        if (files.length && !locked) {
+          e.preventDefault();
+          void upload(files);
+        }
+      }}
+    >
+      <HStack justify="space-between">
+        <Text fontSize="sm" fontWeight="semibold">
+          Kuvat {attachments.length ? `(${attachments.length})` : ''}
+        </Text>
+        {!locked ? (
+          <AddImagesButton onFiles={files => void upload(files)} />
+        ) : null}
+      </HStack>
+      <TicketImages
+        ticketId={ticket.id}
+        attachments={attachments}
+        uploading={uploading}
+        onRemove={
+          locked
+            ? undefined
+            : attachment => {
+                if (window.confirm('Poistetaanko kuva?')) {
+                  void deleteAttachment(ticket.id, attachment.id);
+                }
+              }
+        }
+      />
+      {attachments.length === 0 && uploading === 0 ? (
+        <Text fontSize="xs" color="fg.subtle">
+          Kuvakaappaukset ja luonnokset auttavat agenttia. Liitä kuva
+          leikepöydältä tai raahaa se tähän.
+        </Text>
+      ) : null}
     </Stack>
   );
 }
@@ -493,6 +571,11 @@ export function TicketDrawer({
                               onClick={async () => {
                                 if (!window.confirm('Poistetaanko tiketti?'))
                                   return;
+                                await Promise.all(
+                                  (ticket.attachments ?? []).map(a =>
+                                    deleteAttachment(ticket.id, a.id)
+                                  )
+                                );
                                 await deleteTicket(ticket.id);
                                 onClose();
                               }}
@@ -539,6 +622,7 @@ export function TicketDrawer({
                           Ei kuvausta.
                         </Text>
                       )}
+                      <Images ticket={ticket} locked={active} />
                       <Separator my={6} />
                       <HStack
                         justify="space-between"

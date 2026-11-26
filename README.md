@@ -14,7 +14,7 @@ cp .env.example .env.local   # täytä arvot
 npm run dev
 ```
 
-Paikallinen palvelin käyttää Firestorea ja Cloud Run Jobia application default -tunnuksilla (`gcloud auth application-default login`).
+Paikallinen palvelin käyttää Firestorea, Cloud Storagea ja Cloud Run Jobia application default -tunnuksilla. ADC-tilillä pitää olla oikeudet projekteihin `kancode-celssi` (Firestore) ja `celssi` (bucket `kancode-attachments`, job `kancode-runner`), muuten API-reitit palauttavat PERMISSION_DENIED.
 
 Runnerin voi ajaa paikallisesti yhdelle ajolle:
 

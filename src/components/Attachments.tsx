@@ -1,0 +1,220 @@
+'use client';
+
+import { useRef, useState, type ReactNode } from 'react';
+import {
+  Box,
+  Button,
+  CloseButton,
+  Dialog,
+  Flex,
+  IconButton,
+  Image,
+  Portal,
+  SimpleGrid,
+  Spinner,
+  Text,
+} from '@chakra-ui/react';
+import { LuImagePlus, LuX } from 'react-icons/lu';
+import type { TicketAttachment } from '@shared/types';
+import { imageFiles, useAttachmentUrl } from '@/lib/attachments';
+import { toaster } from '@/components/ui/toaster-instance';
+
+function Thumb({
+  src,
+  alt,
+  onOpen,
+  onRemove,
+}: {
+  src: string | null;
+  alt: string;
+  onOpen?: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <Box
+      position="relative"
+      aspectRatio={4 / 3}
+      borderRadius="lg"
+      overflow="hidden"
+      borderWidth="1px"
+      borderColor="border"
+      bg="bg.muted"
+    >
+      {src ? (
+        <Image
+          src={src}
+          alt={alt}
+          w="full"
+          h="full"
+          objectFit="cover"
+          cursor={onOpen ? 'zoom-in' : undefined}
+          onClick={onOpen}
+        />
+      ) : (
+        <Flex h="full" align="center" justify="center">
+          <Spinner size="sm" />
+        </Flex>
+      )}
+      {onRemove ? (
+        <IconButton
+          aria-label={`Poista ${alt}`}
+          size="2xs"
+          variant="solid"
+          colorPalette="gray"
+          position="absolute"
+          top={1}
+          right={1}
+          borderRadius="full"
+          onClick={onRemove}
+        >
+          <LuX />
+        </IconButton>
+      ) : null}
+    </Box>
+  );
+}
+
+function StoredThumb({
+  ticketId,
+  attachment,
+  onOpen,
+  onRemove,
+}: {
+  ticketId: string;
+  attachment: TicketAttachment;
+  onOpen: (src: string) => void;
+  onRemove?: () => void;
+}) {
+  const src = useAttachmentUrl(ticketId, attachment.id);
+  return (
+    <Thumb
+      src={src}
+      alt={attachment.name}
+      onOpen={src ? () => onOpen(src) : undefined}
+      onRemove={onRemove}
+    />
+  );
+}
+
+/** Full-size image viewer. */
+function Lightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
+  return (
+    <Dialog.Root open={src !== null} onOpenChange={e => !e.open && onClose()} size="cover" placement="center">
+      <Portal>
+        <Dialog.Backdrop bg="blackAlpha.800" />
+        <Dialog.Positioner>
+          <Dialog.Content bg="transparent" shadow="none" alignItems="center" justifyContent="center" onClick={onClose}>
+            {src ? <Image src={src} alt="" maxH="90dvh" maxW="95vw" objectFit="contain" borderRadius="md" /> : null}
+            <Dialog.CloseTrigger asChild>
+              <CloseButton size="sm" variant="solid" />
+            </Dialog.CloseTrigger>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  );
+}
+
+/** Button + hidden file input that reports picked images. */
+export function AddImagesButton({
+  onFiles,
+  children,
+  loading,
+}: {
+  onFiles: (files: File[]) => void;
+  children?: ReactNode;
+  loading?: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => input.current?.click()} loading={loading}>
+        <LuImagePlus /> {children ?? 'Lisää kuva'}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        multiple
+        hidden
+        onChange={e => {
+          const { files, rejected } = imageFiles(e.target.files);
+          if (rejected) toaster.warning({ title: 'Vain kuvat, max 10 Mt' });
+          if (files.length) onFiles(files);
+          e.target.value = '';
+        }}
+      />
+    </>
+  );
+}
+
+/** Thumbnails for images not uploaded yet (new ticket dialog). */
+export function PendingImages({
+  files,
+  onRemove,
+}: {
+  files: { file: File; url: string }[];
+  onRemove: (index: number) => void;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (files.length === 0) return null;
+  return (
+    <>
+      <SimpleGrid columns={{ base: 3, md: 4 }} gap={2}>
+        {files.map((item, index) => (
+          <Thumb
+            key={item.url}
+            src={item.url}
+            alt={item.file.name}
+            onOpen={() => setOpen(item.url)}
+            onRemove={() => onRemove(index)}
+          />
+        ))}
+      </SimpleGrid>
+      <Lightbox src={open} onClose={() => setOpen(null)} />
+    </>
+  );
+}
+
+/** A ticket's stored images. */
+export function TicketImages({
+  ticketId,
+  attachments,
+  onRemove,
+  uploading,
+}: {
+  ticketId: string;
+  attachments: TicketAttachment[];
+  onRemove?: (attachment: TicketAttachment) => void;
+  uploading: number;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (attachments.length === 0 && uploading === 0) return null;
+  return (
+    <>
+      <SimpleGrid columns={{ base: 3, md: 4 }} gap={2}>
+        {attachments.map(attachment => (
+          <StoredThumb
+            key={attachment.id}
+            ticketId={ticketId}
+            attachment={attachment}
+            onOpen={setOpen}
+            onRemove={onRemove ? () => onRemove(attachment) : undefined}
+          />
+        ))}
+        {Array.from({ length: uploading }, (_, i) => (
+          <Thumb key={`up-${i}`} src={null} alt="Ladataan" />
+        ))}
+      </SimpleGrid>
+      <Lightbox src={open} onClose={() => setOpen(null)} />
+    </>
+  );
+}
+
+export function PasteHint() {
+  return (
+    <Text fontSize="xs" color="fg.subtle">
+      Voit myös liittää kuvakaappauksen leikepöydältä tai raahata kuvan tähän.
+    </Text>
+  );
+}

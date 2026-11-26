@@ -6,6 +6,7 @@ import {
   LuCircleAlert,
   LuClock,
   LuGitPullRequest,
+  LuImage,
   LuMessageCircleQuestion,
 } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
@@ -117,6 +118,11 @@ export function TicketCard({
             <LuGitPullRequest /> #{ticket.prNumber}
             {ticket.ciState === 'pending' ? <Spinner size="xs" /> : null}
           </Badge>
+        ) : null}
+        {ticket.attachments?.length ? (
+          <HStack gap={1} color="fg.muted" fontSize="xs">
+            <LuImage /> {ticket.attachments.length}
+          </HStack>
         ) : null}
         <Text fontSize="xs" color="fg.subtle" ms="auto">
           {timeAgo(ticket.updatedAt)}

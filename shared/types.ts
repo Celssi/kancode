@@ -37,6 +37,20 @@ export type Priority = 'low' | 'normal' | 'high';
 
 export type CiState = 'none' | 'pending' | 'success' | 'failure';
 
+export interface TicketAttachment {
+  id: string;
+  name: string;
+  contentType: string;
+  size: number;
+  /** Object path in the attachments bucket. */
+  path: string;
+  createdAt: number;
+}
+
+export const ATTACHMENT_BUCKET = 'kancode-attachments';
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
 export interface Ticket {
   id: string;
   projectId: string;
@@ -53,6 +67,8 @@ export interface Ticket {
   /** Runs started for this ticket, fix-CI runs included. */
   attempts: number;
   currentRunId: string | null;
+  /** Images attached by the user (screenshots, mockups). */
+  attachments?: TicketAttachment[];
   createdAt: number;
   updatedAt: number;
 }

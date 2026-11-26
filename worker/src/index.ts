@@ -1,11 +1,18 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { JobsClient } from '@google-cloud/run';
+import { Storage } from '@google-cloud/storage';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
 import { addComment, evaluateTicketCi } from '../../shared/flow.ts';
 import { installationOctokit, installationToken, splitRepo } from '../../shared/github.ts';
-import { branchName, type Project, type Run, type Ticket } from '../../shared/types.ts';
+import {
+  ATTACHMENT_BUCKET,
+  branchName,
+  type Project,
+  type Run,
+  type Ticket,
+} from '../../shared/types.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import { EventLog } from './events.ts';
 import { must, sh } from './shell.ts';
@@ -32,12 +39,41 @@ async function startJob(runId: string): Promise<string | null> {
   return (operation.metadata as { name?: string } | undefined)?.name ?? null;
 }
 
-function ticketPrompt(ticket: Ticket, project: Project, run: Run, setupLog: string): string {
+/** Downloads the ticket's images next to (not inside) the repository. */
+async function downloadAttachments(ticket: Ticket): Promise<string[]> {
+  const attachments = ticket.attachments ?? [];
+  if (attachments.length === 0) return [];
+  const dir = `${WORKDIR}/../attachments`;
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  const bucket = new Storage().bucket(ATTACHMENT_BUCKET);
+  const paths: string[] = [];
+  for (const [index, attachment] of attachments.entries()) {
+    const ext = attachment.path.split('.').pop() ?? 'png';
+    const target = `${dir}/${index + 1}-${attachment.id.slice(0, 8)}.${ext}`;
+    await bucket.file(attachment.path).download({ destination: target });
+    paths.push(target);
+  }
+  return paths;
+}
+
+function ticketPrompt(
+  ticket: Ticket,
+  project: Project,
+  run: Run,
+  setupLog: string,
+  images: string[]
+): string {
   const parts = [
     `# Ticket: ${ticket.title}`,
     ticket.description || '(no description)',
     `Repository: ${project.repoFullName} (base branch ${project.defaultBranch}). You are on branch ${ticket.branch}.`,
   ];
+  if (images.length > 0) {
+    parts.push(
+      `The user attached ${images.length} image(s) to the ticket (screenshots or mockups). Look at each one with the Read tool before planning:\n${images.map(p => `- ${p}`).join('\n')}`
+    );
+  }
   if (project.testCommands.length > 0) {
     parts.push(
       `These commands must pass before the PR is opened (Kancode runs them after you finish):\n${project.testCommands.map(c => `- \`${c}\``).join('\n')}`
@@ -125,6 +161,12 @@ async function main() {
       }
     }
 
+    const images = await downloadAttachments(ticket).catch(error => {
+      log.add('error', `Kuvien lataus epäonnistui: ${error instanceof Error ? error.message : error}`);
+      return [] as string[];
+    });
+    if (images.length) log.add('status', `${images.length} kuvaa liitetty agentille`);
+
     // Agent
     await log.phase('planning', 'Agentti aloittaa');
     const appendRules = project.agentNotes
@@ -136,7 +178,7 @@ async function main() {
     };
     let outcome = await runAgent({
       cwd: WORKDIR,
-      prompt: ticketPrompt(ticket, project, run, setupLog),
+      prompt: ticketPrompt(ticket, project, run, setupLog, images),
       appendRules,
       log,
     });
