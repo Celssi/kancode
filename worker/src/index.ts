@@ -1,0 +1,274 @@
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { JobsClient } from '@google-cloud/run';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
+import { addComment, evaluateTicketCi } from '../../shared/flow.ts';
+import { installationOctokit, installationToken, splitRepo } from '../../shared/github.ts';
+import { branchName, type Project, type Run, type Ticket } from '../../shared/types.ts';
+import { runAgent, type AgentOutcome } from './agent.ts';
+import { EventLog } from './events.ts';
+import { must, sh } from './shell.ts';
+
+const RUN_ID = process.env.RUN_ID ?? '';
+const FIREBASE_PROJECT = process.env.FIREBASE_PROJECT_ID || 'kancode-celssi';
+const WORKDIR = process.env.WORKDIR || '/workspace/repo';
+const APP_URL = process.env.APP_URL || 'https://kancode.celssi.fi';
+/** Agent retries after the project's test commands fail. */
+const VERIFY_RETRIES = 2;
+
+const db: Firestore = getFirestore(
+  getApps()[0] ?? initializeApp({ projectId: FIREBASE_PROJECT })
+);
+
+async function startJob(runId: string): Promise<string | null> {
+  const project = process.env.RUNNER_PROJECT_ID || 'celssi';
+  const region = process.env.RUNNER_REGION || 'europe-north1';
+  const job = process.env.RUNNER_JOB || 'kancode-runner';
+  const [operation] = await new JobsClient().runJob({
+    name: `projects/${project}/locations/${region}/jobs/${job}`,
+    overrides: { containerOverrides: [{ env: [{ name: 'RUN_ID', value: runId }] }] },
+  });
+  return (operation.metadata as { name?: string } | undefined)?.name ?? null;
+}
+
+function ticketPrompt(ticket: Ticket, project: Project, run: Run, setupLog: string): string {
+  const parts = [
+    `# Ticket: ${ticket.title}`,
+    ticket.description || '(no description)',
+    `Repository: ${project.repoFullName} (base branch ${project.defaultBranch}). You are on branch ${ticket.branch}.`,
+  ];
+  if (project.testCommands.length > 0) {
+    parts.push(
+      `These commands must pass before the PR is opened (Kancode runs them after you finish):\n${project.testCommands.map(c => `- \`${c}\``).join('\n')}`
+    );
+  }
+  if (setupLog) parts.push(`Setup output (tail):\n\`\`\`\n${setupLog}\n\`\`\``);
+  if (run.kind === 'fix_ci') {
+    parts.push(
+      `The pull request for this ticket is open and CI FAILED. Your job now is to make CI pass. The branch already contains the earlier implementation. Failure report:\n\n${run.context}`
+    );
+  } else if (run.kind === 'resume') {
+    parts.push(
+      `You asked the user a question earlier and they answered. The branch contains your work so far. Conversation on the ticket:\n\n${run.context}\n\nContinue the implementation.`
+    );
+  }
+  return parts.join('\n\n');
+}
+
+async function main() {
+  if (!RUN_ID) throw new Error('RUN_ID is not set.');
+  const runRef = db.collection('runs').doc(RUN_ID);
+  const runSnap = await runRef.get();
+  if (!runSnap.exists) throw new Error(`Run ${RUN_ID} not found.`);
+  const run = { id: runSnap.id, ...runSnap.data() } as Run;
+  const ticketRef = db.collection('tickets').doc(run.ticketId);
+  const log = new EventLog(db, RUN_ID);
+  const totals = { cost: 0, turns: 0 };
+
+  const finishRun = async (patch: Partial<Run>) => {
+    await log.flush();
+    await runRef.update({
+      ...patch,
+      costUsd: totals.cost,
+      turns: totals.turns,
+      finishedAt: Date.now(),
+    });
+  };
+
+  try {
+    await runRef.update({ status: 'running', heartbeatAt: Date.now() });
+    const ticket = { id: run.ticketId, ...(await ticketRef.get()).data() } as Ticket;
+    const project = {
+      id: run.projectId,
+      ...(await db.collection('projects').doc(run.projectId).get()).data(),
+    } as Project;
+    const branch = ticket.branch ?? branchName(ticket);
+    ticket.branch = branch;
+    await ticketRef.update({ branch, updatedAt: Date.now() });
+
+    // Clone
+    await log.phase('cloning', `Kloonataan ${project.repoFullName}`);
+    const token = await installationToken(project.installationId);
+    const authed = `https://x-access-token:${token}@github.com/${project.repoFullName}.git`;
+    await rm(WORKDIR, { recursive: true, force: true });
+    await mkdir(WORKDIR, { recursive: true });
+    await must(`git clone --filter=blob:none "${authed}" "${WORKDIR}"`, { secret: token });
+    const git = (args: string) => must(`git ${args}`, { cwd: WORKDIR, secret: token });
+    // The agent works without the token; Kancode pushes with it explicitly.
+    await git(`remote set-url origin https://github.com/${project.repoFullName}.git`);
+    await git(`config user.name "Kancode Agent"`);
+    await git(`config user.email "kancode-agent@users.noreply.github.com"`);
+    const remoteBranch = await sh(`git ls-remote --exit-code --heads "${authed}" "${branch}"`, {
+      cwd: WORKDIR,
+    });
+    if (remoteBranch.code === 0) {
+      await git(`fetch "${authed}" "${branch}:${branch}"`);
+      await git(`checkout "${branch}"`);
+      log.add('status', `Jatketaan haaraa ${branch}`);
+    } else {
+      await git(`checkout -b "${branch}"`);
+    }
+    const baseSha = (await git(`rev-parse HEAD`)).trim();
+
+    // Setup
+    let setupLog = '';
+    if (project.setupCommands.length > 0) {
+      await log.phase('setup', 'Asennetaan riippuvuudet');
+      for (const command of project.setupCommands) {
+        log.add('tool', `$ ${command}`);
+        const result = await sh(command, { cwd: WORKDIR });
+        if (result.code !== 0) {
+          setupLog += `$ ${command} (exit ${result.code})\n${result.output.slice(-2000)}\n`;
+          log.add('error', `Asennus epäonnistui: ${command}`);
+        }
+      }
+    }
+
+    // Agent
+    await log.phase('planning', 'Agentti aloittaa');
+    const appendRules = project.agentNotes
+      ? `Project-specific instructions from the owner:\n${project.agentNotes}`
+      : '';
+    const record = (outcome: AgentOutcome) => {
+      totals.cost += outcome.costUsd;
+      totals.turns += outcome.turns;
+    };
+    let outcome = await runAgent({
+      cwd: WORKDIR,
+      prompt: ticketPrompt(ticket, project, run, setupLog),
+      appendRules,
+      log,
+    });
+    record(outcome);
+
+    const commitAll = async (message: string): Promise<boolean> => {
+      await git('add -A');
+      const staged = await sh('git diff --cached --quiet', { cwd: WORKDIR });
+      if (staged.code === 0) return false;
+      const file = `${WORKDIR}/../.kancode-commit-msg`;
+      await writeFile(file, message);
+      await git(`commit -q -F "${file}"`);
+      return true;
+    };
+    const push = () => git(`push "${authed}" "HEAD:refs/heads/${branch}"`);
+
+    if (outcome.question) {
+      if (await commitAll(`WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}`)) await push();
+      await addComment(db, ticket.id, 'agent', outcome.question);
+      await ticketRef.update({ status: 'needs_input', updatedAt: Date.now() });
+      await finishRun({ status: 'needs_input', phase: 'done', summary: outcome.question });
+      return;
+    }
+    if (outcome.isError && !outcome.summary) {
+      throw new Error('Agentti pysähtyi ennen kuin työ valmistui (kierros- tai budjettiraja).');
+    }
+
+    // Verify
+    for (let attempt = 0; attempt <= VERIFY_RETRIES; attempt++) {
+      if (project.testCommands.length === 0) break;
+      await log.phase('verifying', 'Ajetaan testit');
+      const failures: string[] = [];
+      for (const command of project.testCommands) {
+        log.add('tool', `$ ${command}`);
+        const result = await sh(command, { cwd: WORKDIR });
+        if (result.code !== 0) failures.push(`$ ${command} (exit ${result.code})\n${result.output.slice(-4000)}`);
+      }
+      if (failures.length === 0) {
+        log.add('status', 'Testit menivät läpi');
+        break;
+      }
+      if (attempt === VERIFY_RETRIES) {
+        throw new Error(`Testit epäonnistuvat edelleen:\n${failures.join('\n').slice(-3000)}`);
+      }
+      log.add('error', 'Testit epäonnistuivat – agentti korjaa');
+      outcome = await runAgent({
+        cwd: WORKDIR,
+        prompt: `The required checks failed. Fix the code so they pass, then finish with the PR description again.\n\n${failures.join('\n\n')}`,
+        appendRules,
+        log,
+        resume: outcome.sessionId,
+      });
+      record(outcome);
+    }
+
+    // Commit, push, PR
+    await log.phase('pushing', 'Avataan pull request');
+    const commitMessage =
+      run.kind === 'fix_ci'
+        ? `Fix CI: ${ticket.title}\n\nKancode ticket ${ticket.id}`
+        : `${ticket.title}\n\nKancode ticket ${ticket.id}`;
+    await commitAll(commitMessage);
+    const ahead = (await git(`rev-list --count origin/${project.defaultBranch}..HEAD`)).trim();
+    if (ahead === '0' && (await git('rev-parse HEAD')).trim() === baseSha) {
+      throw new Error('Agentti ei tehnyt muutoksia.');
+    }
+    await push();
+
+    const { owner, repo } = splitRepo(project.repoFullName);
+    const octokit = installationOctokit(project.installationId);
+    const body = `${outcome.summary || ticket.title}\n\n---\nKancode-tiketti: ${APP_URL}/?ticket=${ticket.id}`;
+    let prNumber = ticket.prNumber;
+    let prUrl = ticket.prUrl;
+    const open = prNumber
+      ? await octokit.pulls.get({ owner, repo, pull_number: prNumber }).then(r => r.data.state === 'open')
+      : false;
+    if (open && prNumber) {
+      if (run.kind !== 'fix_ci') {
+        await octokit.pulls.update({ owner, repo, pull_number: prNumber, body });
+      }
+    } else {
+      const { data: pr } = await octokit.pulls.create({
+        owner,
+        repo,
+        head: branch,
+        base: project.defaultBranch,
+        title: ticket.title,
+        body,
+      });
+      prNumber = pr.number;
+      prUrl = pr.html_url;
+    }
+    if (run.kind === 'fix_ci' && outcome.summary) {
+      await addComment(db, ticket.id, 'agent', outcome.summary);
+    }
+    await ticketRef.update({
+      status: 'review',
+      ciState: 'pending',
+      prNumber,
+      prUrl,
+      updatedAt: Date.now(),
+    });
+    log.add('status', `PR #${prNumber}: ${prUrl}`);
+    await finishRun({ status: 'succeeded', phase: 'done', summary: outcome.summary });
+
+    // Repos without CI merge now; with CI, the webhook takes it from here.
+    await new Promise(resolve => setTimeout(resolve, 20000));
+    await evaluateTicketCi(db, ticket.id).catch(error =>
+      console.error('CI evaluation failed', error)
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log.add('error', message);
+    await finishRun({ status: 'failed', error: message.slice(0, 2000) });
+    await ticketRef.update({ status: 'failed', updatedAt: Date.now() });
+    await addComment(db, run.ticketId, 'system', `Agenttiajo epäonnistui:\n\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``);
+  } finally {
+    await log.flush();
+    await ticketRef
+      .get()
+      .then(snap =>
+        snap.get('currentRunId') === RUN_ID ? ticketRef.update({ currentRunId: null }) : undefined
+      )
+      .catch(() => undefined);
+    await dispatchQueuedRuns(db, startJob).catch(error => console.error('Dispatch failed', error));
+  }
+}
+
+main().then(
+  () => process.exit(0),
+  error => {
+    console.error(error);
+    process.exit(1);
+  }
+);

@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAllowedUser() {
+      return request.auth.token.email in [
+        'lauri.mukkala.fi@gmail.com'
+      ];
+    }
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && isAllowedUser();
+    }
+
+    // Projects are created by the server (it checks GitHub access); the user
+    // may edit settings but not repository or installation.
+    match /projects/{projectId} {
+      allow read, delete: if signedIn();
+      allow update: if signedIn() && !request.resource.data.diff(resource.data)
+        .affectedKeys().hasAny(['repoFullName', 'installationId']);
+    }
+
+    match /tickets/{ticketId} {
+      allow read, create, delete: if signedIn();
+      // Run bookkeeping belongs to the server and the runner.
+      allow update: if signedIn() && !request.resource.data.diff(resource.data)
+        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState']);
+
+      match /comments/{commentId} {
+        allow read, create: if signedIn();
+      }
+    }
+
+    match /runs/{runId} {
+      allow read: if signedIn();
+
+      match /events/{eventId} {
+        allow read: if signedIn();
+      }
+    }
+  }
+}

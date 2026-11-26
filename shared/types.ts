@@ -1,0 +1,128 @@
+/**
+ * Data model shared by the web app and the runner. Erasable TypeScript only
+ * (no enums), so the runner can execute it with Node's type stripping.
+ */
+
+export const TICKET_STATUSES = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'needs_input',
+  'review',
+  'done',
+  'failed',
+] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+
+export type MergePolicy = 'auto' | 'manual';
+
+export interface Project {
+  id: string;
+  name: string;
+  /** "owner/repo" */
+  repoFullName: string;
+  installationId: number;
+  defaultBranch: string;
+  /** Shell commands run once after cloning (e.g. "npm ci"). */
+  setupCommands: string[];
+  /** Shell commands that must pass before a PR is opened. */
+  testCommands: string[];
+  mergePolicy: MergePolicy;
+  /** Extra instructions for the agent in this repo. */
+  agentNotes: string;
+  createdAt: number;
+}
+
+export type Priority = 'low' | 'normal' | 'high';
+
+export type CiState = 'none' | 'pending' | 'success' | 'failure';
+
+export interface Ticket {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  status: TicketStatus;
+  /** Sort key inside a column. */
+  order: number;
+  priority: Priority;
+  branch: string | null;
+  prUrl: string | null;
+  prNumber: number | null;
+  ciState: CiState;
+  /** Runs started for this ticket, fix-CI runs included. */
+  attempts: number;
+  currentRunId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type CommentAuthor = 'user' | 'agent' | 'system';
+
+export interface TicketComment {
+  id: string;
+  author: CommentAuthor;
+  body: string;
+  createdAt: number;
+}
+
+export type RunKind = 'implement' | 'fix_ci' | 'resume';
+export type RunStatus =
+  | 'queued'
+  | 'running'
+  | 'succeeded'
+  | 'needs_input'
+  | 'failed';
+export type RunPhase =
+  | 'starting'
+  | 'cloning'
+  | 'setup'
+  | 'planning'
+  | 'implementing'
+  | 'verifying'
+  | 'pushing'
+  | 'done';
+
+export interface Run {
+  id: string;
+  ticketId: string;
+  projectId: string;
+  kind: RunKind;
+  status: RunStatus;
+  phase: RunPhase;
+  /** Extra context for fix_ci / resume runs (CI log tail, user's answer). */
+  context: string;
+  costUsd: number;
+  turns: number;
+  summary: string;
+  error: string | null;
+  executionName: string | null;
+  startedAt: number;
+  finishedAt: number | null;
+}
+
+export type RunEventType = 'text' | 'tool' | 'result' | 'status' | 'error';
+
+export interface RunEvent {
+  id: string;
+  ts: number;
+  type: RunEventType;
+  text: string;
+}
+
+/** Max agent runs (first run + CI fixes) per ticket before it is failed. */
+export const MAX_ATTEMPTS = 4;
+/** Max runs executing at the same time. */
+export const MAX_CONCURRENT_RUNS = 2;
+
+export function branchName(ticket: Pick<Ticket, 'id' | 'title'>): string {
+  const slug = ticket.title
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/g, '');
+  return `kancode/${ticket.id.slice(0, 8)}${slug ? `-${slug}` : ''}`;
+}

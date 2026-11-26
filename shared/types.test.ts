@@ -1,0 +1,22 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { branchName } from './types.ts';
+import { combineChecks } from './ci.ts';
+
+test('branchName slugs Finnish titles', () => {
+  assert.equal(
+    branchName({ id: 'abcdefghijk', title: 'Lisää kirjautuminen: Äö-testi!' }),
+    'kancode/abcdefgh-lisaa-kirjautuminen-ao-testi'
+  );
+  assert.equal(branchName({ id: 'abcdefghijk', title: '!!!' }), 'kancode/abcdefgh');
+});
+
+test('combineChecks', () => {
+  const done = (conclusion: string) => ({ name: conclusion, status: 'completed', conclusion });
+  assert.equal(combineChecks([], []), 'none');
+  assert.equal(combineChecks([done('success'), done('skipped')], []), 'success');
+  assert.equal(combineChecks([done('success'), { name: 'b', status: 'in_progress', conclusion: null }], []), 'pending');
+  assert.equal(combineChecks([done('failure'), { name: 'b', status: 'queued', conclusion: null }], []), 'failure');
+  assert.equal(combineChecks([done('success')], [{ state: 'pending' }]), 'pending');
+  assert.equal(combineChecks([], [{ state: 'error' }]), 'failure');
+});

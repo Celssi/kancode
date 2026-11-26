@@ -1,0 +1,118 @@
+# Cloud Build for Kancode in project celssi (trigger: push to main).
+# Builds the web app (Cloud Run service "kancode") and the agent runner
+# (Cloud Run Job "kancode-runner"). Secrets: KANCODE_* and AUTO_DM_ANTHROPIC_API_KEY.
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker build --no-cache \
+          --build-arg NEXT_PUBLIC_FIREBASE_API_KEY=$$NEXT_PUBLIC_FIREBASE_API_KEY \
+          --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
+          --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID=$$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
+          --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=$$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET \
+          --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=$$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID \
+          --build-arg NEXT_PUBLIC_FIREBASE_APP_ID=$$NEXT_PUBLIC_FIREBASE_APP_ID \
+          --build-arg NEXT_PUBLIC_ALLOWED_EMAILS=$$NEXT_PUBLIC_ALLOWED_EMAILS \
+          -t $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA \
+          -f Dockerfile \
+          '.'
+    id: BuildWeb
+    waitFor: ['-']
+    secretEnv:
+      - NEXT_PUBLIC_FIREBASE_API_KEY
+      - NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+      - NEXT_PUBLIC_FIREBASE_PROJECT_ID
+      - NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+      - NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+      - NEXT_PUBLIC_FIREBASE_APP_ID
+      - NEXT_PUBLIC_ALLOWED_EMAILS
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - '-t'
+      - $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA
+      - '-f'
+      - worker/Dockerfile
+      - '.'
+    id: BuildRunner
+    waitFor: ['-']
+  - name: gcr.io/cloud-builders/docker
+    args: ['push', '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA']
+    id: PushWeb
+    waitFor: ['BuildWeb']
+  - name: gcr.io/cloud-builders/docker
+    args: ['push', '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA']
+    id: PushRunner
+    waitFor: ['BuildRunner']
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    entrypoint: gcloud
+    args:
+      - run
+      - jobs
+      - deploy
+      - $_JOB_NAME
+      - '--image=$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA'
+      - '--region=$_DEPLOY_REGION'
+      - '--tasks=1'
+      - '--max-retries=0'
+      - '--task-timeout=3600s'
+      - '--cpu=4'
+      - '--memory=8Gi'
+      - '--quiet'
+      - '--set-env-vars=FIREBASE_PROJECT_ID=kancode-celssi,RUNNER_PROJECT_ID=$_AR_PROJECT_ID,RUNNER_REGION=$_DEPLOY_REGION,RUNNER_JOB=$_JOB_NAME,APP_URL=https://kancode.celssi.fi'
+      - '--set-secrets=ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest,GITHUB_APP_ID=KANCODE_GITHUB_APP_ID:latest,GITHUB_APP_PRIVATE_KEY=KANCODE_GITHUB_APP_PRIVATE_KEY:latest'
+    id: DeployRunner
+    waitFor: ['PushRunner']
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - $_SERVICE_NAME
+      - '--platform=managed'
+      - '--image=$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA'
+      - '--region=$_DEPLOY_REGION'
+      - '--port=3000'
+      - '--allow-unauthenticated'
+      - '--quiet'
+      - '--set-env-vars=RUNNER_PROJECT_ID=$_AR_PROJECT_ID,RUNNER_REGION=$_DEPLOY_REGION,RUNNER_JOB=$_JOB_NAME'
+      - '--set-secrets=NEXT_PUBLIC_FIREBASE_API_KEY=KANCODE_FIREBASE_API_KEY:latest,NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=KANCODE_FIREBASE_AUTH_DOMAIN:latest,NEXT_PUBLIC_FIREBASE_PROJECT_ID=KANCODE_FIREBASE_PROJECT_ID:latest,NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=KANCODE_FIREBASE_STORAGE_BUCKET:latest,NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=KANCODE_FIREBASE_MESSAGING_SENDER_ID:latest,NEXT_PUBLIC_FIREBASE_APP_ID=KANCODE_FIREBASE_APP_ID:latest,NEXT_PUBLIC_ALLOWED_EMAILS=KANCODE_ALLOWED_EMAILS:latest,ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest,GITHUB_APP_ID=KANCODE_GITHUB_APP_ID:latest,GITHUB_APP_PRIVATE_KEY=KANCODE_GITHUB_APP_PRIVATE_KEY:latest,GITHUB_APP_SLUG=KANCODE_GITHUB_APP_SLUG:latest,GITHUB_WEBHOOK_SECRET=KANCODE_GITHUB_WEBHOOK_SECRET:latest'
+    id: DeployWeb
+    waitFor: ['PushWeb', 'DeployRunner']
+images:
+  - $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA
+  - $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA
+availableSecrets:
+  secretManager:
+    - versionName: projects/$_AR_PROJECT_ID/secrets/KANCODE_FIREBASE_API_KEY/versions/latest
+      env: NEXT_PUBLIC_FIREBASE_API_KEY
+    - versionName: projects/$_AR_PROJECT_ID/secrets/KANCODE_FIREBASE_AUTH_DOMAIN/versions/latest
+      env: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    - versionName: projects/$_AR_PROJECT_ID/secrets/KANCODE_FIREBASE_PROJECT_ID/versions/latest
+      env: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    - versionName: projects/$_AR_PROJECT_ID/secrets/KANCODE_FIREBASE_STORAGE_BUCKET/versions/latest
+      env: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    - versionName: projects/$_AR_PROJECT_ID/secrets/KANCODE_FIREBASE_MESSAGING_SENDER_ID/versions/latest
+      env: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    - versionName: projects/$_AR_PROJECT_ID/secrets/KANCODE_FIREBASE_APP_ID/versions/latest
+      env: NEXT_PUBLIC_FIREBASE_APP_ID
+    - versionName: projects/$_AR_PROJECT_ID/secrets/KANCODE_ALLOWED_EMAILS/versions/latest
+      env: NEXT_PUBLIC_ALLOWED_EMAILS
+options:
+  substitutionOption: ALLOW_LOOSE
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+substitutions:
+  _SERVICE_NAME: kancode
+  _JOB_NAME: kancode-runner
+  _REPO_NAME: kancode
+  _DEPLOY_REGION: europe-north1
+  _AR_HOSTNAME: europe-north1-docker.pkg.dev
+  _AR_REPOSITORY: cloud-run-source-deploy
+  _AR_PROJECT_ID: celssi
+tags:
+  - gcp-cloud-build-deploy-cloud-run
+  - kancode

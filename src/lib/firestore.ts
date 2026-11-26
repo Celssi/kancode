@@ -1,0 +1,143 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  updateDoc,
+  where,
+  type DocumentData,
+  type Query,
+} from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type {
+  Project,
+  Run,
+  RunEvent,
+  Ticket,
+  TicketComment,
+  TicketStatus,
+  Priority,
+} from '@shared/types';
+
+function useCollection<T>(q: Query<DocumentData> | null, key: string) {
+  const [items, setItems] = useState<T[] | null>(null);
+  useEffect(() => {
+    if (!q) {
+      setItems([]);
+      return;
+    }
+    setItems(null);
+    return onSnapshot(
+      q,
+      snap => setItems(snap.docs.map(d => ({ id: d.id, ...d.data() }) as T)),
+      error => {
+        console.error(`Listening ${key} failed`, error);
+        setItems([]);
+      }
+    );
+    // The key identifies the query; the Query object changes every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return items;
+}
+
+export function useProjects() {
+  return useCollection<Project>(
+    query(collection(db, 'projects'), orderBy('createdAt')),
+    'projects'
+  );
+}
+
+export function useTickets(projectId: string | null) {
+  return useCollection<Ticket>(
+    projectId
+      ? query(collection(db, 'tickets'), where('projectId', '==', projectId))
+      : null,
+    `tickets:${projectId}`
+  );
+}
+
+export function useComments(ticketId: string) {
+  return useCollection<TicketComment>(
+    query(
+      collection(db, 'tickets', ticketId, 'comments'),
+      orderBy('createdAt')
+    ),
+    `comments:${ticketId}`
+  );
+}
+
+export function useRuns(ticketId: string) {
+  return useCollection<Run>(
+    query(
+      collection(db, 'runs'),
+      where('ticketId', '==', ticketId),
+      orderBy('startedAt', 'desc'),
+      limit(10)
+    ),
+    `runs:${ticketId}`
+  );
+}
+
+export function useRunEvents(runId: string | null) {
+  return useCollection<RunEvent>(
+    runId
+      ? query(collection(db, 'runs', runId, 'events'), orderBy('ts'))
+      : null,
+    `events:${runId}`
+  );
+}
+
+export async function createTicket(input: {
+  projectId: string;
+  title: string;
+  description: string;
+  priority: Priority;
+  status: TicketStatus;
+}) {
+  const now = Date.now();
+  const ticket: Omit<Ticket, 'id'> = {
+    ...input,
+    order: now,
+    branch: null,
+    prUrl: null,
+    prNumber: null,
+    ciState: 'none',
+    attempts: 0,
+    currentRunId: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  return (await addDoc(collection(db, 'tickets'), ticket)).id;
+}
+
+export async function updateTicket(
+  id: string,
+  patch: Partial<Pick<Ticket, 'title' | 'description' | 'priority' | 'status' | 'order'>>
+) {
+  await updateDoc(doc(db, 'tickets', id), { ...patch, updatedAt: Date.now() });
+}
+
+export async function deleteTicket(id: string) {
+  await deleteDoc(doc(db, 'tickets', id));
+}
+
+export async function updateProject(
+  id: string,
+  patch: Partial<
+    Pick<Project, 'name' | 'setupCommands' | 'testCommands' | 'mergePolicy' | 'agentNotes'>
+  >
+) {
+  await updateDoc(doc(db, 'projects', id), patch);
+}
+
+export async function deleteProject(id: string) {
+  await deleteDoc(doc(db, 'projects', id));
+}

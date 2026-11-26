@@ -1,1 +1,36 @@
-# kancode
+# Kancode
+
+Kanban-taulu, jonka tiketit Claude-agentit toteuttavat alusta loppuun: suunnittelu, koodi, testit, pull request ja merge, kun CI on vihreä.
+
+- Tuotanto: https://kancode.celssi.fi (Cloud Run `kancode`, europe-north1, GCP-projekti `celssi`)
+- Agenttiajot: Cloud Run Job `kancode-runner` (Claude Agent SDK)
+- Data ja kirjautuminen: Firebase-projekti `kancode-celssi`
+
+## Kehitys
+
+```bash
+npm install && (cd worker && npm install)
+cp .env.example .env.local   # täytä arvot
+npm run dev
+```
+
+Paikallinen palvelin käyttää Firestorea ja Cloud Run Jobia application default -tunnuksilla (`gcloud auth application-default login`).
+
+Runnerin voi ajaa paikallisesti yhdelle ajolle:
+
+```bash
+cd worker && RUN_ID=<runId> WORKDIR=/tmp/kancode-repo node --env-file=../.env.local src/index.ts
+```
+
+## GitHub App
+
+Kancode käyttää omaa GitHub Appia (Settings → Developer settings → GitHub Apps → New):
+
+- Webhook URL: `https://kancode.celssi.fi/api/github/webhook`, secret = Secret Managerin `KANCODE_GITHUB_WEBHOOK_SECRET`
+- Repository permissions: Contents RW, Pull requests RW, Workflows RW, Checks R, Commit statuses R, Actions R, Metadata R
+- Events: Check suite, Check run, Status, Pull request
+- Tallenna App ID, slug ja private key Secret Manageriin (`KANCODE_GITHUB_APP_ID`, `KANCODE_GITHUB_APP_SLUG`, `KANCODE_GITHUB_APP_PRIVATE_KEY`) ja asenna app haluttuihin repoihin.
+
+## Deploy
+
+Push `main`-haaraan käynnistää Cloud Build -triggerin `kancode` (`cloudbuild.yaml`), joka buildaa ja deployaa sekä palvelun että runner-jobin.
