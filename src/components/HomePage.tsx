@@ -13,7 +13,6 @@ import {
   IconButton,
   Image,
   Menu,
-  NativeSelect,
   Portal,
   Spinner,
   Stack,
@@ -32,6 +31,7 @@ import { Board } from '@/components/Board';
 import { TicketDrawer } from '@/components/TicketDrawer';
 import { NewTicketDialog } from '@/components/NewTicketDialog';
 import { ConnectRepoDialog } from '@/components/ConnectRepoDialog';
+import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ColorModeButton } from '@/components/ui/color-mode';
 
@@ -101,24 +101,17 @@ export default function HomePage() {
             boxSize="28px"
             borderRadius="md"
           />
-          <Heading size="md" display={{ base: 'none', sm: 'block' }}>
+          <Heading size="md" display={{ base: 'none', lg: 'block' }} me={2}>
             Kancode
           </Heading>
           {projects && projects.length > 0 ? (
-            <NativeSelect.Root size="sm" width={{ base: '44', md: '64' }}>
-              <NativeSelect.Field
-                value={projectId ?? ''}
-                onChange={e => selectProject(e.target.value)}
-                aria-label="Projekti"
-              >
-                {projects.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </NativeSelect.Field>
-              <NativeSelect.Indicator />
-            </NativeSelect.Root>
+            <ProjectSwitcher
+              projects={projects}
+              current={project}
+              onSelect={selectProject}
+              onConnect={() => setConnectOpen(true)}
+              onSettings={() => setSettingsOpen(true)}
+            />
           ) : null}
         </HStack>
         <HStack gap={1}>

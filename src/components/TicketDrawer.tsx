@@ -21,6 +21,8 @@ import {
   Textarea,
 } from '@chakra-ui/react';
 import {
+  LuSparkles,
+  LuUndo2,
   LuCircleCheck,
   LuGithub,
   LuEllipsis,
@@ -51,6 +53,13 @@ import {
   uploadAttachment,
 } from '@/lib/attachments';
 import { RunLog } from '@/components/RunLog';
+
+const CI_LABEL = {
+  none: 'Ei CI:tä',
+  pending: 'CI käynnissä',
+  success: 'CI ok',
+  failure: 'CI epäonnistui',
+} as const;
 
 const AUTHOR_LABEL = {
   user: 'Sinä',
@@ -233,49 +242,140 @@ function Runs({ ticket }: { ticket: Ticket }) {
   );
 }
 
-function Editor({ ticket, onDone }: { ticket: Ticket; onDone: () => void }) {
-  const [title, setTitle] = useState(ticket.title);
-  const [description, setDescription] = useState(ticket.description);
-  const [priority, setPriority] = useState<Priority>(ticket.priority);
-  const save = async () => {
-    await updateTicket(ticket.id, {
-      title: title.trim() || ticket.title,
-      description,
-      priority,
-    });
-    onDone();
+interface EditorDraft {
+  title: string;
+  description: string;
+  priority: Priority;
+}
+
+function Editor({
+  ticket,
+  repo,
+  onDone,
+}: {
+  ticket: Ticket;
+  repo: string;
+  onDone: () => void;
+}) {
+  const [draft, setDraft] = useState<EditorDraft>({
+    title: ticket.title,
+    description: ticket.description,
+    priority: ticket.priority,
+  });
+  const [beforeRefine, setBeforeRefine] = useState<EditorDraft | null>(null);
+  const [refining, setRefining] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const set = (patch: Partial<EditorDraft>) =>
+    setDraft(d => ({ ...d, ...patch }));
+
+  const refine = async () => {
+    setRefining(true);
+    try {
+      const result = await api<EditorDraft>('/api/tickets/refine', {
+        title: draft.title || ticket.title,
+        description: draft.description,
+        repo,
+      });
+      setBeforeRefine(draft);
+      setDraft(result);
+    } catch (error) {
+      toaster.error({
+        title: 'Hionta epäonnistui',
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      setRefining(false);
+    }
   };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await updateTicket(ticket.id, {
+        title: draft.title.trim() || ticket.title,
+        description: draft.description,
+        priority: draft.priority,
+      });
+      onDone();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <Stack gap={3}>
+    <Stack
+      gap={3}
+      onKeyDown={e => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          void save();
+        }
+      }}
+    >
       <Input
-        value={title}
-        onChange={e => setTitle(e.target.value)}
+        value={draft.title}
+        onChange={e => set({ title: e.target.value })}
         fontWeight="medium"
+        aria-label="Otsikko"
       />
-      <NativeSelect.Root size="sm" width="40">
-        <NativeSelect.Field
-          value={priority}
-          onChange={e => setPriority(e.target.value as Priority)}
-        >
-          <option value="high">Kiireellinen</option>
-          <option value="normal">Normaali</option>
-          <option value="low">Matala</option>
-        </NativeSelect.Field>
-        <NativeSelect.Indicator />
-      </NativeSelect.Root>
       <Textarea
-        value={description}
-        onChange={e => setDescription(e.target.value)}
+        value={draft.description}
+        onChange={e => set({ description: e.target.value })}
         minH="240px"
+        maxH="55dvh"
         autoresize
-        fontFamily="mono"
         fontSize="sm"
+        aria-label="Kuvaus"
+        placeholder="Kuvaus (markdown)"
       />
-      <HStack justify="flex-end">
+      <HStack justify="space-between" flexWrap="wrap" gap={2}>
+        <HStack gap={2}>
+          <NativeSelect.Root size="sm" width="36">
+            <NativeSelect.Field
+              aria-label="Prioriteetti"
+              value={draft.priority}
+              onChange={e => set({ priority: e.target.value as Priority })}
+            >
+              <option value="high">Kiireellinen</option>
+              <option value="normal">Normaali</option>
+              <option value="low">Matala</option>
+            </NativeSelect.Field>
+            <NativeSelect.Indicator />
+          </NativeSelect.Root>
+          {beforeRefine ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setDraft(beforeRefine);
+                setBeforeRefine(null);
+              }}
+            >
+              <LuUndo2 /> Kumoa hionta
+            </Button>
+          ) : null}
+        </HStack>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={refine}
+          loading={refining}
+          loadingText="Claude hioo…"
+        >
+          <LuSparkles /> Hio Claudella
+        </Button>
+      </HStack>
+      <HStack justify="flex-end" pt={1}>
         <Button variant="ghost" size="sm" onClick={onDone}>
           Peruuta
         </Button>
-        <Button colorPalette="purple" size="sm" onClick={save}>
+        <Button
+          colorPalette="purple"
+          size="sm"
+          onClick={save}
+          loading={saving}
+          disabled={refining}
+        >
           Tallenna
         </Button>
       </HStack>
@@ -427,7 +527,7 @@ export function TicketDrawer({
                                 : 'gray'
                           }
                         >
-                          CI: {ticket.ciState}
+                          {CI_LABEL[ticket.ciState]}
                         </Badge>
                       ) : null}
                     </HStack>
@@ -613,6 +713,7 @@ export function TicketDrawer({
                       {editing ? (
                         <Editor
                           ticket={ticket}
+                          repo={project?.repoFullName ?? ''}
                           onDone={() => setEditing(false)}
                         />
                       ) : ticket.description ? (

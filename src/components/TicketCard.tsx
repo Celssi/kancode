@@ -1,5 +1,6 @@
 'use client';
 
+import { forwardRef, type HTMLAttributes } from 'react';
 import { Badge, Box, HStack, Spinner, Text } from '@chakra-ui/react';
 import { useDraggable } from '@dnd-kit/core';
 import {
@@ -57,18 +58,38 @@ export function TicketCard({
   ticket: Ticket;
   onOpen: (id: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } =
-    useDraggable({ id: ticket.id });
-  const style = transform
-    ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-    : undefined;
-
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: ticket.id,
+  });
   return (
-    <Box
+    <CardFace
       ref={setNodeRef}
-      style={style}
+      ticket={ticket}
+      placeholder={isDragging}
+      onClick={() => onOpen(ticket.id)}
       {...listeners}
       {...attributes}
+    />
+  );
+}
+
+/** The card as it follows the pointer, drawn above the board. */
+export function TicketCardOverlay({ ticket }: { ticket: Ticket }) {
+  return <CardFace ticket={ticket} lifted />;
+}
+
+const CardFace = forwardRef<
+  HTMLDivElement,
+  {
+    ticket: Ticket;
+    placeholder?: boolean;
+    lifted?: boolean;
+  } & Omit<HTMLAttributes<HTMLDivElement>, 'color'>
+>(function CardFace({ ticket, placeholder, lifted, ...rest }, ref) {
+  return (
+    <Box
+      ref={ref}
+      {...rest}
       as="button"
       textAlign="left"
       w="full"
@@ -86,16 +107,14 @@ export function TicketCard({
       borderRadius="xl"
       px={3}
       py={2.5}
-      shadow={isDragging ? 'lg' : 'xs'}
-      opacity={isDragging ? 0.9 : 1}
-      zIndex={isDragging ? 10 : undefined}
-      position="relative"
-      cursor={isDragging ? 'grabbing' : 'pointer'}
+      shadow={lifted ? 'xl' : 'xs'}
+      opacity={placeholder ? 0.35 : 1}
+      transform={lifted ? 'rotate(1.5deg)' : undefined}
+      cursor={lifted ? 'grabbing' : 'pointer'}
       touchAction="manipulation"
-      transition="border-color 0.15s, transform 0.05s"
+      transition="border-color 0.15s, opacity 0.15s"
       _hover={{ borderColor: 'border.emphasized' }}
       _focusVisible={{ outline: '2px solid', outlineColor: 'purple.solid' }}
-      onClick={() => onOpen(ticket.id)}
     >
       <Text fontWeight="medium" fontSize="sm" lineClamp={3} lineHeight="1.4">
         {ticket.title}
@@ -130,4 +149,4 @@ export function TicketCard({
       </HStack>
     </Box>
   );
-}
+});

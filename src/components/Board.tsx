@@ -13,12 +13,14 @@ import {
 } from '@chakra-ui/react';
 import {
   DndContext,
+  DragOverlay,
   MouseSensor,
   TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import { LuPlus } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
@@ -32,7 +34,7 @@ import {
 import { updateTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
-import { TicketCard } from '@/components/TicketCard';
+import { TicketCard, TicketCardOverlay } from '@/components/TicketCard';
 
 const EMPTY_TEXT: Record<ColumnDef['id'], string> = {
   backlog: 'Ideat ja myöhemmin tehtävät',
@@ -59,14 +61,19 @@ function Column({
   onOpen,
   onAdd,
   registerRef,
+  dragged,
 }: {
+  dragged: Ticket | null;
   column: ColumnDef;
   tickets: Ticket[];
   onOpen: (id: string) => void;
   onAdd?: () => void;
   registerRef: (el: HTMLDivElement | null) => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const { setNodeRef, isOver: over } = useDroppable({ id: column.id });
+  // Only columns the dragged ticket may enter react to it.
+  const accepts = dragged !== null && canDrop(dragged, column);
+  const isOver = over && accepts;
   return (
     <Flex
       ref={el => {
@@ -82,7 +89,19 @@ function Column({
       bg="bg.column"
       borderRadius="2xl"
       borderWidth="1px"
-      borderColor={isOver ? `${column.color}.solid` : 'transparent'}
+      borderColor={
+        isOver
+          ? `${column.color}.solid`
+          : accepts
+            ? 'border.emphasized'
+            : 'transparent'
+      }
+      borderStyle={accepts && !isOver ? 'dashed' : 'solid'}
+      opacity={
+        dragged && !accepts && columnOf(dragged.status).id !== column.id
+          ? 0.55
+          : 1
+      }
       transition="border-color 0.15s"
       minH="0"
     >
@@ -140,6 +159,7 @@ export function Board({
   onAdd: (status: 'backlog' | 'todo') => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [dragged, setDragged] = useState<Ticket | null>(null);
   const [active, setActive] = useState<ColumnDef['id']>('todo');
   const scroller = useRef<HTMLDivElement>(null);
   const columnEls = useRef(new Map<string, HTMLDivElement>());
@@ -199,7 +219,11 @@ export function Board({
       id
     );
 
+  const handleDragStart = (event: DragStartEvent) =>
+    setDragged(tickets.find(t => t.id === event.active.id) ?? null);
+
   const handleDragEnd = async (event: DragEndEvent) => {
+    setDragged(null);
     const ticket = tickets.find(t => t.id === event.active.id);
     const target = COLUMNS.find(c => c.id === event.over?.id);
     if (!ticket || !target || busy || !canDrop(ticket, target)) return;
@@ -261,7 +285,12 @@ export function Board({
           );
         })}
       </HStack>
-      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+      <DndContext
+        sensors={sensors}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setDragged(null)}
+      >
         <Box
           ref={scroller}
           as="section"
@@ -281,6 +310,7 @@ export function Board({
               key={column.id}
               column={column}
               tickets={byColumn(column.id)}
+              dragged={dragged}
               onOpen={onOpen}
               registerRef={el => {
                 if (el) columnEls.current.set(column.id, el);
@@ -294,6 +324,9 @@ export function Board({
             />
           ))}
         </Box>
+        <DragOverlay dropAnimation={null}>
+          {dragged ? <TicketCardOverlay ticket={dragged} /> : null}
+        </DragOverlay>
       </DndContext>
     </Flex>
   );
