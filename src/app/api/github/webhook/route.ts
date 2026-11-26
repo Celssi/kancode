@@ -26,7 +26,10 @@ export async function POST(request: Request) {
   const secret = process.env.GITHUB_WEBHOOK_SECRET ?? '';
   const body = await request.text();
   const signature = request.headers.get('x-hub-signature-256') ?? '';
-  if (!secret || !(await verify(secret, body, signature))) {
+  const valid =
+    Boolean(secret && signature) &&
+    (await verify(secret, body, signature).catch(() => false));
+  if (!valid) {
     return new Response('Bad signature', { status: 401 });
   }
   const event = request.headers.get('x-github-event');
