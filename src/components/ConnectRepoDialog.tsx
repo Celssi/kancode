@@ -56,7 +56,7 @@ export function ConnectRepoDialog({
         installationId: repo.installationId,
       });
       onConnected(id);
-      onClose();
+      toaster.success({ title: `${repo.fullName} kytketty` });
     } catch (error) {
       toaster.error({ title: 'Kytkentä epäonnistui', description: String(error) });
     } finally {
@@ -124,6 +124,9 @@ export function ConnectRepoDialog({
                 </Stack>
               </Stack>
             </Dialog.Body>
+            <Dialog.Footer pb="max(1rem, env(safe-area-inset-bottom))">
+              <Button onClick={onClose}>Valmis</Button>
+            </Dialog.Footer>
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" />
             </Dialog.CloseTrigger>
