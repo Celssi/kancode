@@ -31,12 +31,17 @@ export class EventLog {
     const items = this.buffer.splice(0);
     if (items.length === 0) return;
     const batch = this.db.batch();
-    const events = this.db.collection('runs').doc(this.runId).collection('events');
+    const events = this.db
+      .collection('runs')
+      .doc(this.runId)
+      .collection('events');
     for (const item of items) batch.set(events.doc(), item);
     batch.update(this.db.collection('runs').doc(this.runId), {
       heartbeatAt: Date.now(),
     });
-    await batch.commit().catch(error => console.error('Event flush failed', error));
+    await batch
+      .commit()
+      .catch(error => console.error('Event flush failed', error));
   }
 
   async phase(phase: RunPhase, note?: string) {
@@ -45,6 +50,20 @@ export class EventLog {
       heartbeatAt: Date.now(),
     });
     this.add('status', note ?? `Vaihe: ${phase}`);
+  }
+
+  /** Phase plus the latest note, kept on the run so a later attempt can read it. */
+  async progress(phase: RunPhase, note: string) {
+    const summary = note.trim().slice(0, 500);
+    await this.db
+      .collection('runs')
+      .doc(this.runId)
+      .update({
+        phase,
+        ...(summary ? { summary } : {}),
+        heartbeatAt: Date.now(),
+      });
+    this.add('status', note);
   }
 }
 

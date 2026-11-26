@@ -3,6 +3,7 @@ import { ciStateFor, failureReport, hasWorkflows } from './ci.ts';
 import { installationOctokit, splitRepo } from './github.ts';
 import {
   MAX_ATTEMPTS,
+  runStillActive,
   type Project,
   type Run,
   type RunKind,
@@ -35,17 +36,27 @@ export async function enqueueRun(
   const ticketRef = db.collection('tickets').doc(ticketId);
   const runRef = db.collection('runs').doc();
   return db.runTransaction(async tx => {
+    const now = Date.now();
     const snap = await tx.get(ticketRef);
     if (!snap.exists) throw new Error('Tikettiä ei löydy.');
     const ticket = { id: snap.id, ...snap.data() } as Ticket;
     if (ticket.currentRunId) {
-      const current = await tx.get(
-        db.collection('runs').doc(ticket.currentRunId)
-      );
-      const status = current.get('status');
-      if (status === 'queued' || status === 'running') return null;
+      const currentRef = db.collection('runs').doc(ticket.currentRunId);
+      const current = await tx.get(currentRef);
+      const state = {
+        status: current.get('status') as string | undefined,
+        heartbeatAt: current.get('heartbeatAt') as number | undefined,
+        startedAt: current.get('startedAt') as number | undefined,
+      };
+      if (current.exists && runStillActive(state, now)) return null;
+      if (current.exists && state.status === 'running') {
+        tx.update(currentRef, {
+          status: 'failed',
+          error: 'Ajo pysähtyi ilman tilapäivitystä.',
+          finishedAt: now,
+        });
+      }
     }
-    const now = Date.now();
     const run: Omit<Run, 'id'> = {
       ticketId,
       projectId: ticket.projectId,
@@ -77,7 +88,10 @@ async function load(db: Firestore, ticketId: string) {
   const ticketSnap = await db.collection('tickets').doc(ticketId).get();
   if (!ticketSnap.exists) return null;
   const ticket = { id: ticketSnap.id, ...ticketSnap.data() } as Ticket;
-  const projectSnap = await db.collection('projects').doc(ticket.projectId).get();
+  const projectSnap = await db
+    .collection('projects')
+    .doc(ticket.projectId)
+    .get();
   if (!projectSnap.exists) return null;
   const project = { id: projectSnap.id, ...projectSnap.data() } as Project;
   return { ticket, project };
@@ -175,7 +189,12 @@ export async function evaluateTicketCi(
     if (project.mergePolicy === 'auto') {
       await mergeTicket(db, ticketId);
     } else {
-      await addComment(db, ticketId, 'system', 'CI on vihreä – valmis mergettäväksi.');
+      await addComment(
+        db,
+        ticketId,
+        'system',
+        'CI on vihreä – valmis mergettäväksi.'
+      );
     }
     return;
   }

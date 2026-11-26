@@ -1,8 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import { MAX_CONCURRENT_RUNS, type Run } from './types.ts';
-
-/** A running run with no progress for this long is considered dead. */
-const STALE_MS = 75 * 60 * 1000;
+import { MAX_CONCURRENT_RUNS, runStillActive, type Run } from './types.ts';
 
 /**
  * Starts queued runs while there is room. Safe to call from anywhere
@@ -21,17 +18,34 @@ export async function dispatchQueuedRuns(
   let running = 0;
   for (const doc of active.docs) {
     const run = doc.data() as Run;
-    const heartbeat = (doc.get('heartbeatAt') as number | undefined) ?? run.startedAt;
-    if (now - heartbeat > STALE_MS) {
-      await doc.ref.update({
-        status: 'failed',
-        error: 'Ajo pysähtyi ilman tilapäivitystä.',
-        finishedAt: now,
-      });
-      await db.collection('tickets').doc(run.ticketId).update({
-        status: 'failed',
-        currentRunId: null,
-        updatedAt: now,
+    if (
+      !runStillActive(
+        {
+          status: run.status,
+          heartbeatAt: doc.get('heartbeatAt') as number | undefined,
+          startedAt: run.startedAt,
+        },
+        now
+      )
+    ) {
+      const ticketRef = db.collection('tickets').doc(run.ticketId);
+      await db.runTransaction(async tx => {
+        const ticketSnap = await tx.get(ticketRef);
+        const runSnap = await tx.get(doc.ref);
+        if (runSnap.get('status') !== 'running') return;
+        tx.update(doc.ref, {
+          status: 'failed',
+          error: 'Ajo pysähtyi ilman tilapäivitystä.',
+          finishedAt: now,
+        });
+        // A newer run may already own the ticket.
+        if (ticketSnap.get('currentRunId') === doc.id) {
+          tx.update(ticketRef, {
+            status: 'failed',
+            currentRunId: null,
+            updatedAt: now,
+          });
+        }
       });
       continue;
     }

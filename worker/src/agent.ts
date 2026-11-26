@@ -1,4 +1,8 @@
-import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
+import {
+  createSdkMcpServer,
+  query,
+  tool,
+} from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import type { RunPhase } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
@@ -30,7 +34,8 @@ export interface AgentOutcome {
 }
 
 function describeTool(name: string, input: Record<string, unknown>): string {
-  const pick = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : '');
+  const pick = (key: string) =>
+    typeof input[key] === 'string' ? (input[key] as string) : '';
   const detail =
     pick('command') ||
     pick('file_path') ||
@@ -60,7 +65,11 @@ export async function runAgent(options: {
       tool(
         'ask_user',
         'Ask the ticket owner a blocking question. The run pauses until they answer; stop working after calling this.',
-        { question: z.string().describe('One concise question, in the language of the ticket.') },
+        {
+          question: z
+            .string()
+            .describe('One concise question, in the language of the ticket.'),
+        },
         async args => {
           question = args.question;
           return {
@@ -78,10 +87,12 @@ export async function runAgent(options: {
         'Report which phase you are in so the user sees progress on the kanban board.',
         {
           phase: z.enum(['planning', 'implementing', 'verifying']),
-          note: z.string().describe('One short sentence about what you are doing.'),
+          note: z
+            .string()
+            .describe('One short sentence about what you are doing.'),
         },
         async args => {
-          await log.phase(args.phase as RunPhase, args.note);
+          await log.progress(args.phase as RunPhase, args.note);
           return { content: [{ type: 'text', text: 'ok' }] };
         }
       ),
@@ -122,11 +133,17 @@ export async function runAgent(options: {
   for await (const message of stream) {
     if (message.type === 'system' && message.subtype === 'init') {
       outcome.sessionId = message.session_id;
-    } else if (message.type === 'assistant' && message.parent_tool_use_id === null) {
+    } else if (
+      message.type === 'assistant' &&
+      message.parent_tool_use_id === null
+    ) {
       for (const block of message.message.content) {
         if (block.type === 'text') log.add('text', block.text);
         if (block.type === 'tool_use') {
-          log.add('tool', describeTool(block.name, block.input as Record<string, unknown>));
+          log.add(
+            'tool',
+            describeTool(block.name, block.input as Record<string, unknown>)
+          );
         }
       }
     } else if (message.type === 'result') {
@@ -136,7 +153,9 @@ export async function runAgent(options: {
       if (message.subtype === 'success') outcome.summary = message.result;
       log.add(
         outcome.isError ? 'error' : 'result',
-        outcome.isError ? `Agentti pysähtyi: ${message.subtype}` : 'Agentti valmis.'
+        outcome.isError
+          ? `Agentti pysähtyi: ${message.subtype}`
+          : 'Agentti valmis.'
       );
     }
   }

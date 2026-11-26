@@ -49,7 +49,12 @@ export interface TicketAttachment {
 
 export const ATTACHMENT_BUCKET = 'kancode-attachments';
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+export const ATTACHMENT_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+];
 
 export interface Ticket {
   id: string;
@@ -84,11 +89,7 @@ export interface TicketComment {
 
 export type RunKind = 'implement' | 'fix_ci' | 'resume';
 export type RunStatus =
-  | 'queued'
-  | 'running'
-  | 'succeeded'
-  | 'needs_input'
-  | 'failed';
+  'queued' | 'running' | 'succeeded' | 'needs_input' | 'failed';
 export type RunPhase =
   | 'starting'
   | 'cloning'
@@ -130,6 +131,23 @@ export interface RunEvent {
 export const MAX_ATTEMPTS = 4;
 /** Max runs executing at the same time. */
 export const MAX_CONCURRENT_RUNS = 2;
+/** A running run with no heartbeat for this long is dead. */
+export const STALE_RUN_MS = 75 * 60 * 1000;
+
+/** Queued runs always block the ticket. Running runs block until the heartbeat goes stale. */
+export function runStillActive(
+  run: {
+    status?: string;
+    heartbeatAt?: number | null;
+    startedAt?: number | null;
+  },
+  now: number
+): boolean {
+  if (run.status === 'queued') return true;
+  if (run.status !== 'running') return false;
+  const heartbeat = run.heartbeatAt ?? run.startedAt ?? 0;
+  return now - heartbeat <= STALE_RUN_MS;
+}
 
 export function branchName(ticket: Pick<Ticket, 'id' | 'title'>): string {
   const slug = ticket.title
