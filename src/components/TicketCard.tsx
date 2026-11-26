@@ -138,6 +138,11 @@ const CardFace = forwardRef<
             {ticket.ciState === 'pending' ? <Spinner size="xs" /> : null}
           </Badge>
         ) : null}
+        {ticket.status === 'review' && ticket.review?.blocking ? (
+          <Badge size="sm" colorPalette="orange" variant="subtle">
+            Katselmointi: korjattavaa
+          </Badge>
+        ) : null}
         {ticket.attachments?.length ? (
           <HStack gap={1} color="fg.muted" fontSize="xs">
             <LuImage /> {ticket.attachments.length}

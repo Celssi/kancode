@@ -186,7 +186,15 @@ export async function evaluateTicketCi(
       return true;
     });
     if (!claimed) return;
-    if (project.mergePolicy === 'auto') {
+    if (ticket.review?.blocking) {
+      // Unresolved review findings: a person decides whether to merge.
+      await addComment(
+        db,
+        ticketId,
+        'system',
+        'CI on vihreä, mutta katselmoinnissa jäi korjaamattomia löydöksiä. Tarkista PR ja mergeä käsin.'
+      );
+    } else if (project.mergePolicy === 'auto') {
       await mergeTicket(db, ticketId);
     } else {
       await addComment(

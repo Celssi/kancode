@@ -56,6 +56,38 @@ export const ATTACHMENT_TYPES = [
   'image/gif',
 ];
 
+export type ReviewSeverity = 'blocker' | 'major' | 'minor' | 'nit';
+
+export interface ReviewFinding {
+  severity: ReviewSeverity;
+  file: string | null;
+  line: number | null;
+  issue: string;
+  suggestion: string | null;
+}
+
+export interface TicketReview {
+  verdict: 'approved' | 'changes_requested';
+  summary: string;
+  findings: ReviewFinding[];
+  /** Review rounds run in the last agent run (1 = no fixes were needed). */
+  rounds: number;
+  /** True when blocker/major findings remain: auto-merge is held back. */
+  blocking: boolean;
+  reviewedSha: string;
+  createdAt: number;
+}
+
+/** Findings that stop an automatic merge. */
+export function blockingFindings(findings: ReviewFinding[]): ReviewFinding[] {
+  return findings.filter(
+    f => f.severity === 'blocker' || f.severity === 'major'
+  );
+}
+
+/** Max review → fix rounds before the PR is opened anyway (without auto-merge). */
+export const MAX_REVIEW_FIX_ROUNDS = 2;
+
 export interface Ticket {
   id: string;
   projectId: string;
@@ -74,6 +106,8 @@ export interface Ticket {
   currentRunId: string | null;
   /** Images attached by the user (screenshots, mockups). */
   attachments?: TicketAttachment[];
+  /** The latest automated code review of the PR. */
+  review?: TicketReview | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -97,6 +131,7 @@ export type RunPhase =
   | 'planning'
   | 'implementing'
   | 'verifying'
+  | 'reviewing'
   | 'pushing'
   | 'done';
 

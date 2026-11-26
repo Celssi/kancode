@@ -12,6 +12,7 @@ const PHASE_LABEL: Record<Run['phase'], string> = {
   planning: 'Suunnittelee',
   implementing: 'Toteuttaa',
   verifying: 'Ajaa testejä',
+  reviewing: 'Katselmoi',
   pushing: 'Avaa PR:ää',
   done: 'Valmis',
 };

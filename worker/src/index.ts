@@ -13,12 +13,16 @@ import {
 import { continuationNote } from '../../shared/resume.ts';
 import {
   ATTACHMENT_BUCKET,
+  MAX_REVIEW_FIX_ROUNDS,
+  blockingFindings,
   branchName,
+  type TicketReview,
   type Project,
   type Run,
   type Ticket,
 } from '../../shared/types.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
+import { reviewChanges, reviewMarkdown } from './review.ts';
 import { EventLog } from './events.ts';
 import { must, sh } from './shell.ts';
 
@@ -382,49 +386,113 @@ async function main() {
       );
     }
 
-    // Verify
-    for (let attempt = 0; attempt <= VERIFY_RETRIES; attempt++) {
-      if (project.testCommands.length === 0) break;
-      await log.phase('verifying', 'Ajetaan testit');
-      const failures: string[] = [];
-      for (const command of project.testCommands) {
-        log.add('tool', `$ ${command}`);
-        const result = await sh(command, { cwd: WORKDIR });
-        if (result.code !== 0)
-          failures.push(
-            `$ ${command} (exit ${result.code})\n${result.output.slice(-4000)}`
+    // Verify: the project's own checks must pass; the agent fixes failures.
+    const verify = async () => {
+      for (let attempt = 0; attempt <= VERIFY_RETRIES; attempt++) {
+        if (project.testCommands.length === 0) return;
+        await log.phase('verifying', 'Ajetaan testit');
+        const failures: string[] = [];
+        for (const command of project.testCommands) {
+          log.add('tool', `$ ${command}`);
+          const result = await sh(command, { cwd: WORKDIR });
+          if (result.code !== 0)
+            failures.push(
+              `$ ${command} (exit ${result.code})\n${result.output.slice(-4000)}`
+            );
+        }
+        if (failures.length === 0) {
+          log.add('status', 'Testit menivät läpi');
+          return;
+        }
+        await saveWip('testit epäonnistuivat');
+        if (attempt === VERIFY_RETRIES) {
+          throw new Error(
+            `Testit epäonnistuvat edelleen:\n${failures.join('\n').slice(-3000)}`
           );
+        }
+        log.add('error', 'Testit epäonnistuivat – agentti korjaa');
+        outcome = await runAgent({
+          cwd: WORKDIR,
+          prompt: `The required checks failed. Fix the code so they pass, then finish with the PR description again.\n\n${failures.join('\n\n')}`,
+          appendRules,
+          log,
+          resume: outcome.sessionId,
+        });
+        record(outcome);
       }
-      if (failures.length === 0) {
-        log.add('status', 'Testit menivät läpi');
-        break;
-      }
-      await saveWip('testit epäonnistuivat');
-      if (attempt === VERIFY_RETRIES) {
-        throw new Error(
-          `Testit epäonnistuvat edelleen:\n${failures.join('\n').slice(-3000)}`
-        );
-      }
-      log.add('error', 'Testit epäonnistuivat – agentti korjaa');
-      outcome = await runAgent({
-        cwd: WORKDIR,
-        prompt: `The required checks failed. Fix the code so they pass, then finish with the PR description again.\n\n${failures.join('\n\n')}`,
-        appendRules,
-        log,
-        resume: outcome.sessionId,
-      });
-      record(outcome);
-    }
+    };
+    await verify();
 
-    // Commit, push, PR
-    await log.phase('pushing', 'Avataan pull request');
     const commitMessage =
       run.kind === 'fix_ci'
         ? `Fix CI: ${ticket.title}\n\nKancode ticket ${ticket.id}`
         : `${ticket.title}\n\nKancode ticket ${ticket.id}`;
     await commitAll(commitMessage);
-    const head = (await git('rev-parse HEAD')).trim();
-    if (head === baseSha) throw new Error('Agentti ei tehnyt muutoksia.');
+    if ((await git('rev-parse HEAD')).trim() === baseSha) {
+      throw new Error('Agentti ei tehnyt muutoksia.');
+    }
+
+    // Review: a fresh read-only agent reviews the diff; the implementer fixes
+    // blocker/major findings, up to MAX_REVIEW_FIX_ROUNDS times.
+    let review: TicketReview | null = null;
+    let reviewText = '';
+    for (let round = 1; round <= MAX_REVIEW_FIX_ROUNDS + 1; round++) {
+      await log.phase(
+        'reviewing',
+        `Katselmoidaan muutokset (kierros ${round})`
+      );
+      const result = await reviewChanges({
+        cwd: WORKDIR,
+        ticket,
+        baseBranch: project.defaultBranch,
+        round,
+        log,
+      }).catch(error => {
+        const message = error instanceof Error ? error.message : String(error);
+        log.add('error', `Katselmointi epäonnistui: ${message.slice(0, 500)}`);
+        return null;
+      });
+      // The reviewer may not change the tree; drop anything it left behind.
+      await git('reset -q --hard HEAD');
+      await git('clean -fdq');
+      if (!result) break;
+      totals.cost += result.costUsd;
+      totals.turns += result.turns;
+      const blocking = blockingFindings(result.findings);
+      review = {
+        verdict: result.verdict,
+        summary: result.summary,
+        findings: result.findings,
+        rounds: round,
+        blocking: blocking.length > 0,
+        reviewedSha: (await git('rev-parse HEAD')).trim(),
+        createdAt: Date.now(),
+      };
+      reviewText = reviewMarkdown(result, round, blocking.length > 0);
+      log.add(
+        blocking.length ? 'error' : 'status',
+        blocking.length
+          ? `Katselmointi: ${blocking.length} korjattavaa löydöstä`
+          : `Katselmointi hyväksyi muutokset${result.findings.length ? ` (${result.findings.length} pientä huomiota)` : ''}`
+      );
+      if (blocking.length === 0 || round > MAX_REVIEW_FIX_ROUNDS) break;
+
+      outcome = await runAgent({
+        cwd: WORKDIR,
+        prompt: `A code reviewer found problems that must be fixed before merge. Fix every blocker and major finding (and minor ones if trivial), keep the change focused, then finish with the full PR description again.\n\n${reviewText}`,
+        appendRules,
+        log,
+        resume: outcome.sessionId,
+      });
+      record(outcome);
+      await verify();
+      await commitAll(
+        `Address review: ${ticket.title}\n\nKancode ticket ${ticket.id}`
+      );
+    }
+
+    // Commit, push, PR
+    await log.phase('pushing', 'Avataan pull request');
     await push();
 
     const { owner, repo } = splitRepo(project.repoFullName);
@@ -466,9 +534,27 @@ async function main() {
     if (run.kind === 'fix_ci' && outcome.summary) {
       await addComment(db, ticket.id, 'agent', outcome.summary);
     }
+    if (review) {
+      await octokit.pulls
+        .createReview({
+          owner,
+          repo,
+          pull_number: pull.number,
+          event: 'COMMENT',
+          body: reviewText,
+        })
+        .catch(error =>
+          log.add(
+            'error',
+            `Katselmoinnin julkaisu PR:ään epäonnistui: ${error instanceof Error ? error.message : error}`
+          )
+        );
+      await addComment(db, ticket.id, 'agent', reviewText);
+    }
     await ticketRef.update({
       status: 'review',
       ciState: 'pending',
+      review,
       prNumber: pull.number,
       prUrl: pull.html_url,
       updatedAt: Date.now(),

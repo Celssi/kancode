@@ -24,7 +24,7 @@ service cloud.firestore {
       allow read, create, delete: if signedIn();
       // Run bookkeeping belongs to the server and the runner.
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
-        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments']);
+        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review']);
 
       match /comments/{commentId} {
         allow read, create: if signedIn();

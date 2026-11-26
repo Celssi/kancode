@@ -48,6 +48,7 @@ import {
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { Markdown } from '@/components/Markdown';
+import { ReviewPanel } from '@/components/ReviewPanel';
 import { AddImagesButton, TicketImages } from '@/components/Attachments';
 import {
   deleteAttachment,
@@ -735,6 +736,9 @@ export function TicketDrawer({
                       </Tabs.Trigger>
                     </Tabs.List>
                     <Tabs.Content value="details">
+                      {ticket.review ? (
+                        <ReviewPanel review={ticket.review} />
+                      ) : null}
                       {editing ? (
                         <Editor
                           ticket={ticket}

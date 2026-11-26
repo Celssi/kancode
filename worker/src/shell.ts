@@ -8,7 +8,11 @@ export interface ShellResult {
 /** Runs a shell command, capturing combined output (last 20k chars kept). */
 export function sh(
   command: string,
-  options: { cwd?: string; env?: Record<string, string>; timeoutMs?: number } = {}
+  options: {
+    cwd?: string;
+    env?: Record<string, string>;
+    timeoutMs?: number;
+  } = {}
 ): Promise<ShellResult> {
   return new Promise(resolve => {
     const child = spawn('bash', ['-lc', command], {
@@ -45,8 +49,12 @@ export async function must(
     const text = options.secret
       ? result.output.replaceAll(options.secret, '***')
       : result.output;
-    const shown = options.secret ? command.replaceAll(options.secret, '***') : command;
-    throw new Error(`\`${shown}\` failed (${result.code}):\n${text.slice(-3000)}`);
+    const shown = options.secret
+      ? command.replaceAll(options.secret, '***')
+      : command;
+    throw new Error(
+      `\`${shown}\` failed (${result.code}):\n${text.slice(-3000)}`
+    );
   }
   return result.output;
 }
