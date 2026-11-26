@@ -31,7 +31,11 @@ export async function POST(
       });
     }
   }
-  await ticketRef.update({ status: 'todo', currentRunId: null, updatedAt: Date.now() });
+  await ticketRef.update({
+    status: 'backlog',
+    currentRunId: null,
+    updatedAt: Date.now(),
+  });
   await addComment(db, id, 'system', 'Ajo peruttiin.');
   await dispatch();
   return Response.json({ ok: true });

@@ -63,7 +63,8 @@ export async function enqueueRun(
     };
     tx.set(runRef, run);
     tx.update(ticketRef, {
-      status: 'in_progress',
+      // Todo is the agent queue; dispatch moves the ticket on when the run starts.
+      status: 'todo',
       currentRunId: runRef.id,
       attempts: (ticket.attempts ?? 0) + 1,
       updatedAt: now,

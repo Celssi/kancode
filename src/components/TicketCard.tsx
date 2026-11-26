@@ -2,11 +2,52 @@
 
 import { Badge, Box, HStack, Spinner, Text } from '@chakra-ui/react';
 import { useDraggable } from '@dnd-kit/core';
-import { LuCircleAlert, LuGitPullRequest, LuMessageCircleQuestion } from 'react-icons/lu';
+import {
+  LuCircleAlert,
+  LuClock,
+  LuGitPullRequest,
+  LuMessageCircleQuestion,
+} from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
-import { STATUS_COLOR, STATUS_LABEL } from '@/lib/board';
+import { isQueued, timeAgo } from '@/lib/board';
 
-const PRIORITY_LABEL = { high: 'Kiireellinen', normal: '', low: 'Matala' } as const;
+const PRIORITY_STRIPE = {
+  high: 'red.solid',
+  normal: 'transparent',
+  low: 'border.emphasized',
+} as const;
+
+function StatusBadge({ ticket }: { ticket: Ticket }) {
+  if (isQueued(ticket)) {
+    return (
+      <Badge colorPalette="cyan" size="sm" gap={1}>
+        <LuClock /> Jonossa
+      </Badge>
+    );
+  }
+  if (ticket.status === 'in_progress') {
+    return (
+      <Badge colorPalette="blue" size="sm" gap={1}>
+        <Spinner size="xs" /> Agentti työssä
+      </Badge>
+    );
+  }
+  if (ticket.status === 'needs_input') {
+    return (
+      <Badge colorPalette="orange" size="sm" gap={1}>
+        <LuMessageCircleQuestion /> Odottaa vastaustasi
+      </Badge>
+    );
+  }
+  if (ticket.status === 'failed') {
+    return (
+      <Badge colorPalette="red" size="sm" gap={1}>
+        <LuCircleAlert /> Epäonnistui
+      </Badge>
+    );
+  }
+  return null;
+}
 
 export function TicketCard({
   ticket,
@@ -20,7 +61,6 @@ export function TicketCard({
   const style = transform
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
     : undefined;
-  const showStatus = !['backlog', 'todo', 'review', 'done'].includes(ticket.status);
 
   return (
     <Box
@@ -33,41 +73,44 @@ export function TicketCard({
       w="full"
       bg="bg.panel"
       borderWidth="1px"
-      borderColor={ticket.status === 'needs_input' ? 'orange.emphasized' : 'border'}
+      borderColor={
+        ticket.status === 'needs_input'
+          ? 'orange.emphasized'
+          : ticket.status === 'failed'
+            ? 'red.emphasized'
+            : 'border'
+      }
+      borderLeftWidth="3px"
+      borderLeftColor={PRIORITY_STRIPE[ticket.priority]}
       borderRadius="xl"
-      p={3}
+      px={3}
+      py={2.5}
       shadow={isDragging ? 'lg' : 'xs'}
-      opacity={isDragging ? 0.85 : 1}
+      opacity={isDragging ? 0.9 : 1}
       zIndex={isDragging ? 10 : undefined}
       position="relative"
-      cursor="grab"
+      cursor={isDragging ? 'grabbing' : 'pointer'}
       touchAction="manipulation"
+      transition="border-color 0.15s, transform 0.05s"
       _hover={{ borderColor: 'border.emphasized' }}
+      _focusVisible={{ outline: '2px solid', outlineColor: 'purple.solid' }}
       onClick={() => onOpen(ticket.id)}
     >
-      <Text fontWeight="medium" fontSize="sm" lineClamp={3}>
+      <Text fontWeight="medium" fontSize="sm" lineClamp={3} lineHeight="1.4">
         {ticket.title}
       </Text>
-      <HStack mt={2} gap={2} flexWrap="wrap">
-        {showStatus ? (
-          <Badge colorPalette={STATUS_COLOR[ticket.status]} size="sm" gap={1}>
-            {ticket.status === 'in_progress' ? <Spinner size="xs" /> : null}
-            {ticket.status === 'needs_input' ? <LuMessageCircleQuestion /> : null}
-            {ticket.status === 'failed' ? <LuCircleAlert /> : null}
-            {STATUS_LABEL[ticket.status]}
-          </Badge>
-        ) : null}
-        {PRIORITY_LABEL[ticket.priority] ? (
-          <Badge colorPalette={ticket.priority === 'high' ? 'red' : 'gray'} size="sm" variant="outline">
-            {PRIORITY_LABEL[ticket.priority]}
-          </Badge>
-        ) : null}
+      <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
+        <StatusBadge ticket={ticket} />
         {ticket.prNumber ? (
           <Badge
             size="sm"
             variant="subtle"
             colorPalette={
-              ticket.ciState === 'failure' ? 'red' : ticket.ciState === 'success' ? 'green' : 'gray'
+              ticket.ciState === 'failure'
+                ? 'red'
+                : ticket.ciState === 'success'
+                  ? 'green'
+                  : 'gray'
             }
             gap={1}
           >
@@ -75,6 +118,9 @@ export function TicketCard({
             {ticket.ciState === 'pending' ? <Spinner size="xs" /> : null}
           </Badge>
         ) : null}
+        <Text fontSize="xs" color="fg.subtle" ms="auto">
+          {timeAgo(ticket.updatedAt)}
+        </Text>
       </HStack>
     </Box>
   );

@@ -1,22 +1,32 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import {
   Button,
-  CloseButton,
-  Dialog,
   HStack,
   Input,
   NativeSelect,
-  Portal,
+  SegmentGroup,
   Stack,
+  Text,
   Textarea,
 } from '@chakra-ui/react';
-import { LuSparkles } from 'react-icons/lu';
+import { LuSparkles, LuUndo2 } from 'react-icons/lu';
 import type { Priority, Project } from '@shared/types';
 import { createTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
+import { AppDialog } from '@/components/ui/app-dialog';
+
+type Target = 'backlog' | 'todo';
+
+interface Draft {
+  title: string;
+  description: string;
+  priority: Priority;
+}
+
+const EMPTY: Draft = { title: '', description: '', priority: 'normal' };
 
 export function NewTicketDialog({
   project,
@@ -24,128 +34,186 @@ export function NewTicketDialog({
   onClose,
 }: {
   project: Project;
-  status: 'backlog' | 'todo' | null;
+  status: Target | null;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<Priority>('normal');
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [beforeRefine, setBeforeRefine] = useState<Draft | null>(null);
+  const [target, setTarget] = useState<Target>('backlog');
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const reset = () => {
-    setTitle('');
-    setDescription('');
-    setPriority('normal');
-  };
+  useEffect(() => {
+    if (status) setTarget(status);
+  }, [status]);
+
+  const set = (patch: Partial<Draft>) => setDraft(d => ({ ...d, ...patch }));
+  const canSave = draft.title.trim().length > 0 && !saving && !refining;
 
   const refine = async () => {
-    if (!title.trim()) return;
+    if (!draft.title.trim()) return;
     setRefining(true);
     try {
-      const result = await api<{ title: string; description: string; priority: Priority }>(
-        '/api/tickets/refine',
-        { title, description, repo: project.repoFullName }
-      );
-      setTitle(result.title);
-      setDescription(result.description);
-      setPriority(result.priority);
+      const result = await api<Draft>('/api/tickets/refine', {
+        title: draft.title,
+        description: draft.description,
+        repo: project.repoFullName,
+      });
+      setBeforeRefine(draft);
+      setDraft(result);
     } catch (error) {
-      toaster.error({ title: 'Hionta epäonnistui', description: String(error) });
+      toaster.error({
+        title: 'Hionta epäonnistui',
+        description: error instanceof Error ? error.message : undefined,
+      });
     } finally {
       setRefining(false);
     }
   };
 
-  const save = async (start: boolean) => {
-    if (!title.trim() || !status) return;
+  const save = async () => {
+    if (!canSave) return;
     setSaving(true);
     try {
       const id = await createTicket({
         projectId: project.id,
-        title: title.trim(),
-        description: description.trim(),
-        priority,
-        status,
+        title: draft.title.trim(),
+        description: draft.description.trim(),
+        priority: draft.priority,
+        status: 'backlog',
       });
-      if (start) await api(`/api/tickets/${id}/start`, {});
-      reset();
+      if (target === 'todo') await api(`/api/tickets/${id}/start`, {});
+      setDraft(EMPTY);
+      setBeforeRefine(null);
       onClose();
-      toaster.success({ title: start ? 'Agentti käynnistetty' : 'Tiketti luotu' });
+      toaster.success({
+        title:
+          target === 'todo'
+            ? 'Tiketti lisätty agentin jonoon'
+            : 'Tiketti lisätty backlogiin',
+      });
     } catch (error) {
-      toaster.error({ title: 'Tallennus epäonnistui', description: String(error) });
+      toaster.error({
+        title: 'Tallennus epäonnistui',
+        description: error instanceof Error ? error.message : undefined,
+      });
     } finally {
       setSaving(false);
     }
   };
 
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      void save();
+    }
+  };
+
   return (
-    <Dialog.Root
+    <AppDialog
       open={status !== null}
-      onOpenChange={e => !e.open && onClose()}
-      size={{ base: 'full', md: 'lg' }}
-      placement="center"
+      onClose={onClose}
+      size="lg"
+      title="Uusi tiketti"
+      footer={
+        <HStack w="full" justify="space-between" gap={3}>
+          <Text
+            fontSize="xs"
+            color="fg.subtle"
+            display={{ base: 'none', md: 'block' }}
+          >
+            ⌘/Ctrl + Enter tallentaa
+          </Text>
+          <Button
+            colorPalette="purple"
+            onClick={save}
+            loading={saving}
+            disabled={!canSave}
+            ms="auto"
+            w={{ base: 'full', md: 'auto' }}
+          >
+            {target === 'todo'
+              ? 'Lisää ja käynnistä agentti'
+              : 'Lisää backlogiin'}
+          </Button>
+        </HStack>
+      }
     >
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Dialog.Header>
-              <Dialog.Title>Uusi tiketti</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <Stack gap={3}>
-                <Input
-                  autoFocus
-                  placeholder="Mitä pitää tehdä?"
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                />
-                <Textarea
-                  placeholder="Kuvaus (markdown). Kerro tavoite, rajaukset ja miten tuloksen voi todentaa."
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  minH="200px"
-                  autoresize
-                />
-                <HStack justify="space-between" flexWrap="wrap" gap={2}>
-                  <NativeSelect.Root size="sm" width="40">
-                    <NativeSelect.Field
-                      value={priority}
-                      onChange={e => setPriority(e.target.value as Priority)}
-                    >
-                      <option value="high">Kiireellinen</option>
-                      <option value="normal">Normaali</option>
-                      <option value="low">Matala</option>
-                    </NativeSelect.Field>
-                    <NativeSelect.Indicator />
-                  </NativeSelect.Root>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={refine}
-                    loading={refining}
-                    disabled={!title.trim()}
-                  >
-                    <LuSparkles /> Hio Claudella
-                  </Button>
-                </HStack>
-              </Stack>
-            </Dialog.Body>
-            <Dialog.Footer pb="max(1rem, env(safe-area-inset-bottom))">
-              <Button variant="ghost" onClick={() => save(false)} loading={saving} disabled={!title.trim()}>
-                Tallenna
+      <Stack gap={3} onKeyDown={onKeyDown}>
+        <Input
+          autoFocus
+          size="lg"
+          fontWeight="medium"
+          placeholder="Mitä pitää tehdä?"
+          value={draft.title}
+          onChange={e => set({ title: e.target.value })}
+        />
+        <Textarea
+          placeholder="Kuvaus (markdown). Kerro tavoite, rajaukset ja miten tuloksen voi todentaa – tai kirjoita pari riviä ja anna Clauden hioa."
+          value={draft.description}
+          onChange={e => set({ description: e.target.value })}
+          minH="160px"
+          maxH={{ base: '40dvh', md: '360px' }}
+          autoresize
+          fontSize="sm"
+        />
+        <HStack justify="space-between" flexWrap="wrap" gap={2}>
+          <HStack gap={2}>
+            <NativeSelect.Root size="sm" width="36">
+              <NativeSelect.Field
+                aria-label="Prioriteetti"
+                value={draft.priority}
+                onChange={e => set({ priority: e.target.value as Priority })}
+              >
+                <option value="high">Kiireellinen</option>
+                <option value="normal">Normaali</option>
+                <option value="low">Matala</option>
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+            {beforeRefine ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setDraft(beforeRefine);
+                  setBeforeRefine(null);
+                }}
+              >
+                <LuUndo2 /> Kumoa hionta
               </Button>
-              <Button colorPalette="purple" onClick={() => save(true)} loading={saving} disabled={!title.trim()}>
-                Tallenna ja käynnistä
-              </Button>
-            </Dialog.Footer>
-            <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" />
-            </Dialog.CloseTrigger>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+            ) : null}
+          </HStack>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={refine}
+            loading={refining}
+            loadingText="Claude hioo…"
+            disabled={!draft.title.trim()}
+          >
+            <LuSparkles /> Hio Claudella
+          </Button>
+        </HStack>
+        <Stack gap={1.5} pt={1}>
+          <Text fontSize="xs" fontWeight="medium" color="fg.muted">
+            Sarake
+          </Text>
+          <SegmentGroup.Root
+            size="sm"
+            value={target}
+            onValueChange={e => setTarget(e.value as Target)}
+          >
+            <SegmentGroup.Indicator />
+            <SegmentGroup.Items
+              items={[
+                { value: 'backlog', label: 'Backlog' },
+                { value: 'todo', label: 'Todo – agentti aloittaa' },
+              ]}
+            />
+          </SegmentGroup.Root>
+        </Stack>
+      </Stack>
+    </AppDialog>
   );
 }

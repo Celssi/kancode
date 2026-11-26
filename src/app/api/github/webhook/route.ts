@@ -41,7 +41,8 @@ export async function POST(request: Request) {
   const targets: { branch: string; sha?: string }[] = [];
   if (event === 'check_suite' && payload.action === 'completed') {
     const suite = payload.check_suite!;
-    if (suite.head_branch) targets.push({ branch: suite.head_branch, sha: suite.head_sha });
+    if (suite.head_branch)
+      targets.push({ branch: suite.head_branch, sha: suite.head_sha });
   } else if (event === 'check_run' && payload.action === 'completed') {
     const run = payload.check_run!;
     const branch = run.check_suite?.head_branch;
@@ -58,10 +59,20 @@ export async function POST(request: Request) {
       const status = (await ref.get()).get('status');
       if (pr.merged && status !== 'done') {
         await ref.update({ status: 'done', updatedAt: Date.now() });
-        await addComment(db, ticketId, 'system', `PR #${pr.number} mergetty GitHubissa.`);
+        await addComment(
+          db,
+          ticketId,
+          'system',
+          `PR #${pr.number} mergetty GitHubissa.`
+        );
       } else if (!pr.merged && status === 'review') {
-        await ref.update({ status: 'todo', updatedAt: Date.now() });
-        await addComment(db, ticketId, 'system', `PR #${pr.number} suljettiin ilman mergeä.`);
+        await ref.update({ status: 'backlog', updatedAt: Date.now() });
+        await addComment(
+          db,
+          ticketId,
+          'system',
+          `PR #${pr.number} suljettiin ilman mergeä.`
+        );
       }
     }
     return new Response('ok');
@@ -72,7 +83,10 @@ export async function POST(request: Request) {
     const ticketId = await ticketForBranch(db, repo, target.branch);
     if (!ticketId) continue;
     try {
-      await evaluateTicketCi(db, ticketId, { sha: target.sha, noCiGrace: true });
+      await evaluateTicketCi(db, ticketId, {
+        sha: target.sha,
+        noCiGrace: true,
+      });
     } catch (error) {
       console.error('CI evaluation failed', error);
     }

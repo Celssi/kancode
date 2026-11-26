@@ -11,14 +11,17 @@ export async function POST(
 ) {
   if (!(await allowedUser(request))) return unauthorized();
   const { id } = await ctx.params;
-  const body = (await request.json().catch(() => null)) as { body?: string } | null;
+  const body = (await request.json().catch(() => null)) as {
+    body?: string;
+  } | null;
   const text = body?.body?.trim();
   if (!text) return Response.json({ error: 'Tyhjä viesti.' }, { status: 400 });
 
   const db = adminDb();
   await addComment(db, id, 'user', text);
   const ticket = await db.collection('tickets').doc(id).get();
-  if (ticket.get('status') !== 'needs_input') return Response.json({ resumed: false });
+  if (ticket.get('status') !== 'needs_input')
+    return Response.json({ resumed: false });
 
   const comments = await db
     .collection('tickets')

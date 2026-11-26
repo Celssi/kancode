@@ -41,7 +41,11 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('Listing repos failed', error);
     return Response.json(
-      { installUrl, repos: [], error: 'GitHub App -yhteys ei toimi. Tarkista asetukset.' },
+      {
+        installUrl,
+        repos: [],
+        error: 'GitHub App -yhteys ei toimi. Tarkista asetukset.',
+      },
       { status: 200 }
     );
   }

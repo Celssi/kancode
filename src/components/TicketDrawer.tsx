@@ -8,8 +8,10 @@ import {
   CloseButton,
   Drawer,
   HStack,
+  IconButton,
   Input,
   Link,
+  Menu,
   NativeSelect,
   Portal,
   Separator,
@@ -19,6 +21,10 @@ import {
   Textarea,
 } from '@chakra-ui/react';
 import {
+  LuCircleCheck,
+  LuGithub,
+  LuEllipsis,
+  LuInbox,
   LuExternalLink,
   LuGitMerge,
   LuPencil,
@@ -28,14 +34,23 @@ import {
   LuTrash2,
 } from 'react-icons/lu';
 import type { Priority, Project, Ticket } from '@shared/types';
-import { STATUS_COLOR, STATUS_LABEL } from '@/lib/board';
-import { deleteTicket, updateTicket, useComments, useRuns } from '@/lib/firestore';
+import { STATUS_COLOR, STATUS_LABEL, isQueued, timeAgo } from '@/lib/board';
+import {
+  deleteTicket,
+  updateTicket,
+  useComments,
+  useRuns,
+} from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { Markdown } from '@/components/Markdown';
 import { RunLog } from '@/components/RunLog';
 
-const AUTHOR_LABEL = { user: 'Sinä', agent: 'Agentti', system: 'Kancode' } as const;
+const AUTHOR_LABEL = {
+  user: 'Sinä',
+  agent: 'Agentti',
+  system: 'Kancode',
+} as const;
 
 function Comments({ ticket }: { ticket: Ticket }) {
   const comments = useComments(ticket.id);
@@ -46,13 +61,19 @@ function Comments({ ticket }: { ticket: Ticket }) {
     if (!text.trim()) return;
     setSending(true);
     try {
-      const result = await api<{ resumed: boolean }>(`/api/tickets/${ticket.id}/answer`, {
-        body: text,
-      });
+      const result = await api<{ resumed: boolean }>(
+        `/api/tickets/${ticket.id}/answer`,
+        {
+          body: text,
+        }
+      );
       setText('');
       if (result.resumed) toaster.success({ title: 'Agentti jatkaa työtä' });
     } catch (error) {
-      toaster.error({ title: 'Lähetys epäonnistui', description: String(error) });
+      toaster.error({
+        title: 'Lähetys epäonnistui',
+        description: String(error),
+      });
     } finally {
       setSending(false);
     }
@@ -68,7 +89,13 @@ function Comments({ ticket }: { ticket: Ticket }) {
       {comments?.map(comment => (
         <Box
           key={comment.id}
-          bg={comment.author === 'user' ? 'purple.subtle' : comment.author === 'agent' ? 'bg.muted' : 'transparent'}
+          bg={
+            comment.author === 'user'
+              ? 'purple.subtle'
+              : comment.author === 'agent'
+                ? 'bg.muted'
+                : 'transparent'
+          }
           borderWidth={comment.author === 'system' ? '1px' : 0}
           borderColor="border"
           borderRadius="lg"
@@ -76,7 +103,8 @@ function Comments({ ticket }: { ticket: Ticket }) {
           py={2}
         >
           <Text fontSize="xs" color="fg.muted" mb={1}>
-            {AUTHOR_LABEL[comment.author]} · {new Date(comment.createdAt).toLocaleString('fi-FI')}
+            {AUTHOR_LABEL[comment.author]} ·{' '}
+            {new Date(comment.createdAt).toLocaleString('fi-FI')}
           </Text>
           <Markdown>{comment.body}</Markdown>
         </Box>
@@ -86,13 +114,22 @@ function Comments({ ticket }: { ticket: Ticket }) {
           value={text}
           onChange={e => setText(e.target.value)}
           placeholder={
-            ticket.status === 'needs_input' ? 'Vastaa agentin kysymykseen…' : 'Kirjoita kommentti…'
+            ticket.status === 'needs_input'
+              ? 'Vastaa agentin kysymykseen…'
+              : 'Kirjoita kommentti…'
           }
           autoresize
           minH="80px"
         />
-        <Button alignSelf="flex-end" size="sm" colorPalette="purple" onClick={send} loading={sending}>
-          <LuSend /> {ticket.status === 'needs_input' ? 'Vastaa ja jatka' : 'Lähetä'}
+        <Button
+          alignSelf="flex-end"
+          size="sm"
+          colorPalette="purple"
+          onClick={send}
+          loading={sending}
+        >
+          <LuSend />{' '}
+          {ticket.status === 'needs_input' ? 'Vastaa ja jatka' : 'Lähetä'}
         </Button>
       </Stack>
     </Stack>
@@ -123,14 +160,25 @@ function Editor({ ticket, onDone }: { ticket: Ticket; onDone: () => void }) {
   const [description, setDescription] = useState(ticket.description);
   const [priority, setPriority] = useState<Priority>(ticket.priority);
   const save = async () => {
-    await updateTicket(ticket.id, { title: title.trim() || ticket.title, description, priority });
+    await updateTicket(ticket.id, {
+      title: title.trim() || ticket.title,
+      description,
+      priority,
+    });
     onDone();
   };
   return (
     <Stack gap={3}>
-      <Input value={title} onChange={e => setTitle(e.target.value)} fontWeight="medium" />
+      <Input
+        value={title}
+        onChange={e => setTitle(e.target.value)}
+        fontWeight="medium"
+      />
       <NativeSelect.Root size="sm" width="40">
-        <NativeSelect.Field value={priority} onChange={e => setPriority(e.target.value as Priority)}>
+        <NativeSelect.Field
+          value={priority}
+          onChange={e => setPriority(e.target.value as Priority)}
+        >
           <option value="high">Kiireellinen</option>
           <option value="normal">Normaali</option>
           <option value="low">Matala</option>
@@ -160,17 +208,23 @@ function Editor({ ticket, onDone }: { ticket: Ticket; onDone: () => void }) {
 export function TicketDrawer({
   ticket,
   project,
+  projects,
   onClose,
 }: {
   ticket: Ticket | null;
   project: Project | null;
+  projects: Project[];
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [action, setAction] = useState<string | null>(null);
   const [tab, setTab] = useState('details');
 
-  const run = async (name: string, fn: () => Promise<unknown>, success?: string) => {
+  const run = async (
+    name: string,
+    fn: () => Promise<unknown>,
+    success?: string
+  ) => {
     setAction(name);
     try {
       await fn();
@@ -185,8 +239,49 @@ export function TicketDrawer({
     }
   };
 
-  const active = ticket?.status === 'in_progress';
-  const canStart = ticket && ['backlog', 'todo', 'failed', 'review'].includes(ticket.status);
+  const queued = ticket ? isQueued(ticket) : false;
+  const active = ticket?.status === 'in_progress' || queued;
+  const canStart =
+    ticket &&
+    !queued &&
+    ['backlog', 'todo', 'failed', 'review', 'done'].includes(ticket.status);
+  const comments = useComments(ticket?.id ?? '_');
+  const runs = useRuns(ticket?.id ?? '_');
+
+  const otherProjects = projects.filter(p => p.id !== ticket?.projectId);
+  const canChangeProject =
+    ticket !== null &&
+    !active &&
+    ticket.status !== 'needs_input' &&
+    !ticket.branch &&
+    !ticket.prNumber;
+
+  const changeProject = (target: Project) => {
+    if (!ticket) return;
+    void run(
+      'project',
+      async () => {
+        await updateTicket(ticket.id, { projectId: target.id });
+        onClose();
+      },
+      `Siirretty projektiin ${target.name}`
+    );
+  };
+
+  const move = (status: 'backlog' | 'todo' | 'done') => {
+    if (!ticket) return;
+    if (status === 'todo') {
+      void run(
+        'start',
+        () => api(`/api/tickets/${ticket.id}/start`, {}),
+        'Lisätty agentin jonoon'
+      );
+    } else {
+      void run('move', () =>
+        updateTicket(ticket.id, { status, order: Date.now() })
+      );
+    }
+  };
 
   return (
     <Drawer.Root
@@ -214,11 +309,32 @@ export function TicketDrawer({
                 <Drawer.Header pr={12}>
                   <Stack gap={2}>
                     <HStack gap={2} flexWrap="wrap">
-                      <Badge colorPalette={STATUS_COLOR[ticket.status]}>
-                        {STATUS_LABEL[ticket.status]}
+                      <Badge
+                        colorPalette={
+                          queued ? 'cyan' : STATUS_COLOR[ticket.status]
+                        }
+                      >
+                        {queued ? 'Jonossa' : STATUS_LABEL[ticket.status]}
                       </Badge>
+                      {ticket.priority !== 'normal' ? (
+                        <Badge
+                          variant="outline"
+                          colorPalette={
+                            ticket.priority === 'high' ? 'red' : 'gray'
+                          }
+                        >
+                          {ticket.priority === 'high'
+                            ? 'Kiireellinen'
+                            : 'Matala prioriteetti'}
+                        </Badge>
+                      ) : null}
                       {ticket.prUrl ? (
-                        <Link href={ticket.prUrl} target="_blank" fontSize="sm" color="purple.fg">
+                        <Link
+                          href={ticket.prUrl}
+                          target="_blank"
+                          fontSize="sm"
+                          color="purple.fg"
+                        >
                           PR #{ticket.prNumber} <LuExternalLink />
                         </Link>
                       ) : null}
@@ -237,62 +353,185 @@ export function TicketDrawer({
                         </Badge>
                       ) : null}
                     </HStack>
-                    <Drawer.Title fontSize="lg">{ticket.title}</Drawer.Title>
+                    <Drawer.Title fontSize="lg" lineHeight="1.35">
+                      {ticket.title}
+                    </Drawer.Title>
+                    <Text fontSize="xs" color="fg.muted">
+                      Luotu {timeAgo(ticket.createdAt)} · päivitetty{' '}
+                      {timeAgo(ticket.updatedAt)}
+                    </Text>
                   </Stack>
                 </Drawer.Header>
                 <Drawer.Body>
-                  <HStack gap={2} mb={4} flexWrap="wrap">
+                  <HStack gap={2} mb={4}>
                     {canStart ? (
                       <Button
-                        size="sm"
+                        flex={{ base: 1, md: 'initial' }}
                         colorPalette="purple"
                         loading={action === 'start'}
-                        onClick={() =>
-                          run('start', () => api(`/api/tickets/${ticket.id}/start`, {}), 'Agentti käynnistetty')
-                        }
+                        onClick={() => move('todo')}
                       >
-                        <LuPlay /> {ticket.status === 'failed' || ticket.status === 'review' ? 'Aja uudelleen' : 'Käynnistä agentti'}
+                        <LuPlay />
+                        {['failed', 'review', 'done'].includes(ticket.status)
+                          ? 'Aja agentti uudelleen'
+                          : 'Käynnistä agentti'}
                       </Button>
                     ) : null}
                     {active || ticket.status === 'needs_input' ? (
                       <Button
-                        size="sm"
+                        flex={{ base: 1, md: 'initial' }}
                         variant="outline"
                         loading={action === 'cancel'}
-                        onClick={() => run('cancel', () => api(`/api/tickets/${ticket.id}/cancel`, {}))}
+                        onClick={() =>
+                          run('cancel', () =>
+                            api(`/api/tickets/${ticket.id}/cancel`, {})
+                          )
+                        }
                       >
-                        <LuSquare /> Pysäytä
+                        <LuSquare /> Pysäytä agentti
                       </Button>
                     ) : null}
                     {ticket.status === 'review' && ticket.prNumber ? (
                       <Button
-                        size="sm"
+                        flex={{ base: 1, md: 'initial' }}
                         variant="outline"
                         colorPalette="green"
                         loading={action === 'merge'}
                         onClick={() =>
-                          run('merge', () => api(`/api/tickets/${ticket.id}/merge`, {}), 'Mergetty')
+                          run(
+                            'merge',
+                            () => api(`/api/tickets/${ticket.id}/merge`, {}),
+                            'Mergetty'
+                          )
                         }
                       >
                         <LuGitMerge /> Merge
                       </Button>
                     ) : null}
                     {!editing && !active ? (
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-                        <LuPencil /> Muokkaa
-                      </Button>
+                      <IconButton
+                        aria-label="Muokkaa"
+                        variant="outline"
+                        onClick={() => setEditing(true)}
+                      >
+                        <LuPencil />
+                      </IconButton>
                     ) : null}
+                    <Menu.Root positioning={{ placement: 'bottom-end' }}>
+                      <Menu.Trigger asChild>
+                        <IconButton
+                          aria-label="Lisää toimintoja"
+                          variant="outline"
+                        >
+                          <LuEllipsis />
+                        </IconButton>
+                      </Menu.Trigger>
+                      <Portal>
+                        <Menu.Positioner>
+                          <Menu.Content minW="56">
+                            {!active && ticket.status !== 'needs_input' ? (
+                              <Menu.ItemGroup>
+                                <Menu.ItemGroupLabel>
+                                  Siirrä
+                                </Menu.ItemGroupLabel>
+                                {ticket.status !== 'backlog' ? (
+                                  <Menu.Item
+                                    value="backlog"
+                                    onClick={() => move('backlog')}
+                                  >
+                                    <LuInbox /> Backlogiin
+                                  </Menu.Item>
+                                ) : null}
+                                <Menu.Item
+                                  value="todo"
+                                  onClick={() => move('todo')}
+                                >
+                                  <LuPlay /> Todoon – agentti aloittaa
+                                </Menu.Item>
+                                {ticket.status !== 'done' ? (
+                                  <Menu.Item
+                                    value="done"
+                                    onClick={() => move('done')}
+                                  >
+                                    <LuCircleCheck /> Valmiiksi
+                                  </Menu.Item>
+                                ) : null}
+                              </Menu.ItemGroup>
+                            ) : null}
+                            {ticket.prUrl ? (
+                              <Menu.Item value="pr" asChild>
+                                <a
+                                  href={ticket.prUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  <LuExternalLink /> Avaa PR GitHubissa
+                                </a>
+                              </Menu.Item>
+                            ) : null}
+                            {canChangeProject && otherProjects.length > 0 ? (
+                              <Menu.ItemGroup>
+                                <Menu.ItemGroupLabel>
+                                  Siirrä projektiin
+                                </Menu.ItemGroupLabel>
+                                {otherProjects.map(p => (
+                                  <Menu.Item
+                                    key={p.id}
+                                    value={`project:${p.id}`}
+                                    onClick={() => changeProject(p)}
+                                  >
+                                    <LuGithub /> {p.name}
+                                  </Menu.Item>
+                                ))}
+                              </Menu.ItemGroup>
+                            ) : null}
+                            <Menu.Separator />
+                            <Menu.Item
+                              value="delete"
+                              color="fg.error"
+                              disabled={active}
+                              onClick={async () => {
+                                if (!window.confirm('Poistetaanko tiketti?'))
+                                  return;
+                                await deleteTicket(ticket.id);
+                                onClose();
+                              }}
+                            >
+                              <LuTrash2 /> Poista tiketti
+                            </Menu.Item>
+                          </Menu.Content>
+                        </Menu.Positioner>
+                      </Portal>
+                    </Menu.Root>
                   </HStack>
 
-                  <Tabs.Root value={tab} onValueChange={e => setTab(e.value)} size="sm" variant="line">
+                  <Tabs.Root
+                    value={tab}
+                    onValueChange={e => setTab(e.value)}
+                    size="sm"
+                    variant="line"
+                  >
                     <Tabs.List>
                       <Tabs.Trigger value="details">Kuvaus</Tabs.Trigger>
-                      <Tabs.Trigger value="comments">Keskustelu</Tabs.Trigger>
-                      <Tabs.Trigger value="runs">Agenttiajot</Tabs.Trigger>
+                      <Tabs.Trigger value="comments">
+                        Keskustelu
+                        {comments?.length ? (
+                          <Badge size="xs">{comments.length}</Badge>
+                        ) : null}
+                      </Tabs.Trigger>
+                      <Tabs.Trigger value="runs">
+                        Agenttiajot
+                        {runs?.length ? (
+                          <Badge size="xs">{runs.length}</Badge>
+                        ) : null}
+                      </Tabs.Trigger>
                     </Tabs.List>
                     <Tabs.Content value="details">
                       {editing ? (
-                        <Editor ticket={ticket} onDone={() => setEditing(false)} />
+                        <Editor
+                          ticket={ticket}
+                          onDone={() => setEditing(false)}
+                        />
                       ) : ticket.description ? (
                         <Markdown>{ticket.description}</Markdown>
                       ) : (
@@ -301,24 +540,15 @@ export function TicketDrawer({
                         </Text>
                       )}
                       <Separator my={6} />
-                      <HStack justify="space-between" fontSize="xs" color="fg.muted">
+                      <HStack
+                        justify="space-between"
+                        fontSize="xs"
+                        color="fg.muted"
+                      >
                         <Text>
                           {project?.repoFullName}
                           {ticket.branch ? ` · ${ticket.branch}` : ''}
                         </Text>
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          colorPalette="red"
-                          disabled={active}
-                          onClick={async () => {
-                            if (!window.confirm('Poistetaanko tiketti?')) return;
-                            await deleteTicket(ticket.id);
-                            onClose();
-                          }}
-                        >
-                          <LuTrash2 /> Poista
-                        </Button>
                       </HStack>
                     </Tabs.Content>
                     <Tabs.Content value="comments">

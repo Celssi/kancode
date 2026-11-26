@@ -5,21 +5,48 @@ export interface ColumnDef {
   title: string;
   /** Statuses shown in this column. */
   statuses: TicketStatus[];
-  /** Status a ticket gets when dropped here; null = starts the agent. */
+  /** Status a ticket gets when dropped here; null = queues an agent run. */
   dropStatus: TicketStatus | null;
+  /** Accent colour palette for the column marker. */
+  color: string;
 }
 
 export const COLUMNS: ColumnDef[] = [
-  { id: 'backlog', title: 'Backlog', statuses: ['backlog'], dropStatus: 'backlog' },
-  { id: 'todo', title: 'Todo', statuses: ['todo', 'failed'], dropStatus: 'todo' },
+  {
+    id: 'backlog',
+    title: 'Backlog',
+    statuses: ['backlog'],
+    dropStatus: 'backlog',
+    color: 'gray',
+  },
+  {
+    id: 'todo',
+    title: 'Todo',
+    statuses: ['todo'],
+    dropStatus: null,
+    color: 'cyan',
+  },
   {
     id: 'agent',
-    title: 'Agentti työssä',
-    statuses: ['in_progress', 'needs_input'],
-    dropStatus: null,
+    title: 'Työn alla',
+    statuses: ['in_progress', 'needs_input', 'failed'],
+    dropStatus: 'in_progress',
+    color: 'blue',
   },
-  { id: 'review', title: 'Review', statuses: ['review'], dropStatus: 'review' },
-  { id: 'done', title: 'Valmis', statuses: ['done'], dropStatus: 'done' },
+  {
+    id: 'review',
+    title: 'Review',
+    statuses: ['review'],
+    dropStatus: 'review',
+    color: 'purple',
+  },
+  {
+    id: 'done',
+    title: 'Valmis',
+    statuses: ['done'],
+    dropStatus: 'done',
+    color: 'green',
+  },
 ];
 
 export function columnOf(status: TicketStatus): ColumnDef {
@@ -56,12 +83,36 @@ export const STATUS_COLOR: Record<TicketStatus, string> = {
   failed: 'red',
 };
 
+/** Whether a ticket has a queued or running agent run. */
+export function isQueued(ticket: Ticket): boolean {
+  return ticket.status === 'todo' && ticket.currentRunId !== null;
+}
+
 /** Whether the user may drop a ticket into a column by hand. */
 export function canDrop(ticket: Ticket, target: ColumnDef): boolean {
   const from = columnOf(ticket.status);
   if (from.id === target.id) return false;
-  if (from.id === 'agent') return false; // cancel from the ticket view instead
-  if (target.id === 'review') return false; // only the agent opens PRs
-  if (target.id === 'agent') return from.id === 'todo' || from.id === 'backlog';
+  // Only Kancode moves tickets into In progress and Review.
+  if (target.id === 'agent' || target.id === 'review') return false;
+  // An active run is stopped from the ticket view, not by dragging.
+  if (ticket.status === 'in_progress' || ticket.status === 'needs_input')
+    return false;
+  if (isQueued(ticket)) return false;
   return true;
+}
+
+/** "3 min sitten" style relative time in Finnish. */
+export function timeAgo(ts: number, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - ts) / 1000));
+  if (s < 60) return 'juuri nyt';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min sitten`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h sitten`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `${d} pv sitten`;
+  return new Date(ts).toLocaleDateString('fi-FI', {
+    day: 'numeric',
+    month: 'numeric',
+  });
 }

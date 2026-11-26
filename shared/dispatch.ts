@@ -60,6 +60,10 @@ export async function dispatchQueuedRuns(
     });
     if (!claimed) continue;
     running++;
+    await db
+      .collection('tickets')
+      .doc(doc.get('ticketId') as string)
+      .update({ status: 'in_progress', updatedAt: Date.now() });
     try {
       const executionName = await startJob(doc.id);
       await doc.ref.update({ executionName });

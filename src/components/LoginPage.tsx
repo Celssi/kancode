@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Box, Button, Container, Heading, Image, Text, VStack } from '@chakra-ui/react';
+import {
+  Box,
+  Button,
+  Container,
+  Heading,
+  Image,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
 import { FcGoogle } from 'react-icons/fc';
 import { useAuth } from '@/context/AuthContext';
 import { Alert } from '@/components/ui/alert';
@@ -19,7 +27,8 @@ export default function LoginPage({ denied }: { denied?: boolean }) {
     try {
       await signInWithGoogle();
     } catch (err: unknown) {
-      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
       setError(
         code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user'
           ? 'Kirjautumisikkuna estettiin tai suljettiin.'
@@ -55,7 +64,12 @@ export default function LoginPage({ denied }: { denied?: boolean }) {
           borderWidth="1px"
           borderColor="border"
         >
-          <Image src="/icons/icon-192x192.png" alt="" boxSize="72px" borderRadius="2xl" />
+          <Image
+            src="/icons/icon-192x192.png"
+            alt=""
+            boxSize="72px"
+            borderRadius="2xl"
+          />
           <Box textAlign="center">
             <Heading as="h1" size="2xl" mb={2}>
               Kancode

@@ -11,10 +11,16 @@ export async function POST(
   const { id } = await ctx.params;
   const db = adminDb();
   // A fresh start resets the attempt counter.
-  await db.collection('tickets').doc(id).update({ attempts: 0, ciState: 'none' });
+  await db
+    .collection('tickets')
+    .doc(id)
+    .update({ attempts: 0, ciState: 'none' });
   const runId = await enqueueRun(db, id, 'implement');
   if (!runId) {
-    return Response.json({ error: 'Tiketillä on jo käynnissä oleva ajo.' }, { status: 409 });
+    return Response.json(
+      { error: 'Tiketillä on jo käynnissä oleva ajo.' },
+      { status: 409 }
+    );
   }
   await dispatch();
   return Response.json({ runId });

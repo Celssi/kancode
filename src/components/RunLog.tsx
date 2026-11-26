@@ -44,11 +44,12 @@ export function RunLog({ run }: { run: Run }) {
       <HStack gap={2} flexWrap="wrap" fontSize="xs">
         <Badge colorPalette={STATUS_COLOR[run.status]}>
           {active ? <Spinner size="xs" /> : null}
-          {KIND_LABEL[run.kind]} · {run.status === 'running' ? PHASE_LABEL[run.phase] : run.status}
+          {KIND_LABEL[run.kind]} ·{' '}
+          {run.status === 'running' ? PHASE_LABEL[run.phase] : run.status}
         </Badge>
         <Text color="fg.muted">
-          {new Date(run.startedAt).toLocaleString('fi-FI')} · {run.turns} kierrosta · $
-          {run.costUsd.toFixed(2)}
+          {new Date(run.startedAt).toLocaleString('fi-FI')} · {run.turns}{' '}
+          kierrosta · ${run.costUsd.toFixed(2)}
         </Text>
       </HStack>
       {run.error ? (
@@ -68,7 +69,9 @@ export function RunLog({ run }: { run: Run }) {
         wordBreak="break-word"
       >
         {events === null ? <Spinner size="sm" /> : null}
-        {events?.length === 0 ? <Text color="fg.subtle">Ei vielä tapahtumia.</Text> : null}
+        {events?.length === 0 ? (
+          <Text color="fg.subtle">Ei vielä tapahtumia.</Text>
+        ) : null}
         {events?.map(event => (
           <Text
             key={event.id}

@@ -13,7 +13,9 @@ const CreateProject = z.object({
 /** Connects a repository as a Kancode project. */
 export async function POST(request: Request) {
   if (!(await allowedUser(request))) return unauthorized();
-  const parsed = CreateProject.safeParse(await request.json().catch(() => null));
+  const parsed = CreateProject.safeParse(
+    await request.json().catch(() => null)
+  );
   if (!parsed.success) {
     return Response.json({ error: 'Virheellinen pyyntö.' }, { status: 400 });
   }
@@ -21,7 +23,10 @@ export async function POST(request: Request) {
   const { owner, repo } = splitRepo(repoFullName);
   let defaultBranch: string;
   try {
-    const { data } = await installationOctokit(installationId).repos.get({ owner, repo });
+    const { data } = await installationOctokit(installationId).repos.get({
+      owner,
+      repo,
+    });
     defaultBranch = data.default_branch;
   } catch {
     return Response.json({ error: 'Repoon ei ole pääsyä.' }, { status: 403 });

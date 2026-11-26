@@ -120,7 +120,12 @@ export async function createTicket(input: {
 
 export async function updateTicket(
   id: string,
-  patch: Partial<Pick<Ticket, 'title' | 'description' | 'priority' | 'status' | 'order'>>
+  patch: Partial<
+    Pick<
+      Ticket,
+      'title' | 'description' | 'priority' | 'status' | 'order' | 'projectId'
+    >
+  >
 ) {
   await updateDoc(doc(db, 'tickets', id), { ...patch, updatedAt: Date.now() });
 }
@@ -132,7 +137,10 @@ export async function deleteTicket(id: string) {
 export async function updateProject(
   id: string,
   patch: Partial<
-    Pick<Project, 'name' | 'setupCommands' | 'testCommands' | 'mergePolicy' | 'agentNotes'>
+    Pick<
+      Project,
+      'name' | 'setupCommands' | 'testCommands' | 'mergePolicy' | 'agentNotes'
+    >
   >
 ) {
   await updateDoc(doc(db, 'projects', id), patch);
