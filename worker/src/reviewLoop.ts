@@ -10,7 +10,8 @@ import { verify } from './checks.ts';
 import type { EventLog } from './events.ts';
 import { fixReviewPrompt } from './prompt.ts';
 import type { RepoSession } from './repo.ts';
-import { reviewChanges, reviewMarkdown } from './review.ts';
+import { reviewChanges } from './review.ts';
+import { reviewMarkdown } from './reviewFormat.ts';
 import type { AgentSession } from './session.ts';
 
 /**

@@ -64,3 +64,26 @@ test('blockingFindings keeps blocker and major only', async () => {
     ['major', 'blocker']
   );
 });
+
+test('runStillActive: queued always, running until the heartbeat is stale', async () => {
+  const { runStillActive, STALE_RUN_MS } = await import('./types.ts');
+  const now = 10 * STALE_RUN_MS;
+  assert.equal(runStillActive({ status: 'queued' }, now), true);
+  assert.equal(
+    runStillActive({ status: 'running', heartbeatAt: now - 1000 }, now),
+    true
+  );
+  assert.equal(
+    runStillActive(
+      { status: 'running', heartbeatAt: now - STALE_RUN_MS - 1 },
+      now
+    ),
+    false
+  );
+  // Without a heartbeat, the start time counts.
+  assert.equal(
+    runStillActive({ status: 'running', startedAt: now - 1000 }, now),
+    true
+  );
+  assert.equal(runStillActive({ status: 'failed' }, now), false);
+});

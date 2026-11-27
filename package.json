@@ -13,7 +13,7 @@
     "lint:fix": "oxlint . --fix",
     "typecheck": "tsc --noEmit",
     "typecheck:worker": "tsc -p worker",
-    "test": "node --test shared/*.test.ts",
+    "test": "node --test \"shared/**/*.test.ts\" \"src/lib/**/*.test.ts\" \"worker/src/**/*.test.ts\"",
     "doctor": "react-doctor . --yes --blocking warning --no-telemetry",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run typecheck:worker && npm test && npm run doctor",
     "check:full": "npm run check && npm run build",

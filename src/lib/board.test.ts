@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Ticket } from '@shared/types';
+import {
+  COLUMNS,
+  canDrop,
+  columnOf,
+  formatDateTime,
+  isQueued,
+  sortTickets,
+  timeAgo,
+  type ColumnDef,
+} from './board.ts';
+
+function ticket(patch: Partial<Ticket> = {}): Ticket {
+  return {
+    id: 't1',
+    projectId: 'p1',
+    title: 'Tiketti',
+    description: '',
+    status: 'backlog',
+    priority: 'normal',
+    order: 0,
+    branch: null,
+    prNumber: null,
+    prUrl: null,
+    ciState: 'none',
+    currentRunId: null,
+    attempts: 0,
+    createdAt: 0,
+    updatedAt: 0,
+    ...patch,
+  } as Ticket;
+}
+
+const ids = (list: Ticket[]) => list.map(t => t.id);
+
+function column(id: ColumnDef['id']): ColumnDef {
+  const found = COLUMNS.find(c => c.id === id);
+  assert.ok(found);
+  return found;
+}
+
+test('columnOf groups agent states into one column', () => {
+  assert.equal(columnOf('in_progress').id, 'agent');
+  assert.equal(columnOf('needs_input').id, 'agent');
+  assert.equal(columnOf('failed').id, 'agent');
+  assert.equal(columnOf('todo').id, 'todo');
+  assert.equal(columnOf('done').id, 'done');
+});
+
+test('sortTickets: priority then order; Done by latest update', () => {
+  const a = ticket({ id: 'a', priority: 'low', order: 1, updatedAt: 3 });
+  const b = ticket({ id: 'b', priority: 'high', order: 2, updatedAt: 1 });
+  const c = ticket({ id: 'c', priority: 'high', order: 1, updatedAt: 2 });
+  assert.deepEqual(ids(sortTickets([a, b, c], 'backlog')), ['c', 'b', 'a']);
+  assert.deepEqual(ids(sortTickets([a, b, c], 'done')), ['a', 'c', 'b']);
+});
+
+test('sortTickets does not mutate its input', () => {
+  const list = [ticket({ id: 'x', order: 2 }), ticket({ id: 'y', order: 1 })];
+  sortTickets(list, 'backlog');
+  assert.deepEqual(ids(list), ['x', 'y']);
+});
+
+test('isQueued: Todo with a run', () => {
+  assert.equal(isQueued(ticket({ status: 'todo', currentRunId: 'r' })), true);
+  assert.equal(isQueued(ticket({ status: 'todo' })), false);
+  assert.equal(
+    isQueued(ticket({ status: 'in_progress', currentRunId: 'r' })),
+    false
+  );
+});
+
+test('canDrop: users move tickets between backlog, todo and done only', () => {
+  const backlog = ticket({ status: 'backlog' });
+  assert.equal(canDrop(backlog, column('todo')), true);
+  assert.equal(canDrop(backlog, column('done')), true);
+  assert.equal(canDrop(backlog, column('backlog')), false);
+  assert.equal(canDrop(backlog, column('agent')), false);
+  assert.equal(canDrop(backlog, column('review')), false);
+  assert.equal(canDrop(ticket({ status: 'failed' }), column('todo')), true);
+});
+
+test('canDrop: active and queued tickets stay put', () => {
+  for (const status of ['in_progress', 'needs_input'] as const) {
+    assert.equal(canDrop(ticket({ status }), column('backlog')), false);
+  }
+  const queued = ticket({ status: 'todo', currentRunId: 'r' });
+  assert.equal(canDrop(queued, column('backlog')), false);
+});
+
+test('timeAgo in Finnish', () => {
+  const now = Date.UTC(2026, 10, 27, 12, 0, 0);
+  assert.equal(timeAgo(now - 30_000, now), 'juuri nyt');
+  assert.equal(timeAgo(now - 5 * 60_000, now), '5 min sitten');
+  assert.equal(timeAgo(now - 3 * 3_600_000, now), '3 h sitten');
+  assert.equal(timeAgo(now - 2 * 86_400_000, now), '2 pv sitten');
+  assert.equal(timeAgo(now - 10 * 86_400_000, now), '17.11.');
+  assert.equal(timeAgo(now + 60_000, now), 'juuri nyt');
+});
+
+test('formatDateTime uses Finnish time regardless of the machine', () => {
+  // 22.30 UTC is already the next day in Helsinki (UTC+2 in winter).
+  const ts = Date.UTC(2026, 10, 27, 22, 30);
+  assert.match(formatDateTime(ts), /^28\.11\.2026.*0?0[.:]30/);
+});
