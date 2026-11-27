@@ -11,13 +11,12 @@ import {
   Button,
   HStack,
   Input,
-  NativeSelect,
   SegmentGroup,
   Stack,
   Text,
   Textarea,
 } from '@chakra-ui/react';
-import { LuSparkles, LuUndo2 } from 'react-icons/lu';
+import { LuSparkles } from 'react-icons/lu';
 import type { Priority, Project } from '@shared/types';
 import { createTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
@@ -28,7 +27,9 @@ import {
   AddImagesButton,
   PasteHint,
   PendingImages,
+  type PendingImage,
 } from '@/components/Attachments';
+import { DraftOptions } from '@/components/DraftOptions';
 
 type Target = 'backlog' | 'todo';
 
@@ -54,18 +55,15 @@ export function NewTicketDialog({
   const [target, setTarget] = useState<Target>('backlog');
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [images, setImages] = useState<{ file: File; url: string }[]>([]);
+  const [images, setImages] = useState<PendingImage[]>([]);
 
   const addImages = (files: File[]) =>
     setImages(list => [
       ...list,
-      ...files.map(file => ({ file, url: URL.createObjectURL(file) })),
+      ...files.map(file => ({ id: crypto.randomUUID(), file })),
     ]);
-  const removeImage = (index: number) =>
-    setImages(list => {
-      URL.revokeObjectURL(list[index].url);
-      return list.filter((_, i) => i !== index);
-    });
+  const removeImage = (id: string) =>
+    setImages(list => list.filter(image => image.id !== id));
 
   const onPaste = (e: ClipboardEvent) => {
     const { files } = imageFiles(e.clipboardData?.files);
@@ -120,9 +118,12 @@ export function NewTicketDialog({
         priority: draft.priority,
         status: 'backlog',
       });
-      for (const image of images) await uploadAttachment(id, image.file);
+      for (const image of images) {
+        // Uploaded one by one so the ticket keeps the images in order.
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
+        await uploadAttachment(id, image.file);
+      }
       if (target === 'todo') await api(`/api/tickets/${id}/start`, {});
-      images.forEach(image => URL.revokeObjectURL(image.url));
       setImages([]);
       setDraft(EMPTY);
       setBeforeRefine(null);
@@ -205,32 +206,18 @@ export function NewTicketDialog({
           fontSize="sm"
         />
         <HStack justify="space-between" flexWrap="wrap" gap={2}>
-          <HStack gap={2}>
-            <NativeSelect.Root size="sm" width="36">
-              <NativeSelect.Field
-                aria-label="Prioriteetti"
-                value={draft.priority}
-                onChange={e => set({ priority: e.target.value as Priority })}
-              >
-                <option value="high">Kiireellinen</option>
-                <option value="normal">Normaali</option>
-                <option value="low">Matala</option>
-              </NativeSelect.Field>
-              <NativeSelect.Indicator />
-            </NativeSelect.Root>
-            {beforeRefine ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setDraft(beforeRefine);
-                  setBeforeRefine(null);
-                }}
-              >
-                <LuUndo2 /> Kumoa hionta
-              </Button>
-            ) : null}
-          </HStack>
+          <DraftOptions
+            priority={draft.priority}
+            onPriority={priority => set({ priority })}
+            onUndoRefine={
+              beforeRefine
+                ? () => {
+                    setDraft(beforeRefine);
+                    setBeforeRefine(null);
+                  }
+                : null
+            }
+          />
           <HStack gap={2}>
             <AddImagesButton onFiles={addImages}>Kuva</AddImagesButton>
             <Button
@@ -245,7 +232,7 @@ export function NewTicketDialog({
             </Button>
           </HStack>
         </HStack>
-        <PendingImages files={images} onRemove={removeImage} />
+        <PendingImages images={images} onRemove={removeImage} />
         {images.length === 0 ? <PasteHint /> : null}
         <Stack gap={1.5} pt={1}>
           <Text fontSize="xs" fontWeight="medium" color="fg.muted">

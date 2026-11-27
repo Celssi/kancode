@@ -80,6 +80,9 @@ export async function POST(request: Request) {
 
   for (const target of targets) {
     if (!target.branch.startsWith('kancode/')) continue;
+    // One ticket at a time: an evaluation can merge a PR or start a fix
+    // run, and two of them must not race on the same ticket.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const ticketId = await ticketForBranch(db, repo, target.branch);
     if (!ticketId) continue;
     try {

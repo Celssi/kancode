@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Badge, Box, HStack, Spinner, Stack, Text } from '@chakra-ui/react';
 import type { Run } from '@shared/types';
 import { useRunEvents } from '@/lib/firestore';
+import { formatDateTime } from '@/lib/board';
 
 const PHASE_LABEL: Record<Run['phase'], string> = {
   starting: 'Käynnistyy',
@@ -49,8 +50,8 @@ export function RunLog({ run }: { run: Run }) {
           {run.status === 'running' ? PHASE_LABEL[run.phase] : run.status}
         </Badge>
         <Text color="fg.muted">
-          {new Date(run.startedAt).toLocaleString('fi-FI')} · {run.turns}{' '}
-          kierrosta · ${run.costUsd.toFixed(2)}
+          {formatDateTime(run.startedAt)} · {run.turns} kierrosta · $
+          {run.costUsd.toFixed(2)}
         </Text>
       </HStack>
       {run.error ? (

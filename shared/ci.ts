@@ -102,8 +102,7 @@ export async function failureReport(
     run =>
       run.status === 'completed' && !PASSING.has(run.conclusion ?? 'success')
   );
-  const parts: string[] = [];
-  for (const run of failing.slice(0, 5)) {
+  const describeRun = async (run: (typeof failing)[number]) => {
     let text = `### ${run.name}: ${run.conclusion}\n`;
     if (run.output?.title) text += `${run.output.title}\n`;
     if (run.output?.summary) text += `${run.output.summary.slice(0, 2000)}\n`;
@@ -123,13 +122,12 @@ export async function failureReport(
         // Logs can be unavailable (expired or still uploading).
       }
     }
-    parts.push(text);
-  }
-  const combined = await octokit.repos.getCombinedStatusForRef({
-    owner,
-    repo,
-    ref,
-  });
+    return text;
+  };
+  const [parts, combined] = await Promise.all([
+    Promise.all(failing.slice(0, 5).map(describeRun)),
+    octokit.repos.getCombinedStatusForRef({ owner, repo, ref }),
+  ]);
   for (const status of combined.data.statuses) {
     if (status.state === 'failure' || status.state === 'error') {
       parts.push(

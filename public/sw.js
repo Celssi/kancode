@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kancode-v0';
+const CACHE_NAME = 'kancode-v2026-11-27T06-35-50-407Z';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -80,7 +80,9 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(request)
         .then(response => response)
-        .catch(() => caches.match(OFFLINE_URL).then(cached => cached || caches.match('/')))
+        .catch(() =>
+          caches.match(OFFLINE_URL).then(cached => cached || caches.match('/'))
+        )
     );
     return;
   }

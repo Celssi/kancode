@@ -78,6 +78,57 @@ export function TicketCardOverlay({ ticket }: { ticket: Ticket }) {
   return <CardFace ticket={ticket} lifted />;
 }
 
+const BORDER_COLOR: Partial<Record<Ticket['status'], string>> = {
+  needs_input: 'orange.emphasized',
+  failed: 'red.emphasized',
+};
+
+const PR_COLOR: Record<Ticket['ciState'], string> = {
+  none: 'gray',
+  pending: 'gray',
+  success: 'green',
+  failure: 'red',
+};
+
+function PrBadge({ ticket }: { ticket: Ticket }) {
+  if (!ticket.prNumber) return null;
+  return (
+    <Badge
+      size="sm"
+      variant="subtle"
+      colorPalette={PR_COLOR[ticket.ciState]}
+      gap={1}
+    >
+      <LuGitPullRequest /> #{ticket.prNumber}
+      {ticket.ciState === 'pending' ? <Spinner size="xs" /> : null}
+    </Badge>
+  );
+}
+
+function CardBadges({ ticket }: { ticket: Ticket }) {
+  const reviewBlocked = ticket.status === 'review' && ticket.review?.blocking;
+  const images = ticket.attachments?.length ?? 0;
+  return (
+    <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
+      <StatusBadge ticket={ticket} />
+      <PrBadge ticket={ticket} />
+      {reviewBlocked ? (
+        <Badge size="sm" colorPalette="orange" variant="subtle">
+          Katselmointi: korjattavaa
+        </Badge>
+      ) : null}
+      {images > 0 ? (
+        <HStack gap={1} color="fg.muted" fontSize="xs">
+          <LuImage /> {images}
+        </HStack>
+      ) : null}
+      <Text fontSize="xs" color="fg.subtle" ms="auto">
+        {timeAgo(ticket.updatedAt)}
+      </Text>
+    </HStack>
+  );
+}
+
 const CardFace = forwardRef<
   HTMLDivElement,
   {
@@ -95,13 +146,7 @@ const CardFace = forwardRef<
       w="full"
       bg="bg.panel"
       borderWidth="1px"
-      borderColor={
-        ticket.status === 'needs_input'
-          ? 'orange.emphasized'
-          : ticket.status === 'failed'
-            ? 'red.emphasized'
-            : 'border'
-      }
+      borderColor={BORDER_COLOR[ticket.status] ?? 'border'}
       borderLeftWidth="3px"
       borderLeftColor={PRIORITY_STRIPE[ticket.priority]}
       borderRadius="xl"
@@ -119,39 +164,7 @@ const CardFace = forwardRef<
       <Text fontWeight="medium" fontSize="sm" lineClamp={3} lineHeight="1.4">
         {ticket.title}
       </Text>
-      <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
-        <StatusBadge ticket={ticket} />
-        {ticket.prNumber ? (
-          <Badge
-            size="sm"
-            variant="subtle"
-            colorPalette={
-              ticket.ciState === 'failure'
-                ? 'red'
-                : ticket.ciState === 'success'
-                  ? 'green'
-                  : 'gray'
-            }
-            gap={1}
-          >
-            <LuGitPullRequest /> #{ticket.prNumber}
-            {ticket.ciState === 'pending' ? <Spinner size="xs" /> : null}
-          </Badge>
-        ) : null}
-        {ticket.status === 'review' && ticket.review?.blocking ? (
-          <Badge size="sm" colorPalette="orange" variant="subtle">
-            Katselmointi: korjattavaa
-          </Badge>
-        ) : null}
-        {ticket.attachments?.length ? (
-          <HStack gap={1} color="fg.muted" fontSize="xs">
-            <LuImage /> {ticket.attachments.length}
-          </HStack>
-        ) : null}
-        <Text fontSize="xs" color="fg.subtle" ms="auto">
-          {timeAgo(ticket.updatedAt)}
-        </Text>
-      </HStack>
+      <CardBadges ticket={ticket} />
     </Box>
   );
 });

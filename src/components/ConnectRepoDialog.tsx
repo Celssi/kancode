@@ -54,6 +54,8 @@ export function ConnectRepoDialog({
       );
   }, [open]);
 
+  const connectedSet = new Set(connected);
+
   const connect = async (repo: RepoOption) => {
     setBusy(repo.fullName);
     try {
@@ -111,7 +113,7 @@ export function ConnectRepoDialog({
         {data === null ? <Spinner /> : null}
         <Stack gap={1} maxH="55vh" overflowY="auto">
           {repos.map(repo => {
-            const isConnected = connected.includes(repo.fullName);
+            const isConnected = connectedSet.has(repo.fullName);
             return (
               <HStack
                 key={repo.fullName}

@@ -158,7 +158,7 @@ export function Board({
   onOpen: (id: string) => void;
   onAdd: (status: 'backlog' | 'todo') => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const busy = useRef(false);
   const [dragged, setDragged] = useState<Ticket | null>(null);
   const [active, setActive] = useState<ColumnDef['id']>('todo');
   const scroller = useRef<HTMLDivElement>(null);
@@ -226,8 +226,8 @@ export function Board({
     setDragged(null);
     const ticket = tickets.find(t => t.id === event.active.id);
     const target = COLUMNS.find(c => c.id === event.over?.id);
-    if (!ticket || !target || busy || !canDrop(ticket, target)) return;
-    setBusy(true);
+    if (!ticket || !target || busy.current || !canDrop(ticket, target)) return;
+    busy.current = true;
     try {
       if (target.dropStatus === null) {
         await api(`/api/tickets/${ticket.id}/start`, {});
@@ -247,7 +247,7 @@ export function Board({
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {
-      setBusy(false);
+      busy.current = false;
     }
   };
 

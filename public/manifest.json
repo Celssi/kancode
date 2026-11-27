@@ -6,10 +6,7 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "browser"
-  ],
+  "display_override": ["standalone", "browser"],
   "background_color": "#0d1017",
   "theme_color": "#0d1017",
   "orientation": "any",
@@ -39,10 +36,7 @@
       "purpose": "maskable"
     }
   ],
-  "categories": [
-    "developer",
-    "productivity"
-  ],
+  "categories": ["developer", "productivity"],
   "lang": "fi",
   "dir": "ltr"
 }

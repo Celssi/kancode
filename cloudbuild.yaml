@@ -40,11 +40,19 @@ steps:
     id: BuildRunner
     waitFor: ['-']
   - name: gcr.io/cloud-builders/docker
-    args: ['push', '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA']
+    args:
+      [
+        'push',
+        '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA',
+      ]
     id: PushWeb
     waitFor: ['BuildWeb']
   - name: gcr.io/cloud-builders/docker
-    args: ['push', '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA']
+    args:
+      [
+        'push',
+        '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA',
+      ]
     id: PushRunner
     waitFor: ['BuildRunner']
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'

@@ -11,7 +11,6 @@ import {
   IconButton,
   Input,
   Menu,
-  NativeSelect,
   Portal,
   Separator,
   Spinner,
@@ -24,7 +23,6 @@ import {
   LuCircleX,
   LuGitPullRequest,
   LuSparkles,
-  LuUndo2,
   LuCircleCheck,
   LuGithub,
   LuEllipsis,
@@ -38,7 +36,14 @@ import {
   LuTrash2,
 } from 'react-icons/lu';
 import type { Priority, Project, Ticket } from '@shared/types';
-import { STATUS_COLOR, STATUS_LABEL, isQueued, timeAgo } from '@/lib/board';
+import { DraftOptions } from '@/components/DraftOptions';
+import {
+  STATUS_COLOR,
+  STATUS_LABEL,
+  formatDateTime,
+  isQueued,
+  timeAgo,
+} from '@/lib/board';
 import {
   deleteTicket,
   updateTicket,
@@ -183,8 +188,7 @@ function Comments({ ticket }: { ticket: Ticket }) {
           py={2}
         >
           <Text fontSize="xs" color="fg.muted" mb={1}>
-            {AUTHOR_LABEL[comment.author]} ·{' '}
-            {new Date(comment.createdAt).toLocaleString('fi-FI')}
+            {AUTHOR_LABEL[comment.author]} · {formatDateTime(comment.createdAt)}
           </Text>
           <Markdown>{comment.body}</Markdown>
         </Box>
@@ -224,6 +228,8 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
     setUploading(n => n + files.length);
     for (const file of files) {
       try {
+        // Uploaded one by one so the ticket keeps the images in order.
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await uploadAttachment(ticket.id, file);
       } catch (error) {
         toaster.error({
@@ -272,9 +278,14 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
           locked
             ? undefined
             : attachment => {
-                if (window.confirm('Poistetaanko kuva?')) {
-                  void deleteAttachment(ticket.id, attachment.id);
-                }
+                if (!window.confirm('Poistetaanko kuva?')) return;
+                deleteAttachment(ticket.id, attachment.id).catch(error =>
+                  toaster.error({
+                    title: 'Kuvan poisto epäonnistui',
+                    description:
+                      error instanceof Error ? error.message : undefined,
+                  })
+                );
               }
         }
       />
@@ -394,32 +405,18 @@ function Editor({
         placeholder="Kuvaus (markdown)"
       />
       <HStack justify="space-between" flexWrap="wrap" gap={2}>
-        <HStack gap={2}>
-          <NativeSelect.Root size="sm" width="36">
-            <NativeSelect.Field
-              aria-label="Prioriteetti"
-              value={draft.priority}
-              onChange={e => set({ priority: e.target.value as Priority })}
-            >
-              <option value="high">Kiireellinen</option>
-              <option value="normal">Normaali</option>
-              <option value="low">Matala</option>
-            </NativeSelect.Field>
-            <NativeSelect.Indicator />
-          </NativeSelect.Root>
-          {beforeRefine ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setDraft(beforeRefine);
-                setBeforeRefine(null);
-              }}
-            >
-              <LuUndo2 /> Kumoa hionta
-            </Button>
-          ) : null}
-        </HStack>
+        <DraftOptions
+          priority={draft.priority}
+          onPriority={priority => set({ priority })}
+          onUndoRefine={
+            beforeRefine
+              ? () => {
+                  setDraft(beforeRefine);
+                  setBeforeRefine(null);
+                }
+              : null
+          }
+        />
         <Button
           size="sm"
           variant="outline"
@@ -448,22 +445,9 @@ function Editor({
   );
 }
 
-export function TicketDrawer({
-  ticket,
-  project,
-  projects,
-  onClose,
-}: {
-  ticket: Ticket | null;
-  project: Project | null;
-  projects: Project[];
-  onClose: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
+/** Runs a ticket action, tracking which one is busy and toasting errors. */
+function useTicketAction() {
   const [action, setAction] = useState<string | null>(null);
-  const [tab, setTab] = useState('details');
-  const contentRef = useRef<HTMLDivElement>(null);
-
   const run = async (
     name: string,
     fn: () => Promise<unknown>,
@@ -482,26 +466,73 @@ export function TicketDrawer({
       setAction(null);
     }
   };
+  return { action, run };
+}
 
-  const queued = ticket ? isQueued(ticket) : false;
-  const active = ticket?.status === 'in_progress' || queued;
-  const canStart =
-    ticket &&
-    !queued &&
-    ['backlog', 'todo', 'failed', 'review', 'done'].includes(ticket.status);
-  const comments = useComments(ticket?.id ?? '_');
-  const runs = useRuns(ticket?.id ?? '_');
+type TicketAction = ReturnType<typeof useTicketAction>['run'];
 
-  const otherProjects = projects.filter(p => p.id !== ticket?.projectId);
-  const canChangeProject =
-    ticket !== null &&
-    !active &&
-    ticket.status !== 'needs_input' &&
-    !ticket.branch &&
-    !ticket.prNumber;
+const RERUN_STATUSES: Ticket['status'][] = ['failed', 'review', 'done'];
+const STARTABLE_STATUSES: Ticket['status'][] = [
+  'backlog',
+  'todo',
+  ...RERUN_STATUSES,
+];
 
-  const changeProject = (target: Project) => {
-    if (!ticket) return;
+/** Moves a ticket to a column; Todo queues the agent. */
+function moveTicket(
+  run: TicketAction,
+  ticket: Ticket,
+  status: 'backlog' | 'todo' | 'done'
+) {
+  if (status === 'todo') {
+    void run(
+      'start',
+      () => api(`/api/tickets/${ticket.id}/start`, {}),
+      'Lisätty agentin jonoon'
+    );
+  } else {
+    void run('move', () =>
+      updateTicket(ticket.id, { status, order: Date.now() })
+    );
+  }
+}
+
+function MoveItems({ ticket, run }: { ticket: Ticket; run: TicketAction }) {
+  return (
+    <Menu.ItemGroup>
+      <Menu.ItemGroupLabel>Siirrä</Menu.ItemGroupLabel>
+      {ticket.status !== 'backlog' ? (
+        <Menu.Item
+          value="backlog"
+          onClick={() => moveTicket(run, ticket, 'backlog')}
+        >
+          <LuInbox /> Backlogiin
+        </Menu.Item>
+      ) : null}
+      <Menu.Item value="todo" onClick={() => moveTicket(run, ticket, 'todo')}>
+        <LuPlay /> Todoon – agentti aloittaa
+      </Menu.Item>
+      {ticket.status !== 'done' ? (
+        <Menu.Item value="done" onClick={() => moveTicket(run, ticket, 'done')}>
+          <LuCircleCheck /> Valmiiksi
+        </Menu.Item>
+      ) : null}
+    </Menu.ItemGroup>
+  );
+}
+
+function ProjectItems({
+  ticket,
+  projects,
+  run,
+  onClose,
+}: {
+  ticket: Ticket;
+  projects: Project[];
+  run: TicketAction;
+  onClose: () => void;
+}) {
+  const changeProject = (target: Project) =>
     void run(
       'project',
       async () => {
@@ -510,22 +541,284 @@ export function TicketDrawer({
       },
       `Siirretty projektiin ${target.name}`
     );
+  return (
+    <Menu.ItemGroup>
+      <Menu.ItemGroupLabel>Siirrä projektiin</Menu.ItemGroupLabel>
+      {projects.map(p => (
+        <Menu.Item
+          key={p.id}
+          value={`project:${p.id}`}
+          onClick={() => changeProject(p)}
+        >
+          <LuGithub /> {p.name}
+        </Menu.Item>
+      ))}
+    </Menu.ItemGroup>
+  );
+}
+
+/** The "…" menu: move, open the PR, change project, delete. */
+function MoreMenu({
+  ticket,
+  projects,
+  active,
+  run,
+  onClose,
+}: {
+  ticket: Ticket;
+  projects: Project[];
+  active: boolean;
+  run: TicketAction;
+  onClose: () => void;
+}) {
+  const idle = !active && ticket.status !== 'needs_input';
+  const otherProjects = projects.filter(p => p.id !== ticket.projectId);
+  const canChangeProject =
+    idle && !ticket.branch && !ticket.prNumber && otherProjects.length > 0;
+
+  const remove = () => {
+    if (!window.confirm('Poistetaanko tiketti?')) return;
+    void run('delete', async () => {
+      await Promise.all(
+        (ticket.attachments ?? []).map(a => deleteAttachment(ticket.id, a.id))
+      );
+      await deleteTicket(ticket.id);
+      onClose();
+    });
   };
 
-  const move = (status: 'backlog' | 'todo' | 'done') => {
-    if (!ticket) return;
-    if (status === 'todo') {
-      void run(
-        'start',
-        () => api(`/api/tickets/${ticket.id}/start`, {}),
-        'Lisätty agentin jonoon'
-      );
-    } else {
-      void run('move', () =>
-        updateTicket(ticket.id, { status, order: Date.now() })
-      );
-    }
-  };
+  return (
+    <Menu.Root positioning={{ placement: 'bottom-end' }}>
+      <Menu.Trigger asChild>
+        <IconButton aria-label="Lisää toimintoja" variant="outline">
+          <LuEllipsis />
+        </IconButton>
+      </Menu.Trigger>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content minW="56">
+            {idle ? <MoveItems ticket={ticket} run={run} /> : null}
+            {ticket.prUrl ? (
+              <Menu.Item value="pr" asChild>
+                <a href={ticket.prUrl} target="_blank" rel="noreferrer">
+                  <LuExternalLink /> Avaa PR GitHubissa
+                </a>
+              </Menu.Item>
+            ) : null}
+            {canChangeProject ? (
+              <ProjectItems
+                ticket={ticket}
+                projects={otherProjects}
+                run={run}
+                onClose={onClose}
+              />
+            ) : null}
+            <Menu.Separator />
+            <Menu.Item
+              value="delete"
+              color="fg.error"
+              disabled={active}
+              onClick={remove}
+            >
+              <LuTrash2 /> Poista tiketti
+            </Menu.Item>
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
+  );
+}
+
+/** Start / stop / merge / edit buttons and the "…" menu. */
+function TicketActions({
+  ticket,
+  projects,
+  editing,
+  onEdit,
+  onClose,
+}: {
+  ticket: Ticket;
+  projects: Project[];
+  editing: boolean;
+  onEdit: () => void;
+  onClose: () => void;
+}) {
+  const { action, run } = useTicketAction();
+  const queued = isQueued(ticket);
+  const active = ticket.status === 'in_progress' || queued;
+  const canStart = !queued && STARTABLE_STATUSES.includes(ticket.status);
+  const canStop = active || ticket.status === 'needs_input';
+  const canMerge = ticket.status === 'review' && Boolean(ticket.prNumber);
+
+  return (
+    <HStack gap={2} mb={4}>
+      {canStart ? (
+        <Button
+          flex={{ base: 1, md: 'initial' }}
+          colorPalette="purple"
+          loading={action === 'start'}
+          onClick={() => moveTicket(run, ticket, 'todo')}
+        >
+          <LuPlay />
+          {RERUN_STATUSES.includes(ticket.status)
+            ? 'Aja agentti uudelleen'
+            : 'Käynnistä agentti'}
+        </Button>
+      ) : null}
+      {canStop ? (
+        <Button
+          flex={{ base: 1, md: 'initial' }}
+          variant="outline"
+          loading={action === 'cancel'}
+          onClick={() =>
+            run('cancel', () => api(`/api/tickets/${ticket.id}/cancel`, {}))
+          }
+        >
+          <LuSquare /> Pysäytä agentti
+        </Button>
+      ) : null}
+      {canMerge ? (
+        <Button
+          flex={{ base: 1, md: 'initial' }}
+          variant="outline"
+          colorPalette="green"
+          loading={action === 'merge'}
+          onClick={() =>
+            run(
+              'merge',
+              () => api(`/api/tickets/${ticket.id}/merge`, {}),
+              'Mergetty'
+            )
+          }
+        >
+          <LuGitMerge /> Merge
+        </Button>
+      ) : null}
+      {!editing && !active ? (
+        <IconButton aria-label="Muokkaa" variant="outline" onClick={onEdit}>
+          <LuPencil />
+        </IconButton>
+      ) : null}
+      <MoreMenu
+        ticket={ticket}
+        projects={projects}
+        active={active}
+        run={run}
+        onClose={onClose}
+      />
+    </HStack>
+  );
+}
+
+function CountBadge({ count }: { count: number | undefined }) {
+  return count ? <Badge size="xs">{count}</Badge> : null;
+}
+
+function Details({
+  ticket,
+  project,
+  editing,
+  onDoneEditing,
+}: {
+  ticket: Ticket;
+  project: Project | null;
+  editing: boolean;
+  onDoneEditing: () => void;
+}) {
+  const active = ticket.status === 'in_progress' || isQueued(ticket);
+  return (
+    <>
+      {ticket.review ? <ReviewPanel review={ticket.review} /> : null}
+      {editing ? (
+        <Editor
+          ticket={ticket}
+          repo={project?.repoFullName ?? ''}
+          onDone={onDoneEditing}
+        />
+      ) : ticket.description ? (
+        <Markdown>{ticket.description}</Markdown>
+      ) : (
+        <Text fontSize="sm" color="fg.subtle">
+          Ei kuvausta.
+        </Text>
+      )}
+      <Images ticket={ticket} locked={active} />
+      <Separator my={6} />
+      <Text fontSize="xs" color="fg.muted">
+        {project?.repoFullName}
+        {ticket.branch ? ` · ${ticket.branch}` : ''}
+      </Text>
+    </>
+  );
+}
+
+function TicketTabs({
+  ticket,
+  project,
+  tab,
+  onTab,
+  editing,
+  onDoneEditing,
+}: {
+  ticket: Ticket;
+  project: Project | null;
+  tab: string;
+  onTab: (tab: string) => void;
+  editing: boolean;
+  onDoneEditing: () => void;
+}) {
+  const comments = useComments(ticket.id);
+  const runs = useRuns(ticket.id);
+  return (
+    <Tabs.Root
+      value={tab}
+      onValueChange={e => onTab(e.value)}
+      size="sm"
+      variant="line"
+    >
+      <Tabs.List>
+        <Tabs.Trigger value="details">Kuvaus</Tabs.Trigger>
+        <Tabs.Trigger value="comments">
+          Keskustelu
+          <CountBadge count={comments?.length} />
+        </Tabs.Trigger>
+        <Tabs.Trigger value="runs">
+          Agenttiajot
+          <CountBadge count={runs?.length} />
+        </Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="details">
+        <Details
+          ticket={ticket}
+          project={project}
+          editing={editing}
+          onDoneEditing={onDoneEditing}
+        />
+      </Tabs.Content>
+      <Tabs.Content value="comments">
+        <Comments ticket={ticket} />
+      </Tabs.Content>
+      <Tabs.Content value="runs">
+        <Runs ticket={ticket} />
+      </Tabs.Content>
+    </Tabs.Root>
+  );
+}
+
+export function TicketDrawer({
+  ticket,
+  project,
+  projects,
+  onClose,
+}: {
+  ticket: Ticket | null;
+  project: Project | null;
+  projects: Project[];
+  onClose: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState('details');
+  const contentRef = useRef<HTMLDivElement>(null);
 
   return (
     <Drawer.Root
@@ -556,7 +849,7 @@ export function TicketDrawer({
               <>
                 <Drawer.Header pr={12}>
                   <Stack gap={2}>
-                    <TicketMeta ticket={ticket} queued={queued} />
+                    <TicketMeta ticket={ticket} queued={isQueued(ticket)} />
                     <Drawer.Title fontSize="lg" lineHeight="1.35">
                       {ticket.title}
                     </Drawer.Title>
@@ -567,211 +860,21 @@ export function TicketDrawer({
                   </Stack>
                 </Drawer.Header>
                 <Drawer.Body>
-                  <HStack gap={2} mb={4}>
-                    {canStart ? (
-                      <Button
-                        flex={{ base: 1, md: 'initial' }}
-                        colorPalette="purple"
-                        loading={action === 'start'}
-                        onClick={() => move('todo')}
-                      >
-                        <LuPlay />
-                        {['failed', 'review', 'done'].includes(ticket.status)
-                          ? 'Aja agentti uudelleen'
-                          : 'Käynnistä agentti'}
-                      </Button>
-                    ) : null}
-                    {active || ticket.status === 'needs_input' ? (
-                      <Button
-                        flex={{ base: 1, md: 'initial' }}
-                        variant="outline"
-                        loading={action === 'cancel'}
-                        onClick={() =>
-                          run('cancel', () =>
-                            api(`/api/tickets/${ticket.id}/cancel`, {})
-                          )
-                        }
-                      >
-                        <LuSquare /> Pysäytä agentti
-                      </Button>
-                    ) : null}
-                    {ticket.status === 'review' && ticket.prNumber ? (
-                      <Button
-                        flex={{ base: 1, md: 'initial' }}
-                        variant="outline"
-                        colorPalette="green"
-                        loading={action === 'merge'}
-                        onClick={() =>
-                          run(
-                            'merge',
-                            () => api(`/api/tickets/${ticket.id}/merge`, {}),
-                            'Mergetty'
-                          )
-                        }
-                      >
-                        <LuGitMerge /> Merge
-                      </Button>
-                    ) : null}
-                    {!editing && !active ? (
-                      <IconButton
-                        aria-label="Muokkaa"
-                        variant="outline"
-                        onClick={() => setEditing(true)}
-                      >
-                        <LuPencil />
-                      </IconButton>
-                    ) : null}
-                    <Menu.Root positioning={{ placement: 'bottom-end' }}>
-                      <Menu.Trigger asChild>
-                        <IconButton
-                          aria-label="Lisää toimintoja"
-                          variant="outline"
-                        >
-                          <LuEllipsis />
-                        </IconButton>
-                      </Menu.Trigger>
-                      <Portal>
-                        <Menu.Positioner>
-                          <Menu.Content minW="56">
-                            {!active && ticket.status !== 'needs_input' ? (
-                              <Menu.ItemGroup>
-                                <Menu.ItemGroupLabel>
-                                  Siirrä
-                                </Menu.ItemGroupLabel>
-                                {ticket.status !== 'backlog' ? (
-                                  <Menu.Item
-                                    value="backlog"
-                                    onClick={() => move('backlog')}
-                                  >
-                                    <LuInbox /> Backlogiin
-                                  </Menu.Item>
-                                ) : null}
-                                <Menu.Item
-                                  value="todo"
-                                  onClick={() => move('todo')}
-                                >
-                                  <LuPlay /> Todoon – agentti aloittaa
-                                </Menu.Item>
-                                {ticket.status !== 'done' ? (
-                                  <Menu.Item
-                                    value="done"
-                                    onClick={() => move('done')}
-                                  >
-                                    <LuCircleCheck /> Valmiiksi
-                                  </Menu.Item>
-                                ) : null}
-                              </Menu.ItemGroup>
-                            ) : null}
-                            {ticket.prUrl ? (
-                              <Menu.Item value="pr" asChild>
-                                <a
-                                  href={ticket.prUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  <LuExternalLink /> Avaa PR GitHubissa
-                                </a>
-                              </Menu.Item>
-                            ) : null}
-                            {canChangeProject && otherProjects.length > 0 ? (
-                              <Menu.ItemGroup>
-                                <Menu.ItemGroupLabel>
-                                  Siirrä projektiin
-                                </Menu.ItemGroupLabel>
-                                {otherProjects.map(p => (
-                                  <Menu.Item
-                                    key={p.id}
-                                    value={`project:${p.id}`}
-                                    onClick={() => changeProject(p)}
-                                  >
-                                    <LuGithub /> {p.name}
-                                  </Menu.Item>
-                                ))}
-                              </Menu.ItemGroup>
-                            ) : null}
-                            <Menu.Separator />
-                            <Menu.Item
-                              value="delete"
-                              color="fg.error"
-                              disabled={active}
-                              onClick={async () => {
-                                if (!window.confirm('Poistetaanko tiketti?'))
-                                  return;
-                                await Promise.all(
-                                  (ticket.attachments ?? []).map(a =>
-                                    deleteAttachment(ticket.id, a.id)
-                                  )
-                                );
-                                await deleteTicket(ticket.id);
-                                onClose();
-                              }}
-                            >
-                              <LuTrash2 /> Poista tiketti
-                            </Menu.Item>
-                          </Menu.Content>
-                        </Menu.Positioner>
-                      </Portal>
-                    </Menu.Root>
-                  </HStack>
-
-                  <Tabs.Root
-                    value={tab}
-                    onValueChange={e => setTab(e.value)}
-                    size="sm"
-                    variant="line"
-                  >
-                    <Tabs.List>
-                      <Tabs.Trigger value="details">Kuvaus</Tabs.Trigger>
-                      <Tabs.Trigger value="comments">
-                        Keskustelu
-                        {comments?.length ? (
-                          <Badge size="xs">{comments.length}</Badge>
-                        ) : null}
-                      </Tabs.Trigger>
-                      <Tabs.Trigger value="runs">
-                        Agenttiajot
-                        {runs?.length ? (
-                          <Badge size="xs">{runs.length}</Badge>
-                        ) : null}
-                      </Tabs.Trigger>
-                    </Tabs.List>
-                    <Tabs.Content value="details">
-                      {ticket.review ? (
-                        <ReviewPanel review={ticket.review} />
-                      ) : null}
-                      {editing ? (
-                        <Editor
-                          ticket={ticket}
-                          repo={project?.repoFullName ?? ''}
-                          onDone={() => setEditing(false)}
-                        />
-                      ) : ticket.description ? (
-                        <Markdown>{ticket.description}</Markdown>
-                      ) : (
-                        <Text fontSize="sm" color="fg.subtle">
-                          Ei kuvausta.
-                        </Text>
-                      )}
-                      <Images ticket={ticket} locked={active} />
-                      <Separator my={6} />
-                      <HStack
-                        justify="space-between"
-                        fontSize="xs"
-                        color="fg.muted"
-                      >
-                        <Text>
-                          {project?.repoFullName}
-                          {ticket.branch ? ` · ${ticket.branch}` : ''}
-                        </Text>
-                      </HStack>
-                    </Tabs.Content>
-                    <Tabs.Content value="comments">
-                      <Comments ticket={ticket} />
-                    </Tabs.Content>
-                    <Tabs.Content value="runs">
-                      <Runs ticket={ticket} />
-                    </Tabs.Content>
-                  </Tabs.Root>
+                  <TicketActions
+                    ticket={ticket}
+                    projects={projects}
+                    editing={editing}
+                    onEdit={() => setEditing(true)}
+                    onClose={onClose}
+                  />
+                  <TicketTabs
+                    ticket={ticket}
+                    project={project}
+                    tab={tab}
+                    onTab={setTab}
+                    editing={editing}
+                    onDoneEditing={() => setEditing(false)}
+                  />
                 </Drawer.Body>
               </>
             ) : null}

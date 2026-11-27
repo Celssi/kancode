@@ -102,6 +102,14 @@ export function canDrop(ticket: Ticket, target: ColumnDef): boolean {
 }
 
 /** "3 min sitten" style relative time in Finnish. */
+/** Every date is shown in Finnish time, so server and browser agree. */
+const TIME_ZONE = 'Europe/Helsinki';
+
+/** Date and time, e.g. 27.11.2026 klo 14.05. */
+export function formatDateTime(ts: number): string {
+  return new Date(ts).toLocaleString('fi-FI', { timeZone: TIME_ZONE });
+}
+
 export function timeAgo(ts: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - ts) / 1000));
   if (s < 60) return 'juuri nyt';
@@ -114,5 +122,6 @@ export function timeAgo(ts: number, now = Date.now()): string {
   return new Date(ts).toLocaleDateString('fi-FI', {
     day: 'numeric',
     month: 'numeric',
+    timeZone: TIME_ZONE,
   });
 }

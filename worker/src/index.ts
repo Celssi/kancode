@@ -142,13 +142,15 @@ async function downloadAttachments(ticket: Ticket): Promise<string[]> {
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
   const bucket = new Storage().bucket(ATTACHMENT_BUCKET);
-  const paths: string[] = [];
-  for (const [index, attachment] of attachments.entries()) {
+  const paths = attachments.map((attachment, index) => {
     const ext = attachment.path.split('.').pop() ?? 'png';
-    const target = `${dir}/${index + 1}-${attachment.id.slice(0, 8)}.${ext}`;
-    await bucket.file(attachment.path).download({ destination: target });
-    paths.push(target);
-  }
+    return `${dir}/${index + 1}-${attachment.id.slice(0, 8)}.${ext}`;
+  });
+  await Promise.all(
+    attachments.map((attachment, index) =>
+      bucket.file(attachment.path).download({ destination: paths[index] })
+    )
+  );
   return paths;
 }
 

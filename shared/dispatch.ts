@@ -15,23 +15,26 @@ export async function dispatchQueuedRuns(
     .collection('runs')
     .where('status', '==', 'running')
     .get();
-  let running = 0;
-  for (const doc of active.docs) {
+  // Runs whose runner stopped reporting are failed; each in its own
+  // transaction, so they can be closed at the same time.
+  const stale = active.docs.filter(doc => {
     const run = doc.data() as Run;
-    if (
-      !runStillActive(
-        {
-          status: run.status,
-          heartbeatAt: doc.get('heartbeatAt') as number | undefined,
-          startedAt: run.startedAt,
-        },
-        now
-      )
-    ) {
-      const ticketRef = db.collection('tickets').doc(run.ticketId);
-      await db.runTransaction(async tx => {
-        const ticketSnap = await tx.get(ticketRef);
-        const runSnap = await tx.get(doc.ref);
+    return !runStillActive(
+      {
+        status: run.status,
+        heartbeatAt: doc.get('heartbeatAt') as number | undefined,
+        startedAt: run.startedAt,
+      },
+      now
+    );
+  });
+  await Promise.all(
+    stale.map(doc => {
+      const ticketRef = db
+        .collection('tickets')
+        .doc((doc.data() as Run).ticketId);
+      return db.runTransaction(async tx => {
+        const [ticketSnap, runSnap] = await tx.getAll(ticketRef, doc.ref);
         if (runSnap.get('status') !== 'running') return;
         tx.update(doc.ref, {
           status: 'failed',
@@ -47,10 +50,9 @@ export async function dispatchQueuedRuns(
           });
         }
       });
-      continue;
-    }
-    running++;
-  }
+    })
+  );
+  let running = active.docs.length - stale.length;
 
   const queued = await db
     .collection('runs')
@@ -61,6 +63,9 @@ export async function dispatchQueuedRuns(
 
   for (const doc of queued.docs) {
     if (running >= MAX_CONCURRENT_RUNS) return;
+    // One claim at a time: the running count decides whether the next run
+    // may start, so the claims must not overlap.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const claimed = await db.runTransaction(async tx => {
       const fresh = await tx.get(doc.ref);
       if (fresh.get('status') !== 'queued') return false;

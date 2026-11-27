@@ -26,26 +26,33 @@ import type {
   Priority,
 } from '@shared/types';
 
+const NO_ITEMS: never[] = [];
+
 function useCollection<T>(q: Query<DocumentData> | null, key: string) {
-  const [items, setItems] = useState<T[] | null>(null);
+  // Results are tagged with their key, so a stale list from the previous
+  // query is never shown while the new one loads.
+  const [result, setResult] = useState<{ key: string; items: T[] } | null>(
+    null
+  );
   useEffect(() => {
-    if (!q) {
-      setItems([]);
-      return;
-    }
-    setItems(null);
+    if (!q) return;
     return onSnapshot(
       q,
-      snap => setItems(snap.docs.map(d => ({ id: d.id, ...d.data() }) as T)),
+      snap =>
+        setResult({
+          key,
+          items: snap.docs.map(d => ({ id: d.id, ...d.data() }) as T),
+        }),
       error => {
         console.error(`Listening ${key} failed`, error);
-        setItems([]);
+        setResult({ key, items: [] });
       }
     );
     // The key identifies the query; the Query object changes every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return items;
+  if (!q) return NO_ITEMS as T[];
+  return result?.key === key ? result.items : null;
 }
 
 export function useProjects() {

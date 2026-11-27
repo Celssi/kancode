@@ -50,9 +50,9 @@ export function ReviewPanel({ review }: { review: TicketReview }) {
       ) : null}
       {review.findings.length > 0 ? (
         <Stack gap={2} mt={3}>
-          {review.findings.map((finding, index) => (
+          {review.findings.map(finding => (
             <Box
-              key={index}
+              key={`${finding.severity}:${finding.file}:${finding.line}:${finding.issue}`}
               bg="bg.panel"
               borderRadius="lg"
               px={3}

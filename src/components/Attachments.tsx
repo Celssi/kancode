@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Box,
   Button,
@@ -97,14 +97,40 @@ function StoredThumb({
 }
 
 /** Full-size image viewer. */
-function Lightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
+function Lightbox({
+  src,
+  onClose,
+}: {
+  src: string | null;
+  onClose: () => void;
+}) {
   return (
-    <Dialog.Root open={src !== null} onOpenChange={e => !e.open && onClose()} size="cover" placement="center">
+    <Dialog.Root
+      open={src !== null}
+      onOpenChange={e => !e.open && onClose()}
+      size="cover"
+      placement="center"
+    >
       <Portal>
         <Dialog.Backdrop bg="blackAlpha.800" />
         <Dialog.Positioner>
-          <Dialog.Content bg="transparent" shadow="none" alignItems="center" justifyContent="center" onClick={onClose}>
-            {src ? <Image src={src} alt="" maxH="90dvh" maxW="95vw" objectFit="contain" borderRadius="md" /> : null}
+          <Dialog.Content
+            bg="transparent"
+            shadow="none"
+            alignItems="center"
+            justifyContent="center"
+            onClick={onClose}
+          >
+            {src ? (
+              <Image
+                src={src}
+                alt=""
+                maxH="90dvh"
+                maxW="95vw"
+                objectFit="contain"
+                borderRadius="md"
+              />
+            ) : null}
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" variant="solid" />
             </Dialog.CloseTrigger>
@@ -128,7 +154,12 @@ export function AddImagesButton({
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => input.current?.click()} loading={loading}>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => input.current?.click()}
+        loading={loading}
+      >
         <LuImagePlus /> {children ?? 'Lisää kuva'}
       </Button>
       <input
@@ -149,25 +180,61 @@ export function AddImagesButton({
 }
 
 /** Thumbnails for images not uploaded yet (new ticket dialog). */
-export function PendingImages({
-  files,
+/** An image picked but not uploaded yet. */
+export interface PendingImage {
+  id: string;
+  file: File;
+}
+
+/** A preview URL for a local file, revoked when the preview unmounts. */
+function useObjectUrl(file: File): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return url;
+}
+
+function PendingThumb({
+  file,
+  onOpen,
   onRemove,
 }: {
-  files: { file: File; url: string }[];
-  onRemove: (index: number) => void;
+  file: File;
+  onOpen: (src: string) => void;
+  onRemove: () => void;
+}) {
+  const src = useObjectUrl(file);
+  return (
+    <Thumb
+      src={src}
+      alt={file.name}
+      onOpen={src ? () => onOpen(src) : undefined}
+      onRemove={onRemove}
+    />
+  );
+}
+
+export function PendingImages({
+  images,
+  onRemove,
+}: {
+  images: PendingImage[];
+  onRemove: (id: string) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  if (files.length === 0) return null;
+  if (images.length === 0) return null;
   return (
     <>
       <SimpleGrid columns={{ base: 3, md: 4 }} gap={2}>
-        {files.map((item, index) => (
-          <Thumb
-            key={item.url}
-            src={item.url}
-            alt={item.file.name}
-            onOpen={() => setOpen(item.url)}
-            onRemove={() => onRemove(index)}
+        {images.map(image => (
+          <PendingThumb
+            key={image.id}
+            file={image.file}
+            onOpen={setOpen}
+            onRemove={() => onRemove(image.id)}
           />
         ))}
       </SimpleGrid>

@@ -20,22 +20,22 @@ export async function GET(request: Request) {
     const installations = await app.paginate(app.apps.listInstallations, {
       per_page: 100,
     });
-    const repos: RepoOption[] = [];
-    for (const installation of installations) {
-      const octokit = installationOctokit(installation.id);
-      const list = await octokit.paginate(
-        octokit.apps.listReposAccessibleToInstallation,
-        { per_page: 100 }
-      );
-      for (const repo of list) {
-        repos.push({
+    const perInstallation = await Promise.all(
+      installations.map(async installation => {
+        const octokit = installationOctokit(installation.id);
+        const list = await octokit.paginate(
+          octokit.apps.listReposAccessibleToInstallation,
+          { per_page: 100 }
+        );
+        return list.map((repo): RepoOption => ({
           fullName: repo.full_name,
           installationId: installation.id,
           defaultBranch: repo.default_branch,
           private: repo.private,
-        });
-      }
-    }
+        }));
+      })
+    );
+    const repos = perInstallation.flat();
     repos.sort((a, b) => a.fullName.localeCompare(b.fullName));
     return Response.json({ installUrl, repos });
   } catch (error) {

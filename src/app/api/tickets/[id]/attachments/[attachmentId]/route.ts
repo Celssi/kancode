@@ -8,8 +8,12 @@ type Ctx = { params: Promise<{ id: string; attachmentId: string }> };
 
 async function find(id: string, attachmentId: string) {
   const ref = adminDb().collection('tickets').doc(id);
-  const attachments = ((await ref.get()).get('attachments') ?? []) as TicketAttachment[];
-  return { ref, attachment: attachments.find(a => a.id === attachmentId) ?? null };
+  const attachments = ((await ref.get()).get('attachments') ??
+    []) as TicketAttachment[];
+  return {
+    ref,
+    attachment: attachments.find(a => a.id === attachmentId) ?? null,
+  };
 }
 
 /** Streams the image to the signed-in user. */
@@ -36,6 +40,8 @@ export async function DELETE(request: Request, ctx: Ctx) {
     attachments: FieldValue.arrayRemove(attachment),
     updatedAt: Date.now(),
   });
-  await attachmentBucket().file(attachment.path).delete({ ignoreNotFound: true });
+  await attachmentBucket()
+    .file(attachment.path)
+    .delete({ ignoreNotFound: true });
   return Response.json({ ok: true });
 }
