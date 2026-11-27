@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { allowedUser, unauthorized } from '@/lib/server/auth';
+import { HttpError } from '@shared/errors';
 import { refineTicket } from '@/lib/server/claude';
+import { route } from '@/lib/server/route';
 
 const Body = z.object({
   title: z.string().trim().min(1).max(300),
@@ -8,16 +9,15 @@ const Body = z.object({
   repo: z.string().max(200),
 });
 
-export async function POST(request: Request) {
-  if (!(await allowedUser(request))) return unauthorized();
-  const parsed = Body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: 'Virheellinen pyyntö.' }, { status: 400 });
+/** Claude rewrites a rough ticket into a clear one. */
+export const POST = route<Record<string, never>, z.infer<typeof Body>>(
+  { body: Body },
+  async ({ body }) => {
+    try {
+      return await refineTicket(body);
+    } catch (error) {
+      console.error('Refine failed', error);
+      throw new HttpError(502, 'Hionta ei onnistunut.');
+    }
   }
-  try {
-    return Response.json(await refineTicket(parsed.data));
-  } catch (error) {
-    console.error('Refine failed', error);
-    return Response.json({ error: 'Hionta ei onnistunut.' }, { status: 502 });
-  }
-}
+);

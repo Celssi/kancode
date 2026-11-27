@@ -1,39 +1,34 @@
+import { z } from 'zod';
 import { addComment, enqueueRun } from '@shared/flow';
 import type { TicketComment } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
-import { allowedUser, unauthorized } from '@/lib/server/auth';
+import { route } from '@/lib/server/route';
 import { dispatch } from '@/lib/server/runs';
 
+const Body = z.object({ body: z.string().trim().min(1).max(20000) });
+
 /** Posts the user's reply and, if the agent was waiting for it, resumes. */
-export async function POST(
-  request: Request,
-  ctx: { params: Promise<{ id: string }> }
-) {
-  if (!(await allowedUser(request))) return unauthorized();
-  const { id } = await ctx.params;
-  const body = (await request.json().catch(() => null)) as {
-    body?: string;
-  } | null;
-  const text = body?.body?.trim();
-  if (!text) return Response.json({ error: 'Tyhjä viesti.' }, { status: 400 });
+export const POST = route<{ id: string }, z.infer<typeof Body>>(
+  { body: Body },
+  async ({ params, body }) => {
+    const db = adminDb();
+    const ticketRef = db.collection('tickets').doc(params.id);
+    await addComment(db, params.id, 'user', body.body);
+    const ticket = await ticketRef.get();
+    if (ticket.get('status') !== 'needs_input') return { resumed: false };
 
-  const db = adminDb();
-  await addComment(db, id, 'user', text);
-  const ticket = await db.collection('tickets').doc(id).get();
-  if (ticket.get('status') !== 'needs_input')
-    return Response.json({ resumed: false });
-
-  const comments = await db
-    .collection('tickets')
-    .doc(id)
-    .collection('comments')
-    .orderBy('createdAt')
-    .get();
-  const thread = comments.docs
-    .map(doc => doc.data() as TicketComment)
-    .map(c => `${c.author}: ${c.body}`)
-    .join('\n\n');
-  const runId = await enqueueRun(db, id, 'resume', { context: thread });
-  await dispatch();
-  return Response.json({ resumed: Boolean(runId) });
-}
+    const comments = await ticketRef
+      .collection('comments')
+      .orderBy('createdAt')
+      .get();
+    const thread = comments.docs
+      .map(doc => doc.data() as TicketComment)
+      .map(c => `${c.author}: ${c.body}`)
+      .join('\n\n');
+    const runId = await enqueueRun(db, params.id, 'resume', {
+      context: thread,
+    });
+    await dispatch();
+    return { resumed: Boolean(runId) };
+  }
+);

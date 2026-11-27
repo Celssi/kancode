@@ -1,23 +1,16 @@
+import { HttpError } from '@shared/errors';
 import { enqueueRun } from '@shared/flow';
 import { adminDb } from '@/lib/server/admin';
-import { allowedUser, unauthorized } from '@/lib/server/auth';
+import { route } from '@/lib/server/route';
 import { dispatch } from '@/lib/server/runs';
 
-export async function POST(
-  request: Request,
-  ctx: { params: Promise<{ id: string }> }
-) {
-  if (!(await allowedUser(request))) return unauthorized();
-  const { id } = await ctx.params;
-  const db = adminDb();
+/** Queues the agent for a ticket (Start / Run again). */
+export const POST = route<{ id: string }>({}, async ({ params }) => {
   // A fresh start from the user: attempts and CI state start over.
-  const runId = await enqueueRun(db, id, 'implement', { restart: true });
-  if (!runId) {
-    return Response.json(
-      { error: 'Tiketillä on jo käynnissä oleva ajo.' },
-      { status: 409 }
-    );
-  }
+  const runId = await enqueueRun(adminDb(), params.id, 'implement', {
+    restart: true,
+  });
+  if (!runId) throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
   await dispatch();
-  return Response.json({ runId });
-}
+  return { runId };
+});

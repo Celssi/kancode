@@ -1,13 +1,9 @@
 import { mergeTicket } from '@shared/flow';
 import { adminDb } from '@/lib/server/admin';
-import { allowedUser, unauthorized } from '@/lib/server/auth';
+import { route } from '@/lib/server/route';
 
-export async function POST(
-  request: Request,
-  ctx: { params: Promise<{ id: string }> }
-) {
-  if (!(await allowedUser(request))) return unauthorized();
-  const { id } = await ctx.params;
-  await mergeTicket(adminDb(), id);
-  return Response.json({ ok: true });
-}
+/** Squash-merges the ticket's PR (the Merge button). */
+export const POST = route<{ id: string }>({}, async ({ params }) => {
+  await mergeTicket(adminDb(), params.id);
+  return { ok: true };
+});

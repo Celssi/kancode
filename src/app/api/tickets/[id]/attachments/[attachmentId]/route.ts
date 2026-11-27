@@ -2,9 +2,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import type { TicketAttachment } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
 import { attachmentBucket } from '@/lib/server/attachments';
-import { allowedUser, unauthorized } from '@/lib/server/auth';
+import { route } from '@/lib/server/route';
 
-type Ctx = { params: Promise<{ id: string; attachmentId: string }> };
+type Params = { id: string; attachmentId: string };
 
 async function find(id: string, attachmentId: string) {
   const ref = adminDb().collection('tickets').doc(id);
@@ -17,10 +17,8 @@ async function find(id: string, attachmentId: string) {
 }
 
 /** Streams the image to the signed-in user. */
-export async function GET(request: Request, ctx: Ctx) {
-  if (!(await allowedUser(request))) return unauthorized();
-  const { id, attachmentId } = await ctx.params;
-  const { attachment } = await find(id, attachmentId);
+export const GET = route<Params>({}, async ({ params }) => {
+  const { attachment } = await find(params.id, params.attachmentId);
   if (!attachment) return new Response('Not found', { status: 404 });
   const [bytes] = await attachmentBucket().file(attachment.path).download();
   return new Response(new Uint8Array(bytes), {
@@ -29,13 +27,12 @@ export async function GET(request: Request, ctx: Ctx) {
       'Cache-Control': 'private, max-age=86400, immutable',
     },
   });
-}
+});
 
-export async function DELETE(request: Request, ctx: Ctx) {
-  if (!(await allowedUser(request))) return unauthorized();
-  const { id, attachmentId } = await ctx.params;
-  const { ref, attachment } = await find(id, attachmentId);
-  if (!attachment) return Response.json({ ok: true });
+/** Removes the image from the ticket and from storage. */
+export const DELETE = route<Params>({}, async ({ params }) => {
+  const { ref, attachment } = await find(params.id, params.attachmentId);
+  if (!attachment) return { ok: true };
   await ref.update({
     attachments: FieldValue.arrayRemove(attachment),
     updatedAt: Date.now(),
@@ -43,5 +40,5 @@ export async function DELETE(request: Request, ctx: Ctx) {
   await attachmentBucket()
     .file(attachment.path)
     .delete({ ignoreNotFound: true });
-  return Response.json({ ok: true });
-}
+  return { ok: true };
+});

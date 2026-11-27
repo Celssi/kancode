@@ -1,5 +1,5 @@
 import { appOctokit, installationOctokit } from '@shared/github';
-import { allowedUser, unauthorized } from '@/lib/server/auth';
+import { route } from '@/lib/server/route';
 
 export interface RepoOption {
   fullName: string;
@@ -9,8 +9,7 @@ export interface RepoOption {
 }
 
 /** Repositories the Kancode GitHub App can reach, plus its install link. */
-export async function GET(request: Request) {
-  if (!(await allowedUser(request))) return unauthorized();
+export const GET = route({}, async () => {
   const slug = process.env.GITHUB_APP_SLUG ?? '';
   const installUrl = slug
     ? `https://github.com/apps/${slug}/installations/new`
@@ -37,7 +36,7 @@ export async function GET(request: Request) {
     );
     const repos = perInstallation.flat();
     repos.sort((a, b) => a.fullName.localeCompare(b.fullName));
-    return Response.json({ installUrl, repos });
+    return { installUrl, repos };
   } catch (error) {
     console.error('Listing repos failed', error);
     return Response.json(
@@ -46,7 +45,7 @@ export async function GET(request: Request) {
         repos: [],
         error: 'GitHub App -yhteys ei toimi. Tarkista asetukset.',
       },
-      { status: 200 }
+      { status: 502 }
     );
   }
-}
+});

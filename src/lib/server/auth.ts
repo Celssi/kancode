@@ -13,11 +13,12 @@ export async function allowedUser(
     const email = decoded.email?.toLowerCase() ?? '';
     if (!decoded.email_verified || !isAllowedEmail(email)) return null;
     return { email };
-  } catch {
+  } catch (error) {
+    // Expired tokens are routine (the client refreshes); log the rest.
+    const code = (error as { code?: string } | null)?.code;
+    if (code !== 'auth/id-token-expired') {
+      console.warn('ID token verification failed', code ?? error);
+    }
     return null;
   }
-}
-
-export function unauthorized() {
-  return Response.json({ error: 'Kirjaudu sisään.' }, { status: 401 });
 }

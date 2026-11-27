@@ -1,19 +1,14 @@
 import { ExecutionsClient } from '@google-cloud/run';
-import { addComment } from '@shared/flow';
+import { transitionTicket } from '@shared/flow';
 import { adminDb } from '@/lib/server/admin';
-import { allowedUser, unauthorized } from '@/lib/server/auth';
+import { route } from '@/lib/server/route';
 import { dispatch } from '@/lib/server/runs';
 
-/** Stops the ticket's active run and returns the ticket to Todo. */
-export async function POST(
-  request: Request,
-  ctx: { params: Promise<{ id: string }> }
-) {
-  if (!(await allowedUser(request))) return unauthorized();
-  const { id } = await ctx.params;
+/** Stops the ticket's active run and returns the ticket to the backlog. */
+export const POST = route<{ id: string }>({}, async ({ params }) => {
   const db = adminDb();
-  const ticketRef = db.collection('tickets').doc(id);
-  const runId = (await ticketRef.get()).get('currentRunId') as string | null;
+  const ticket = await db.collection('tickets').doc(params.id).get();
+  const runId = ticket.get('currentRunId') as string | null | undefined;
   if (runId) {
     const runRef = db.collection('runs').doc(runId);
     const run = await runRef.get();
@@ -21,9 +16,10 @@ export async function POST(
     if (executionName) {
       await new ExecutionsClient()
         .cancelExecution({ name: executionName })
+        // The execution may have finished already; the run is closed below.
         .catch(error => console.error('Cancel failed', error));
     }
-    if (['queued', 'running'].includes(run.get('status'))) {
+    if (['queued', 'running'].includes(run.get('status') as string)) {
       await runRef.update({
         status: 'failed',
         error: 'Peruttu.',
@@ -31,12 +27,12 @@ export async function POST(
       });
     }
   }
-  await ticketRef.update({
-    status: 'backlog',
-    currentRunId: null,
-    updatedAt: Date.now(),
-  });
-  await addComment(db, id, 'system', 'Ajo peruttiin.');
+  await transitionTicket(
+    db,
+    params.id,
+    { status: 'backlog', currentRunId: null },
+    'Ajo peruttiin.'
+  );
   await dispatch();
-  return Response.json({ ok: true });
-}
+  return { ok: true };
+});
