@@ -191,6 +191,9 @@ function ticketPrompt(
   return parts.join('\n\n');
 }
 
+/** Before the repo is cloned there is nothing to save. */
+async function noWipYet(_why: string): Promise<void> {}
+
 async function main() {
   if (!RUN_ID) throw new Error('RUN_ID is not set.');
   const runRef = db.collection('runs').doc(RUN_ID);
@@ -200,7 +203,7 @@ async function main() {
   const ticketRef = db.collection('tickets').doc(run.ticketId);
   const log = new EventLog(db, RUN_ID);
   const totals = { cost: 0, turns: 0 };
-  let saveWip: (why: string) => Promise<void> = async () => {};
+  let saveWip: (why: string) => Promise<void> = noWipYet;
 
   const finishRun = async (patch: Partial<Run>) => {
     await log.flush();

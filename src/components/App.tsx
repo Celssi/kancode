@@ -12,11 +12,12 @@ export default function App() {
   const [denied, setDenied] = useState(false);
   const allowed = Boolean(user && isAllowedEmail(user.email));
 
+  // Remembered after the sign-out below clears the user, so the login page
+  // can say why.
+  if (user && !allowed && !denied) setDenied(true);
+
   useEffect(() => {
-    if (user && !allowed) {
-      setDenied(true);
-      void signOut();
-    }
+    if (user && !allowed) void signOut();
   }, [user, allowed, signOut]);
 
   if (loading) {

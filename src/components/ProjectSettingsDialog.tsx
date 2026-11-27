@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Button,
   Field,
@@ -30,20 +30,19 @@ export function ProjectSettingsDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const [name, setName] = useState('');
-  const [setup, setSetup] = useState('');
-  const [tests, setTests] = useState('');
-  const [notes, setNotes] = useState('');
-  const [mergePolicy, setMergePolicy] = useState<MergePolicy>('auto');
-
-  useEffect(() => {
-    if (!project || !open) return;
-    setName(project.name);
-    setSetup(project.setupCommands.join('\n'));
-    setTests(project.testCommands.join('\n'));
-    setNotes(project.agentNotes);
-    setMergePolicy(project.mergePolicy);
-  }, [project, open]);
+  // The parent remounts this dialog (new key) every time it opens, so the
+  // form starts from the project's current settings.
+  const [name, setName] = useState(project?.name ?? '');
+  const [setup, setSetup] = useState(
+    () => project?.setupCommands.join('\n') ?? ''
+  );
+  const [tests, setTests] = useState(
+    () => project?.testCommands.join('\n') ?? ''
+  );
+  const [notes, setNotes] = useState(project?.agentNotes ?? '');
+  const [mergePolicy, setMergePolicy] = useState<MergePolicy>(
+    project?.mergePolicy ?? 'auto'
+  );
 
   if (!project) return null;
 

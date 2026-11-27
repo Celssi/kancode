@@ -149,6 +149,16 @@ function Column({
   );
 }
 
+function scrollToColumn(
+  columns: Map<string, HTMLDivElement>,
+  id: ColumnDef['id'],
+  behavior: ScrollBehavior
+) {
+  columns
+    .get(id)
+    ?.scrollIntoView({ behavior, inline: 'center', block: 'nearest' });
+}
+
 export function Board({
   tickets,
   onOpen,
@@ -171,19 +181,13 @@ export function Board({
     })
   );
 
-  const scrollTo = (
-    id: ColumnDef['id'],
-    behavior: ScrollBehavior = 'smooth'
-  ) => {
-    columnEls.current
-      .get(id)
-      ?.scrollIntoView({ behavior, inline: 'center', block: 'nearest' });
-  };
+  const scrollTo = (id: ColumnDef['id']) =>
+    scrollToColumn(columnEls.current, id, 'smooth');
 
   // Phones open on Todo, and the tab bar follows the column nearest the
   // centre of the board.
   useEffect(() => {
-    scrollTo('todo', 'auto');
+    scrollToColumn(columnEls.current, 'todo', 'auto');
     const root = scroller.current;
     if (!root) return;
     let frame = 0;
@@ -211,7 +215,7 @@ export function Board({
       cancelAnimationFrame(frame);
       root.removeEventListener('scroll', update);
     };
-  }, []);
+  }, [columnEls, scroller]);
 
   const byColumn = (id: ColumnDef['id']) =>
     sortTickets(

@@ -42,9 +42,10 @@ export function ConnectRepoDialog({
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
 
+  // The parent remounts this dialog (new key) every time it opens, so
+  // `data` starts as null and the list is fetched fresh.
   useEffect(() => {
     if (!open) return;
-    setData(null);
     api<{ installUrl: string | null; repos: RepoOption[]; error?: string }>(
       '/api/github/repos'
     )

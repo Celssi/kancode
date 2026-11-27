@@ -45,14 +45,15 @@ function readVersion(worker: ServiceWorker): Promise<string> {
   return new Promise(resolve => {
     const channel = new MessageChannel();
     const timer = window.setTimeout(() => resolve(worker.scriptURL), 800);
-    channel.port1.onmessage = event => {
+    channel.port1.addEventListener('message', event => {
       window.clearTimeout(timer);
       const version =
         event.data && typeof event.data.version === 'string'
           ? event.data.version
           : worker.scriptURL;
       resolve(version);
-    };
+    });
+    channel.port1.start();
     try {
       worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
     } catch {

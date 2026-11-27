@@ -49,7 +49,7 @@ function useCollection<T>(q: Query<DocumentData> | null, key: string) {
       }
     );
     // The key identifies the query; the Query object changes every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [key]);
   if (!q) return NO_ITEMS as T[];
   return result?.key === key ? result.items : null;

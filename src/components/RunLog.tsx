@@ -37,9 +37,13 @@ export function RunLog({ run }: { run: Run }) {
   const endRef = useRef<HTMLDivElement>(null);
   const active = run.status === 'running' || run.status === 'queued';
 
+  const eventCount = events?.length ?? 0;
+  // Follow the log while the run is active.
   useEffect(() => {
-    if (active) endRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [events?.length, active]);
+    if (active && eventCount > 0) {
+      endRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [eventCount, active]);
 
   return (
     <Stack gap={2}>

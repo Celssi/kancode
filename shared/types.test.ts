@@ -14,12 +14,13 @@ test('branchName slugs Finnish titles', () => {
   );
 });
 
+const done = (conclusion: string) => ({
+  name: conclusion,
+  status: 'completed',
+  conclusion,
+});
+
 test('combineChecks', () => {
-  const done = (conclusion: string) => ({
-    name: conclusion,
-    status: 'completed',
-    conclusion,
-  });
   assert.equal(combineChecks([], []), 'none');
   assert.equal(
     combineChecks([done('success'), done('skipped')], []),
@@ -46,15 +47,16 @@ test('combineChecks', () => {
   assert.equal(combineChecks([], [{ state: 'error' }]), 'failure');
 });
 
+const f = (severity: 'blocker' | 'major' | 'minor' | 'nit') => ({
+  severity,
+  file: null,
+  line: null,
+  issue: severity,
+  suggestion: null,
+});
+
 test('blockingFindings keeps blocker and major only', async () => {
   const { blockingFindings } = await import('./types.ts');
-  const f = (severity: 'blocker' | 'major' | 'minor' | 'nit') => ({
-    severity,
-    file: null,
-    line: null,
-    issue: severity,
-    suggestion: null,
-  });
   assert.deepEqual(
     blockingFindings([f('nit'), f('major'), f('minor'), f('blocker')]).map(
       x => x.severity

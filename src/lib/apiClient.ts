@@ -8,14 +8,18 @@ export async function api<T>(
 ): Promise<T> {
   const token = await auth.currentUser?.getIdToken();
   if (!token) throw new Error('Kirjaudu sisään uudelleen.');
-  const response = await fetch(path, {
+  const init: RequestInit = {
     method,
-    headers: {
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    headers: { Authorization: `Bearer ${token}` },
+  };
+  if (body !== undefined) {
+    init.headers = {
       Authorization: `Bearer ${token}`,
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+      'Content-Type': 'application/json',
+    };
+    init.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, init);
   if (!response.ok) {
     const failure = (await response.json().catch(() => null)) as {
       error?: string;

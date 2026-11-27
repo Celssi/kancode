@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  useEffect,
   useState,
   type ClipboardEvent,
   type DragEvent,
@@ -27,7 +26,7 @@ import {
   AddImagesButton,
   PasteHint,
   PendingImages,
-  type PendingImage,
+  usePendingImages,
 } from '@/components/Attachments';
 import { DraftOptions } from '@/components/DraftOptions';
 
@@ -52,18 +51,17 @@ export function NewTicketDialog({
 }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [beforeRefine, setBeforeRefine] = useState<Draft | null>(null);
-  const [target, setTarget] = useState<Target>('backlog');
+  // The column the dialog was opened from, until the user picks another.
+  const [chosenTarget, setTarget] = useState<Target | null>(null);
+  const target = chosenTarget ?? status ?? 'backlog';
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [images, setImages] = useState<PendingImage[]>([]);
-
-  const addImages = (files: File[]) =>
-    setImages(list => [
-      ...list,
-      ...files.map(file => ({ id: crypto.randomUUID(), file })),
-    ]);
-  const removeImage = (id: string) =>
-    setImages(list => list.filter(image => image.id !== id));
+  const {
+    images,
+    add: addImages,
+    remove: removeImage,
+    clear: clearImages,
+  } = usePendingImages();
 
   const onPaste = (e: ClipboardEvent) => {
     const { files } = imageFiles(e.clipboardData?.files);
@@ -79,9 +77,10 @@ export function NewTicketDialog({
     if (files.length) addImages(files);
   };
 
-  useEffect(() => {
-    if (status) setTarget(status);
-  }, [status]);
+  const close = () => {
+    setTarget(null);
+    onClose();
+  };
 
   const set = (patch: Partial<Draft>) => setDraft(d => ({ ...d, ...patch }));
   const canSave = draft.title.trim().length > 0 && !saving && !refining;
@@ -124,10 +123,10 @@ export function NewTicketDialog({
         await uploadAttachment(id, image.file);
       }
       if (target === 'todo') await api(`/api/tickets/${id}/start`, {});
-      setImages([]);
+      clearImages();
       setDraft(EMPTY);
       setBeforeRefine(null);
-      onClose();
+      close();
       toaster.success({
         title:
           target === 'todo'
@@ -154,7 +153,7 @@ export function NewTicketDialog({
   return (
     <AppDialog
       open={status !== null}
-      onClose={onClose}
+      onClose={close}
       size="lg"
       title="Uusi tiketti"
       footer={

@@ -1,8 +1,9 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [],
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
   "categories": {
-    "correctness": "off"
+    "correctness": "error",
+    "suspicious": "warn"
   },
   "env": {
     "builtin": true
@@ -38,5 +39,20 @@
         "node": true
       }
     }
-  ]
+  ],
+  "rules": {
+    "import/no-unassigned-import": [
+      "warn",
+      {
+        "allow": ["**/*.css"]
+      }
+    ],
+    "no-underscore-dangle": [
+      "warn",
+      {
+        "allow": ["__pwaUpdateWatcher"]
+      }
+    ],
+    "unicorn/require-post-message-target-origin": "off"
+  }
 }

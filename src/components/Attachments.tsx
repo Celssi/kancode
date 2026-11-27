@@ -179,44 +179,56 @@ export function AddImagesButton({
   );
 }
 
-/** Thumbnails for images not uploaded yet (new ticket dialog). */
-/** An image picked but not uploaded yet. */
+/** An image picked but not uploaded yet, with its preview object URL. */
 export interface PendingImage {
   id: string;
   file: File;
+  url: string;
 }
 
-/** A preview URL for a local file, revoked when the preview unmounts. */
-function useObjectUrl(file: File): string | null {
-  const [url, setUrl] = useState<string | null>(null);
+/**
+ * Pending images whose preview URLs are revoked when an image is removed or
+ * the owner unmounts.
+ */
+export function usePendingImages() {
+  const [images, setImages] = useState<PendingImage[]>([]);
+  const urls = useRef(new Set<string>());
+
   useEffect(() => {
-    const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
-  return url;
+    const live = urls.current;
+    return () => {
+      live.forEach(url => URL.revokeObjectURL(url));
+      live.clear();
+    };
+  }, []);
+
+  const add = (files: File[]) => {
+    const added = files.map(file => {
+      // Revoked through `urls`: by remove/clear, or on unmount.
+      // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke
+      const url = URL.createObjectURL(file);
+      urls.current.add(url);
+      return { id: crypto.randomUUID(), file, url };
+    });
+    setImages(list => [...list, ...added]);
+  };
+  const revoke = (list: PendingImage[]) =>
+    list.forEach(image => {
+      URL.revokeObjectURL(image.url);
+      urls.current.delete(image.url);
+    });
+  const remove = (id: string) => {
+    revoke(images.filter(image => image.id === id));
+    setImages(list => list.filter(image => image.id !== id));
+  };
+  const clear = () => {
+    revoke(images);
+    setImages([]);
+  };
+  return { images, add, remove, clear };
 }
 
-function PendingThumb({
-  file,
-  onOpen,
-  onRemove,
-}: {
-  file: File;
-  onOpen: (src: string) => void;
-  onRemove: () => void;
-}) {
-  const src = useObjectUrl(file);
-  return (
-    <Thumb
-      src={src}
-      alt={file.name}
-      onOpen={src ? () => onOpen(src) : undefined}
-      onRemove={onRemove}
-    />
-  );
-}
-
+/** Thumbnails for images not uploaded yet (new ticket dialog). */
 export function PendingImages({
   images,
   onRemove,
@@ -230,10 +242,11 @@ export function PendingImages({
     <>
       <SimpleGrid columns={{ base: 3, md: 4 }} gap={2}>
         {images.map(image => (
-          <PendingThumb
+          <Thumb
             key={image.id}
-            file={image.file}
-            onOpen={setOpen}
+            src={image.url}
+            alt={image.file.name}
+            onOpen={() => setOpen(image.url)}
             onRemove={() => onRemove(image.id)}
           />
         ))}

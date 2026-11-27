@@ -25,6 +25,7 @@ import {
   LuPlus,
   LuSettings,
 } from 'react-icons/lu';
+import type { Project, Ticket } from '@shared/types';
 import { useAuth } from '@/context/AuthContext';
 import { useProjects, useTickets } from '@/lib/firestore';
 import { Board } from '@/components/Board';
@@ -37,29 +38,27 @@ import { ColorModeButton } from '@/components/ui/color-mode';
 
 const PROJECT_KEY = 'kancode-project';
 
-export default function HomePage() {
-  const { signOut } = useAuth();
-  const projects = useProjects();
-  const [projectId, setProjectId] = useState<string | null>(null);
-  const [openTicketId, setOpenTicketId] = useState<string | null>(null);
-  const [newStatus, setNewStatus] = useState<'backlog' | 'todo' | null>(null);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-
-  useEffect(() => {
-    if (!projects || projects.length === 0) return;
-    if (projectId && projects.some(p => p.id === projectId)) return;
-    const saved = localStorage.getItem(PROJECT_KEY);
-    setProjectId(projects.find(p => p.id === saved)?.id ?? projects[0].id);
-  }, [projects, projectId]);
-
+/** The chosen project (remembered in localStorage), or the first one. */
+function useSelectedProject(projects: Project[] | null) {
+  const [chosenId, setChosenId] = useState<string | null>(() =>
+    typeof window === 'undefined' ? null : localStorage.getItem(PROJECT_KEY)
+  );
+  const project =
+    projects?.find(p => p.id === chosenId) ?? projects?.[0] ?? null;
   const selectProject = useCallback((id: string) => {
-    setProjectId(id);
+    setChosenId(id);
     localStorage.setItem(PROJECT_KEY, id);
   }, []);
+  return { project, selectProject };
+}
 
-  // The open ticket lives in the URL (?ticket=…), so PR links and shared
-  // links open it directly.
+/**
+ * The open ticket lives in the URL (?ticket=…), so PR links and shared
+ * links open it directly, switching to its project.
+ */
+function useTicketInUrl(selectProject: (id: string) => void) {
+  const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+
   const openTicketById = useCallback((id: string | null) => {
     setOpenTicketId(id);
     const url = new URL(window.location.href);
@@ -78,7 +77,103 @@ export default function HomePage() {
     });
   }, [selectProject]);
 
-  const project = projects?.find(p => p.id === projectId) ?? null;
+  return { openTicketId, openTicketById };
+}
+
+function MainContent({
+  loading,
+  hasProjects,
+  tickets,
+  onConnect,
+  onOpen,
+  onAdd,
+}: {
+  loading: boolean;
+  hasProjects: boolean;
+  tickets: Ticket[];
+  onConnect: () => void;
+  onOpen: (id: string) => void;
+  onAdd: (status: 'backlog' | 'todo') => void;
+}) {
+  if (loading) {
+    return (
+      <Center h="full">
+        <Spinner />
+      </Center>
+    );
+  }
+  if (!hasProjects) return <NoProjects onConnect={onConnect} />;
+  return <Board tickets={tickets} onOpen={onOpen} onAdd={onAdd} />;
+}
+
+function AppMenu({
+  onConnect,
+  onSettings,
+  onSignOut,
+}: {
+  onConnect: () => void;
+  /** Null when no project is selected. */
+  onSettings: (() => void) | null;
+  onSignOut: () => void;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <IconButton aria-label="Valikko" variant="ghost" size="sm">
+          <LuEllipsisVertical />
+        </IconButton>
+      </Menu.Trigger>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content>
+            <Menu.Item value="connect" onClick={onConnect}>
+              <LuGithub /> Kytke repo
+            </Menu.Item>
+            {onSettings ? (
+              <Menu.Item value="settings" onClick={onSettings}>
+                <LuSettings /> Projektin asetukset
+              </Menu.Item>
+            ) : null}
+            <Menu.Separator />
+            <Menu.Item value="logout" onClick={onSignOut}>
+              <LuLogOut /> Kirjaudu ulos
+            </Menu.Item>
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
+  );
+}
+
+function NoProjects({ onConnect }: { onConnect: () => void }) {
+  return (
+    <Center h="full" px={6}>
+      <Stack align="center" gap={4} textAlign="center" maxW="sm">
+        <Heading size="lg">Kytke ensimmäinen repo</Heading>
+        <Text color="fg.muted">
+          Kancode toteuttaa tikettisi Claude-agenteilla suoraan GitHub-repoosi:
+          koodi, testit, PR ja merge.
+        </Text>
+        <Button colorPalette="purple" onClick={onConnect}>
+          <LuGithub /> Kytke GitHub-repo
+        </Button>
+      </Stack>
+    </Center>
+  );
+}
+
+export default function HomePage() {
+  const { signOut } = useAuth();
+  const projects = useProjects();
+  const { project, selectProject } = useSelectedProject(projects);
+  const { openTicketId, openTicketById } = useTicketInUrl(selectProject);
+  const [newStatus, setNewStatus] = useState<'backlog' | 'todo' | null>(null);
+  // Each opening gets a new key, so the dialog's form starts fresh.
+  const [connect, setConnect] = useState({ open: false, key: 0 });
+  const [settings, setSettings] = useState({ open: false, key: 0 });
+  const openConnect = () => setConnect(c => ({ open: true, key: c.key + 1 }));
+  const openSettings = () => setSettings(s => ({ open: true, key: s.key + 1 }));
+
   const tickets = useTickets(project?.id ?? null);
   const openTicket = useMemo(
     () => tickets?.find(t => t.id === openTicketId) ?? null,
@@ -109,8 +204,8 @@ export default function HomePage() {
               projects={projects}
               current={project}
               onSelect={selectProject}
-              onConnect={() => setConnectOpen(true)}
-              onSettings={() => setSettingsOpen(true)}
+              onConnect={openConnect}
+              onSettings={openSettings}
             />
           ) : null}
         </HStack>
@@ -126,37 +221,11 @@ export default function HomePage() {
             </Button>
           ) : null}
           <ColorModeButton />
-          <Menu.Root>
-            <Menu.Trigger asChild>
-              <IconButton aria-label="Valikko" variant="ghost" size="sm">
-                <LuEllipsisVertical />
-              </IconButton>
-            </Menu.Trigger>
-            <Portal>
-              <Menu.Positioner>
-                <Menu.Content>
-                  <Menu.Item
-                    value="connect"
-                    onClick={() => setConnectOpen(true)}
-                  >
-                    <LuGithub /> Kytke repo
-                  </Menu.Item>
-                  {project ? (
-                    <Menu.Item
-                      value="settings"
-                      onClick={() => setSettingsOpen(true)}
-                    >
-                      <LuSettings /> Projektin asetukset
-                    </Menu.Item>
-                  ) : null}
-                  <Menu.Separator />
-                  <Menu.Item value="logout" onClick={() => void signOut()}>
-                    <LuLogOut /> Kirjaudu ulos
-                  </Menu.Item>
-                </Menu.Content>
-              </Menu.Positioner>
-            </Portal>
-          </Menu.Root>
+          <AppMenu
+            onConnect={openConnect}
+            onSettings={project ? openSettings : null}
+            onSignOut={() => void signOut()}
+          />
         </HStack>
       </HStack>
 
@@ -167,33 +236,14 @@ export default function HomePage() {
         minH={0}
         pb="env(safe-area-inset-bottom)"
       >
-        {projects === null || (project && tickets === null) ? (
-          <Center h="full">
-            <Spinner />
-          </Center>
-        ) : projects.length === 0 ? (
-          <Center h="full" px={6}>
-            <Stack align="center" gap={4} textAlign="center" maxW="sm">
-              <Heading size="lg">Kytke ensimmäinen repo</Heading>
-              <Text color="fg.muted">
-                Kancode toteuttaa tikettisi Claude-agenteilla suoraan
-                GitHub-repoosi: koodi, testit, PR ja merge.
-              </Text>
-              <Button
-                colorPalette="purple"
-                onClick={() => setConnectOpen(true)}
-              >
-                <LuGithub /> Kytke GitHub-repo
-              </Button>
-            </Stack>
-          </Center>
-        ) : (
-          <Board
-            tickets={tickets ?? []}
-            onOpen={openTicketById}
-            onAdd={setNewStatus}
-          />
-        )}
+        <MainContent
+          loading={projects === null || (project !== null && tickets === null)}
+          hasProjects={(projects?.length ?? 0) > 0}
+          tickets={tickets ?? []}
+          onConnect={openConnect}
+          onOpen={openTicketById}
+          onAdd={setNewStatus}
+        />
       </Box>
 
       <TicketDrawer
@@ -210,15 +260,17 @@ export default function HomePage() {
         />
       ) : null}
       <ConnectRepoDialog
-        open={connectOpen}
+        key={`connect:${connect.key}`}
+        open={connect.open}
         connected={projects?.map(p => p.repoFullName) ?? []}
-        onClose={() => setConnectOpen(false)}
+        onClose={() => setConnect(c => ({ ...c, open: false }))}
         onConnected={selectProject}
       />
       <ProjectSettingsDialog
+        key={`settings:${settings.key}:${project?.id}`}
         project={project}
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        open={settings.open}
+        onClose={() => setSettings(s => ({ ...s, open: false }))}
       />
     </Flex>
   );

@@ -56,7 +56,7 @@ export function columnOf(status: TicketStatus): ColumnDef {
 const PRIORITY_RANK = { high: 0, normal: 1, low: 2 } as const;
 
 export function sortTickets(tickets: Ticket[], column: ColumnDef['id']) {
-  return [...tickets].sort((a, b) => {
+  return tickets.toSorted((a, b) => {
     if (column === 'done') return b.updatedAt - a.updatedAt;
     const p = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
     return p !== 0 ? p : a.order - b.order;

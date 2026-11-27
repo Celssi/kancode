@@ -1,0 +1,21 @@
+#!/bin/sh
+# Checks staged files before a commit. Skip once with: git commit --no-verify
+set -e
+
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$files" ] && exit 0
+
+echo "pre-commit: prettier"
+if ! echo "$files" | xargs npx --no-install prettier --check --ignore-unknown >/dev/null 2>&1; then
+  echo "$files" | xargs npx --no-install prettier --check --ignore-unknown || true
+  printf "\nMuotoilu ei ole kunnossa. Aja: npm run format && git add -u\n"
+  exit 1
+fi
+
+code=$(echo "$files" | grep -E '\.(js|jsx|mjs|ts|tsx)$' || true)
+if [ -n "$code" ]; then
+  echo "pre-commit: oxlint"
+  echo "$code" | xargs npx --no-install oxlint --deny-warnings
+  echo "pre-commit: react-doctor"
+  npx --no-install react-doctor . --staged --blocking warning --no-telemetry --no-supply-chain
+fi
