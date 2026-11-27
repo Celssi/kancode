@@ -35,7 +35,10 @@ export async function dispatchQueuedRuns(
         .collection('tickets')
         .doc((doc.data() as Run).ticketId);
       return db.runTransaction(async tx => {
-        const [ticketSnap, runSnap] = await tx.getAll(ticketRef, doc.ref);
+        const [ticketSnap, runSnap] = await Promise.all([
+          tx.get(ticketRef),
+          tx.get(doc.ref),
+        ]);
         if (runSnap.get('status') !== 'running') return;
         tx.update(doc.ref, {
           status: 'failed',

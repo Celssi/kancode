@@ -11,14 +11,16 @@ export interface ColumnDef {
   color: string;
 }
 
+const BACKLOG: ColumnDef = {
+  id: 'backlog',
+  title: 'Backlog',
+  statuses: ['backlog'],
+  dropStatus: 'backlog',
+  color: 'gray',
+};
+
 export const COLUMNS: ColumnDef[] = [
-  {
-    id: 'backlog',
-    title: 'Backlog',
-    statuses: ['backlog'],
-    dropStatus: 'backlog',
-    color: 'gray',
-  },
+  BACKLOG,
   {
     id: 'todo',
     title: 'Todo',
@@ -50,7 +52,7 @@ export const COLUMNS: ColumnDef[] = [
 ];
 
 export function columnOf(status: TicketStatus): ColumnDef {
-  return COLUMNS.find(c => c.statuses.includes(status)) ?? COLUMNS[0];
+  return COLUMNS.find(c => c.statuses.includes(status)) ?? BACKLOG;
 }
 
 const PRIORITY_RANK = { high: 0, normal: 1, low: 2 } as const;

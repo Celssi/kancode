@@ -34,9 +34,9 @@ function fileName(header: string | null): string {
  */
 export const POST = route<{ id: string }>({}, async ({ request, params }) => {
   const { id } = params;
-  const contentType = (request.headers.get('content-type') ?? '')
-    .split(';')[0]
-    .trim();
+  const [contentType = ''] = (request.headers.get('content-type') ?? '')
+    .split(';')
+    .map(part => part.trim());
   const ext = EXT[contentType];
   if (!ATTACHMENT_TYPES.includes(contentType) || !ext) {
     throw new HttpError(400, 'Vain kuvat (PNG, JPEG, WebP, GIF).');

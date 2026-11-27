@@ -147,8 +147,9 @@ export function ProjectSwitcher({
                   value={filter}
                   onChange={e => setFilter(e.target.value)}
                   onKeyDown={e => {
-                    if (e.key === 'Enter' && shown[0]) {
-                      choose(() => onSelect(shown[0].id));
+                    const first = shown[0];
+                    if (e.key === 'Enter' && first) {
+                      choose(() => onSelect(first.id));
                     }
                   }}
                 />

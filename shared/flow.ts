@@ -315,7 +315,8 @@ export async function ticketForBranch(
       .where('branch', '==', branch)
       .limit(1)
       .get();
-    if (!tickets.empty) return tickets.docs[0].id;
+    const ticket = tickets.docs[0];
+    if (ticket) return ticket.id;
   }
   return null;
 }
