@@ -1,0 +1,57 @@
+import type { Project, Run, Ticket } from '../../shared/types.ts';
+
+/** The first prompt for the implementing agent. Pure. */
+export function ticketPrompt(input: {
+  ticket: Ticket;
+  project: Project;
+  run: Pick<Run, 'kind' | 'context'>;
+  setupLog: string;
+  images: string[];
+  priorWork: string | null;
+}): string {
+  const { ticket, project, run, setupLog, images, priorWork } = input;
+  const parts = [
+    `# Ticket: ${ticket.title}`,
+    ticket.description || '(no description)',
+    `Repository: ${project.repoFullName} (base branch ${project.defaultBranch}). You are on branch ${ticket.branch}.`,
+  ];
+  if (images.length > 0) {
+    parts.push(
+      `The user attached ${images.length} image(s) to the ticket (screenshots or mockups). Look at each one with the Read tool before planning:\n${images.map(p => `- ${p}`).join('\n')}`
+    );
+  }
+  if (project.testCommands.length > 0) {
+    parts.push(
+      `These commands must pass before the PR is opened (Kancode runs them after you finish):\n${project.testCommands.map(c => `- \`${c}\``).join('\n')}`
+    );
+  }
+  if (setupLog) parts.push(`Setup output (tail):\n\`\`\`\n${setupLog}\n\`\`\``);
+  if (run.kind !== 'fix_ci' && priorWork) parts.push(priorWork);
+  if (run.kind === 'fix_ci') {
+    parts.push(
+      `The pull request for this ticket is open and CI FAILED. Your job now is to make CI pass. The branch already contains the earlier implementation. Failure report:\n\n${run.context}`
+    );
+  } else if (run.kind === 'resume') {
+    parts.push(
+      `You asked the user a question earlier and they answered. The branch contains your work so far. Conversation on the ticket:\n\n${run.context}\n\nContinue the implementation.`
+    );
+  }
+  return parts.join('\n\n');
+}
+
+export function fixChecksPrompt(failures: string[]): string {
+  return `The required checks failed. Fix the code so they pass, then finish with the PR description again.\n\n${failures.join('\n\n')}`;
+}
+
+export function fixReviewPrompt(reviewText: string): string {
+  return `A code reviewer found problems that must be fixed before merge. Fix every blocker and major finding (and minor ones if trivial), keep the change focused, then finish with the full PR description again.\n\n${reviewText}`;
+}
+
+/** The commit message for the agent's finished work. */
+export function commitMessage(
+  ticket: Pick<Ticket, 'id' | 'title'>,
+  kind: Run['kind']
+): string {
+  const title = kind === 'fix_ci' ? `Fix CI: ${ticket.title}` : ticket.title;
+  return `${title}\n\nKancode ticket ${ticket.id}`;
+}

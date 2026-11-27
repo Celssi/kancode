@@ -1,6 +1,6 @@
 import { dispatchQueuedRuns } from '@shared/dispatch';
 import { adminDb } from '@/lib/server/admin';
-import { startRunnerJob } from '@/lib/server/jobs';
+import { startRunnerJob } from '@shared/jobs';
 
 /** Starts queued runs; errors are logged, never thrown to the caller. */
 export async function dispatch() {
