@@ -1,3 +1,4 @@
+import { errorMessage } from './errors.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import { MAX_CONCURRENT_RUNS, runStillActive, type Run } from './types.ts';
 
@@ -87,10 +88,9 @@ export async function dispatchQueuedRuns(
       const executionName = await startJob(doc.id);
       await doc.ref.update({ executionName });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
       await doc.ref.update({
         status: 'failed',
-        error: `Runnerin käynnistys epäonnistui: ${message}`,
+        error: `Runnerin käynnistys epäonnistui: ${errorMessage(error)}`,
         finishedAt: Date.now(),
       });
       const ticketId = doc.get('ticketId') as string;

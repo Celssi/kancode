@@ -14,6 +14,8 @@ import {
 import { LuExternalLink, LuGithub, LuLock } from 'react-icons/lu';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
+import { showError } from '@/lib/notify';
+import { errorMessage } from '@shared/errors';
 import { AppDialog } from '@/components/ui/app-dialog';
 
 interface RepoOption {
@@ -51,7 +53,7 @@ export function ConnectRepoDialog({
     )
       .then(setData)
       .catch(error =>
-        setData({ installUrl: null, repos: [], error: String(error) })
+        setData({ installUrl: null, repos: [], error: errorMessage(error) })
       );
   }, [open]);
 
@@ -67,10 +69,7 @@ export function ConnectRepoDialog({
       onConnected(id);
       toaster.success({ title: `${repo.fullName} kytketty` });
     } catch (error) {
-      toaster.error({
-        title: 'Kytkentä epäonnistui',
-        description: String(error),
-      });
+      showError('Kytkentä epäonnistui', error);
     } finally {
       setBusy(null);
     }

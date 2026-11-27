@@ -34,6 +34,7 @@ import {
 import { updateTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
+import { showError } from '@/lib/notify';
 import { TicketCard, TicketCardOverlay } from '@/components/TicketCard';
 
 const EMPTY_TEXT: Record<ColumnDef['id'], string> = {
@@ -246,10 +247,7 @@ export function Board({
         });
       }
     } catch (error) {
-      toaster.error({
-        title: 'Siirto ei onnistunut',
-        description: error instanceof Error ? error.message : undefined,
-      });
+      showError('Siirto ei onnistunut', error);
     } finally {
       busy.current = false;
     }

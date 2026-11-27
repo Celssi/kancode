@@ -1,3 +1,4 @@
+import { httpStatusOf } from './errors.ts';
 import type { Octokit } from '@octokit/rest';
 import type { CiState } from './types.ts';
 
@@ -77,8 +78,11 @@ export async function hasWorkflows(
       path: '.github/workflows',
     });
     return Array.isArray(data) && data.some(f => /\.ya?ml$/.test(f.name));
-  } catch {
-    return false;
+  } catch (error) {
+    // No workflows folder. Anything else (auth, rate limit) is a real error:
+    // guessing "no CI" here would merge without waiting for checks.
+    if (httpStatusOf(error) === 404) return false;
+    throw error;
   }
 }
 

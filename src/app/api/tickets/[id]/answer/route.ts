@@ -33,7 +33,7 @@ export async function POST(
     .map(doc => doc.data() as TicketComment)
     .map(c => `${c.author}: ${c.body}`)
     .join('\n\n');
-  const runId = await enqueueRun(db, id, 'resume', thread);
+  const runId = await enqueueRun(db, id, 'resume', { context: thread });
   await dispatch();
   return Response.json({ resumed: Boolean(runId) });
 }

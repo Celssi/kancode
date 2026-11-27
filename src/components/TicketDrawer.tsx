@@ -52,6 +52,7 @@ import {
 } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
+import { showError } from '@/lib/notify';
 import { Markdown } from '@/components/Markdown';
 import { ReviewPanel } from '@/components/ReviewPanel';
 import { AddImagesButton, TicketImages } from '@/components/Attachments';
@@ -155,10 +156,7 @@ function Comments({ ticket }: { ticket: Ticket }) {
       setText('');
       if (result.resumed) toaster.success({ title: 'Agentti jatkaa työtä' });
     } catch (error) {
-      toaster.error({
-        title: 'Lähetys epäonnistui',
-        description: String(error),
-      });
+      showError('Lähetys epäonnistui', error);
     } finally {
       setSending(false);
     }
@@ -232,10 +230,7 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await uploadAttachment(ticket.id, file);
       } catch (error) {
-        toaster.error({
-          title: 'Kuvan lataus epäonnistui',
-          description: error instanceof Error ? error.message : undefined,
-        });
+        showError('Kuvan lataus epäonnistui', error);
       } finally {
         setUploading(n => n - 1);
       }
@@ -280,11 +275,7 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
             : attachment => {
                 if (!window.confirm('Poistetaanko kuva?')) return;
                 deleteAttachment(ticket.id, attachment.id).catch(error =>
-                  toaster.error({
-                    title: 'Kuvan poisto epäonnistui',
-                    description:
-                      error instanceof Error ? error.message : undefined,
-                  })
+                  showError('Kuvan poisto epäonnistui', error)
                 );
               }
         }
@@ -355,10 +346,7 @@ function Editor({
       setBeforeRefine(draft);
       setDraft(result);
     } catch (error) {
-      toaster.error({
-        title: 'Hionta epäonnistui',
-        description: error instanceof Error ? error.message : undefined,
-      });
+      showError('Hionta epäonnistui', error);
     } finally {
       setRefining(false);
     }
@@ -458,10 +446,7 @@ function useTicketAction() {
       await fn();
       if (success) toaster.success({ title: success });
     } catch (error) {
-      toaster.error({
-        title: 'Toiminto epäonnistui',
-        description: error instanceof Error ? error.message : undefined,
-      });
+      showError('Toiminto epäonnistui', error);
     } finally {
       setAction(null);
     }

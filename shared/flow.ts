@@ -1,19 +1,25 @@
-import type { Firestore } from 'firebase-admin/firestore';
+import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { ciStateFor, failureReport, hasWorkflows } from './ci.ts';
+import { HttpError, errorMessage } from './errors.ts';
+import { docOf } from './firestore.ts';
 import { installationOctokit, splitRepo } from './github.ts';
 import {
   MAX_ATTEMPTS,
   runStillActive,
   type Project,
   type Run,
+  type CiState,
+  type MergePolicy,
   type RunKind,
   type Ticket,
 } from './types.ts';
 
+type CommentAuthor = 'user' | 'agent' | 'system';
+
 export async function addComment(
   db: Firestore,
   ticketId: string,
-  author: 'user' | 'agent' | 'system',
+  author: CommentAuthor,
   body: string
 ) {
   await db
@@ -24,6 +30,23 @@ export async function addComment(
 }
 
 /**
+ * Updates a ticket (stamping `updatedAt`) and, optionally, explains the
+ * change with a system comment.
+ */
+export async function transitionTicket(
+  db: Firestore,
+  ticketId: string,
+  patch: Partial<Omit<Ticket, 'id'>>,
+  comment?: string
+) {
+  await db
+    .collection('tickets')
+    .doc(ticketId)
+    .update({ ...patch, updatedAt: Date.now() });
+  if (comment) await addComment(db, ticketId, 'system', comment);
+}
+
+/**
  * Queues a new agent run for a ticket and moves the ticket to In progress.
  * Returns null when the ticket already has an active run.
  */
@@ -31,15 +54,21 @@ export async function enqueueRun(
   db: Firestore,
   ticketId: string,
   kind: RunKind,
-  context = ''
+  options: {
+    /** Extra input for the agent (CI report, conversation). */
+    context?: string;
+    /** A fresh start from the user: attempts and CI state start over. */
+    restart?: boolean;
+  } = {}
 ): Promise<string | null> {
+  const { context = '', restart = false } = options;
   const ticketRef = db.collection('tickets').doc(ticketId);
   const runRef = db.collection('runs').doc();
   return db.runTransaction(async tx => {
     const now = Date.now();
     const snap = await tx.get(ticketRef);
-    if (!snap.exists) throw new Error('Tikettiä ei löydy.');
-    const ticket = { id: snap.id, ...snap.data() } as Ticket;
+    if (!snap.exists) throw new HttpError(404, 'Tikettiä ei löydy.');
+    const ticket = docOf<Ticket>(snap);
     if (ticket.currentRunId) {
       const currentRef = db.collection('runs').doc(ticket.currentRunId);
       const current = await tx.get(currentRef);
@@ -77,30 +106,32 @@ export async function enqueueRun(
       // Todo is the agent queue; dispatch moves the ticket on when the run starts.
       status: 'todo',
       currentRunId: runRef.id,
-      attempts: (ticket.attempts ?? 0) + 1,
+      attempts: restart ? 1 : (ticket.attempts ?? 0) + 1,
+      ...(restart ? { ciState: 'none' } : {}),
       updatedAt: now,
     });
     return runRef.id;
   });
 }
 
-async function load(db: Firestore, ticketId: string) {
+/** A ticket and its project, or null when either is gone. */
+export async function loadTicket(db: Firestore, ticketId: string) {
   const ticketSnap = await db.collection('tickets').doc(ticketId).get();
   if (!ticketSnap.exists) return null;
-  const ticket = { id: ticketSnap.id, ...ticketSnap.data() } as Ticket;
+  const ticket = docOf<Ticket>(ticketSnap);
   const projectSnap = await db
     .collection('projects')
     .doc(ticket.projectId)
     .get();
   if (!projectSnap.exists) return null;
-  const project = { id: projectSnap.id, ...projectSnap.data() } as Project;
-  return { ticket, project };
+  return { ticket, project: docOf<Project>(projectSnap) };
 }
 
 /** Squash-merges the ticket's PR and moves it to Done. */
 export async function mergeTicket(db: Firestore, ticketId: string) {
-  const loaded = await load(db, ticketId);
-  if (!loaded || !loaded.ticket.prNumber) return;
+  const loaded = await loadTicket(db, ticketId);
+  const prNumber = loaded?.ticket.prNumber;
+  if (!loaded || !prNumber) return;
   const { ticket, project } = loaded;
   const { owner, repo } = splitRepo(project.repoFullName);
   const octokit = installationOctokit(project.installationId);
@@ -108,30 +139,73 @@ export async function mergeTicket(db: Firestore, ticketId: string) {
     await octokit.pulls.merge({
       owner,
       repo,
-      pull_number: ticket.prNumber!,
+      pull_number: prNumber,
       merge_method: 'squash',
-      commit_title: `${ticket.title} (#${ticket.prNumber})`,
+      commit_title: `${ticket.title} (#${prNumber})`,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    await addComment(db, ticketId, 'system', `Merge epäonnistui: ${message}`);
-    await db.collection('tickets').doc(ticketId).update({
-      status: 'failed',
-      updatedAt: Date.now(),
-    });
+    await transitionTicket(
+      db,
+      ticketId,
+      { status: 'failed' },
+      `Merge epäonnistui: ${errorMessage(error)}`
+    );
     return;
   }
   if (ticket.branch) {
     await octokit.git
       .deleteRef({ owner, repo, ref: `heads/${ticket.branch}` })
+      // The branch may already be gone (GitHub's auto-delete); the merge stands.
       .catch(() => undefined);
   }
-  await db.collection('tickets').doc(ticketId).update({
-    status: 'done',
-    ciState: 'success',
-    updatedAt: Date.now(),
+  await transitionTicket(
+    db,
+    ticketId,
+    { status: 'done', ciState: 'success' },
+    `PR #${prNumber} mergetty.`
+  );
+}
+
+export type CiAction =
+  | 'wait'
+  | 'merge'
+  | 'hold_for_review'
+  | 'ready_for_manual_merge'
+  | 'fix'
+  | 'give_up';
+
+/** What to do with a PR in review, given its CI state. Pure. */
+export function decideCiAction(input: {
+  state: CiState;
+  reviewBlocking: boolean;
+  mergePolicy: MergePolicy;
+  attempts: number;
+}): CiAction {
+  if (input.state === 'pending') return 'wait';
+  if (input.state === 'failure') {
+    return input.attempts >= MAX_ATTEMPTS ? 'give_up' : 'fix';
+  }
+  // Success, or a repository without CI.
+  if (input.reviewBlocking) return 'hold_for_review';
+  return input.mergePolicy === 'auto' ? 'merge' : 'ready_for_manual_merge';
+}
+
+/**
+ * Records the CI result on a ticket still in review. Returns false when
+ * another webhook already recorded it, so each result is acted on once.
+ */
+function claimCiState(
+  db: Firestore,
+  ref: DocumentReference,
+  state: 'success' | 'failure'
+): Promise<boolean> {
+  return db.runTransaction(async tx => {
+    const fresh = await tx.get(ref);
+    if (fresh.get('status') !== 'review') return false;
+    if (fresh.get('ciState') === state) return false;
+    tx.update(ref, { ciState: state, updatedAt: Date.now() });
+    return true;
   });
-  await addComment(db, ticketId, 'system', `PR #${ticket.prNumber} mergetty.`);
 }
 
 /**
@@ -144,7 +218,7 @@ export async function evaluateTicketCi(
   ticketId: string,
   options: { sha?: string; noCiGrace?: boolean } = {}
 ): Promise<void> {
-  const loaded = await load(db, ticketId);
+  const loaded = await loadTicket(db, ticketId);
   if (!loaded) return;
   const { ticket, project } = loaded;
   if (ticket.status !== 'review' || !ticket.prNumber) return;
@@ -169,66 +243,59 @@ export async function evaluateTicketCi(
     state = 'pending';
   }
 
+  const action = decideCiAction({
+    state,
+    reviewBlocking: Boolean(ticket.review?.blocking),
+    mergePolicy: project.mergePolicy,
+    attempts: ticket.attempts ?? 0,
+  });
   const ticketRef = db.collection('tickets').doc(ticketId);
-
-  if (state === 'pending') {
+  if (action === 'wait') {
     await ticketRef.update({ ciState: 'pending', updatedAt: Date.now() });
     return;
   }
+  const result = state === 'failure' ? 'failure' : 'success';
+  if (!(await claimCiState(db, ticketRef, result))) return;
 
-  if (state === 'success' || state === 'none') {
-    // Claim the transition so concurrent webhooks merge only once.
-    const claimed = await db.runTransaction(async tx => {
-      const fresh = await tx.get(ticketRef);
-      if (fresh.get('status') !== 'review') return false;
-      if (fresh.get('ciState') === 'success') return false;
-      tx.update(ticketRef, { ciState: 'success', updatedAt: Date.now() });
-      return true;
-    });
-    if (!claimed) return;
-    if (ticket.review?.blocking) {
-      // Unresolved review findings: a person decides whether to merge.
+  switch (action) {
+    case 'merge':
+      await mergeTicket(db, ticketId);
+      return;
+    case 'hold_for_review':
       await addComment(
         db,
         ticketId,
         'system',
         'CI on vihreä, mutta katselmoinnissa jäi korjaamattomia löydöksiä. Tarkista PR ja mergeä käsin.'
       );
-    } else if (project.mergePolicy === 'auto') {
-      await mergeTicket(db, ticketId);
-    } else {
+      return;
+    case 'ready_for_manual_merge':
       await addComment(
         db,
         ticketId,
         'system',
         'CI on vihreä – valmis mergettäväksi.'
       );
+      return;
+    case 'give_up':
+      await transitionTicket(
+        db,
+        ticketId,
+        { status: 'failed' },
+        `CI epäonnistui ${ticket.attempts} yrityksen jälkeen. Tiketti merkitty epäonnistuneeksi.`
+      );
+      return;
+    case 'fix': {
+      const report = await failureReport(octokit, owner, repo, pr.head.sha);
+      await addComment(
+        db,
+        ticketId,
+        'system',
+        'CI epäonnistui – agentti korjaa.'
+      );
+      await enqueueRun(db, ticketId, 'fix_ci', { context: report });
     }
-    return;
   }
-
-  // failure
-  const claimed = await db.runTransaction(async tx => {
-    const fresh = await tx.get(ticketRef);
-    if (fresh.get('status') !== 'review') return false;
-    if (fresh.get('ciState') === 'failure') return false;
-    tx.update(ticketRef, { ciState: 'failure', updatedAt: Date.now() });
-    return true;
-  });
-  if (!claimed) return;
-  if ((ticket.attempts ?? 0) >= MAX_ATTEMPTS) {
-    await ticketRef.update({ status: 'failed', updatedAt: Date.now() });
-    await addComment(
-      db,
-      ticketId,
-      'system',
-      `CI epäonnistui ${ticket.attempts} yrityksen jälkeen. Tiketti merkitty epäonnistuneeksi.`
-    );
-    return;
-  }
-  const report = await failureReport(octokit, owner, repo, pr.head.sha);
-  await addComment(db, ticketId, 'system', 'CI epäonnistui – agentti korjaa.');
-  await enqueueRun(db, ticketId, 'fix_ci', report);
 }
 
 /** Finds the open ticket whose PR branch matches a push in a repository. */

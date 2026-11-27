@@ -20,6 +20,7 @@ import type { Priority, Project } from '@shared/types';
 import { createTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
+import { showError } from '@/lib/notify';
 import { AppDialog } from '@/components/ui/app-dialog';
 import { imageFiles, uploadAttachment } from '@/lib/attachments';
 import {
@@ -97,10 +98,7 @@ export function NewTicketDialog({
       setBeforeRefine(draft);
       setDraft(result);
     } catch (error) {
-      toaster.error({
-        title: 'Hionta epäonnistui',
-        description: error instanceof Error ? error.message : undefined,
-      });
+      showError('Hionta epäonnistui', error);
     } finally {
       setRefining(false);
     }
@@ -134,10 +132,7 @@ export function NewTicketDialog({
             : 'Tiketti lisätty backlogiin',
       });
     } catch (error) {
-      toaster.error({
-        title: 'Tallennus epäonnistui',
-        description: error instanceof Error ? error.message : undefined,
-      });
+      showError('Tallennus epäonnistui', error);
     } finally {
       setSaving(false);
     }
