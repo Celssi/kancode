@@ -210,3 +210,13 @@ export function branchName(ticket: Pick<Ticket, 'id' | 'title'>): string {
     .replace(/-+$/g, '');
   return `kancode/${ticket.id.slice(0, 8)}${slug ? `-${slug}` : ''}`;
 }
+
+/** `settings/app`: settings for the whole installation. */
+export interface AppSettings {
+  /** No new runs start once this month's runs have cost this much. */
+  monthlyBudgetUsd: number | null;
+  /** Set by dispatch: the monthly budget is used and runs are waiting. */
+  budgetReached?: boolean;
+}
+
+export const APP_SETTINGS_PATH = 'settings/app';

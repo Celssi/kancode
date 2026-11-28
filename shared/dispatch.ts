@@ -1,3 +1,4 @@
+import { budgetAllowsRuns } from './budget.ts';
 import { errorMessage } from './errors.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import { docOf } from './firestore.ts';
@@ -90,6 +91,9 @@ export async function dispatchQueuedRuns(
     .orderBy('startedAt')
     .limit(QUEUE_WINDOW)
     .get();
+  // The monthly budget holds new runs back; they stay queued until the
+  // budget is raised or the month changes. Running runs finish.
+  if (queued.empty || !(await budgetAllowsRuns(db, now))) return;
   const next = orderQueue(
     queued.docs.map(doc => ({ ...docOf<Run>(doc), doc }))
   ).map(item => item.doc);

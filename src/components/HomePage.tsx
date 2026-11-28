@@ -19,6 +19,7 @@ import {
   Text,
 } from '@chakra-ui/react';
 import {
+  LuChartColumn,
   LuEllipsisVertical,
   LuGithub,
   LuLogOut,
@@ -27,7 +28,7 @@ import {
 } from 'react-icons/lu';
 import type { Project, Ticket } from '@shared/types';
 import { useAuth } from '@/context/AuthContext';
-import { useProjects, useTickets } from '@/lib/firestore';
+import { useAppSettings, useProjects, useTickets } from '@/lib/firestore';
 import { Board } from '@/components/Board';
 import { TicketDrawer } from '@/components/TicketDrawer';
 import { NewTicketDialog } from '@/components/NewTicketDialog';
@@ -36,7 +37,8 @@ import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ColorModeButton } from '@/components/ui/color-mode';
 import { FilterControls, FilterRow } from '@/components/BoardFilter';
-import { filterTickets, NO_FILTER } from '@/lib/board';
+import { StatsDialog } from '@/components/StatsDialog';
+import { filterTickets, NO_FILTER, type TicketFilter } from '@/lib/board';
 
 const PROJECT_KEY = 'kancode-project';
 
@@ -82,6 +84,96 @@ function useTicketInUrl(selectProject: (id: string) => void) {
   return { openTicketId, openTicketById };
 }
 
+/**
+ * A dialog's open state. Each opening gets a new key, so a dialog keyed
+ * with it starts from fresh state.
+ */
+function useDialog() {
+  const [state, setState] = useState({ open: false, key: 0 });
+  const show = useCallback(
+    () => setState(s => ({ open: true, key: s.key + 1 })),
+    []
+  );
+  const hide = useCallback(() => setState(s => ({ ...s, open: false })), []);
+  return { ...state, show, hide };
+}
+
+/** The board's search and priority filter, and the tickets they leave. */
+function useBoardFilter(tickets: Ticket[] | null) {
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const shown = useMemo(
+    () => filterTickets(tickets ?? [], filter),
+    [tickets, filter]
+  );
+  const toggleSearch = useCallback(() => setSearchOpen(open => !open), []);
+  return { filter, setFilter, searchOpen, toggleSearch, shown };
+}
+
+/** Logo, name and the project switcher. */
+function Brand({
+  projects,
+  project,
+  onSelect,
+  onConnect,
+  onSettings,
+}: {
+  projects: Project[] | null;
+  project: Project | null;
+  onSelect: (id: string) => void;
+  onConnect: () => void;
+  onSettings: () => void;
+}) {
+  return (
+    <HStack gap={2} minW={0}>
+      <Image
+        src="/icons/icon-96x96.png"
+        alt=""
+        boxSize="28px"
+        borderRadius="md"
+      />
+      <Heading size="md" display={{ base: 'none', lg: 'block' }} me={2}>
+        Kancode
+      </Heading>
+      {projects && projects.length > 0 ? (
+        <ProjectSwitcher
+          projects={projects}
+          current={project}
+          onSelect={onSelect}
+          onConnect={onConnect}
+          onSettings={onSettings}
+        />
+      ) : null}
+    </HStack>
+  );
+}
+
+/** Header controls for the selected project: search, filter, new ticket. */
+function ProjectControls({
+  filter,
+  onFilter,
+  onToggleSearch,
+  onNewTicket,
+}: {
+  filter: TicketFilter;
+  onFilter: (filter: TicketFilter) => void;
+  onToggleSearch: () => void;
+  onNewTicket: () => void;
+}) {
+  return (
+    <>
+      <FilterControls
+        filter={filter}
+        onChange={onFilter}
+        onToggleSearch={onToggleSearch}
+      />
+      <Button size="sm" colorPalette="purple" onClick={onNewTicket}>
+        <LuPlus /> <Box display={{ base: 'none', sm: 'inline' }}>Tiketti</Box>
+      </Button>
+    </>
+  );
+}
+
 function MainContent({
   loading,
   hasProjects,
@@ -111,11 +203,13 @@ function MainContent({
 function AppMenu({
   onConnect,
   onSettings,
+  onStats,
   onSignOut,
 }: {
   onConnect: () => void;
   /** Null when no project is selected. */
   onSettings: (() => void) | null;
+  onStats: () => void;
   onSignOut: () => void;
 }) {
   return (
@@ -136,6 +230,9 @@ function AppMenu({
                 <LuSettings /> Projektin asetukset
               </Menu.Item>
             ) : null}
+            <Menu.Item value="stats" onClick={onStats}>
+              <LuChartColumn /> Tilastot
+            </Menu.Item>
             <Menu.Separator />
             <Menu.Item value="logout" onClick={onSignOut}>
               <LuLogOut /> Kirjaudu ulos
@@ -144,6 +241,24 @@ function AppMenu({
         </Menu.Positioner>
       </Portal>
     </Menu.Root>
+  );
+}
+
+function BudgetBanner() {
+  return (
+    <Box
+      mx={{ base: 3, md: 6 }}
+      mb={2}
+      px={3}
+      py={2}
+      borderRadius="md"
+      bg="orange.subtle"
+      color="orange.fg"
+      fontSize="sm"
+    >
+      Kuukausibudjetti täynnä – uudet ajot odottavat jonossa. Nosta budjettia
+      Tilastot-näkymässä.
+    </Box>
   );
 }
 
@@ -170,19 +285,14 @@ export default function HomePage() {
   const { project, selectProject } = useSelectedProject(projects);
   const { openTicketId, openTicketById } = useTicketInUrl(selectProject);
   const [newStatus, setNewStatus] = useState<'backlog' | 'todo' | null>(null);
-  // Each opening gets a new key, so the dialog's form starts fresh.
-  const [connect, setConnect] = useState({ open: false, key: 0 });
-  const [settings, setSettings] = useState({ open: false, key: 0 });
-  const openConnect = () => setConnect(c => ({ open: true, key: c.key + 1 }));
-  const openSettings = () => setSettings(s => ({ open: true, key: s.key + 1 }));
+  const connect = useDialog();
+  const settings = useDialog();
+  const stats = useDialog();
+  const appSettings = useAppSettings();
 
   const tickets = useTickets(project?.id ?? null);
-  const [filter, setFilter] = useState(NO_FILTER);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const shown = useMemo(
-    () => filterTickets(tickets ?? [], filter),
-    [tickets, filter]
-  );
+  const { filter, setFilter, searchOpen, toggleSearch, shown } =
+    useBoardFilter(tickets);
   const openTicket = useMemo(
     () => tickets?.find(t => t.id === openTicketId) ?? null,
     [tickets, openTicketId]
@@ -197,48 +307,27 @@ export default function HomePage() {
         gap={3}
         justify="space-between"
       >
-        <HStack gap={2} minW={0}>
-          <Image
-            src="/icons/icon-96x96.png"
-            alt=""
-            boxSize="28px"
-            borderRadius="md"
-          />
-          <Heading size="md" display={{ base: 'none', lg: 'block' }} me={2}>
-            Kancode
-          </Heading>
-          {projects && projects.length > 0 ? (
-            <ProjectSwitcher
-              projects={projects}
-              current={project}
-              onSelect={selectProject}
-              onConnect={openConnect}
-              onSettings={openSettings}
-            />
-          ) : null}
-        </HStack>
+        <Brand
+          projects={projects}
+          project={project}
+          onSelect={selectProject}
+          onConnect={connect.show}
+          onSettings={settings.show}
+        />
         <HStack gap={1}>
           {project ? (
-            <FilterControls
+            <ProjectControls
               filter={filter}
-              onChange={setFilter}
-              onToggleSearch={() => setSearchOpen(open => !open)}
+              onFilter={setFilter}
+              onToggleSearch={toggleSearch}
+              onNewTicket={() => setNewStatus('backlog')}
             />
-          ) : null}
-          {project ? (
-            <Button
-              size="sm"
-              colorPalette="purple"
-              onClick={() => setNewStatus('backlog')}
-            >
-              <LuPlus />{' '}
-              <Box display={{ base: 'none', sm: 'inline' }}>Tiketti</Box>
-            </Button>
           ) : null}
           <ColorModeButton />
           <AppMenu
-            onConnect={openConnect}
-            onSettings={project ? openSettings : null}
+            onConnect={connect.show}
+            onSettings={project ? settings.show : null}
+            onStats={stats.show}
             onSignOut={() => void signOut()}
           />
         </HStack>
@@ -250,6 +339,7 @@ export default function HomePage() {
           searchOpen={searchOpen}
         />
       ) : null}
+      {appSettings.budgetReached ? <BudgetBanner /> : null}
 
       <Box
         as="main"
@@ -262,7 +352,7 @@ export default function HomePage() {
           loading={projects === null || (project !== null && tickets === null)}
           hasProjects={(projects?.length ?? 0) > 0}
           tickets={shown}
-          onConnect={openConnect}
+          onConnect={connect.show}
           onOpen={openTicketById}
           onAdd={setNewStatus}
         />
@@ -285,14 +375,22 @@ export default function HomePage() {
         key={`connect:${connect.key}`}
         open={connect.open}
         connected={projects?.map(p => p.repoFullName) ?? []}
-        onClose={() => setConnect(c => ({ ...c, open: false }))}
+        onClose={connect.hide}
         onConnected={selectProject}
+      />
+      <StatsDialog
+        key={`stats:${stats.key}`}
+        open={stats.open}
+        onClose={stats.hide}
+        projects={projects ?? []}
+        tickets={tickets ?? []}
+        settings={appSettings}
       />
       <ProjectSettingsDialog
         key={`settings:${settings.key}:${project?.id}`}
         project={project}
         open={settings.open}
-        onClose={() => setSettings(s => ({ ...s, open: false }))}
+        onClose={settings.hide}
       />
     </Flex>
   );

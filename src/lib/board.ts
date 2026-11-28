@@ -1,4 +1,10 @@
-import type { Priority, Ticket, TicketStatus } from '@shared/types';
+import type { Priority, RunKind, Ticket, TicketStatus } from '@shared/types';
+
+export const RUN_KIND_LABEL: Record<RunKind, string> = {
+  implement: 'Toteutus',
+  fix_ci: 'CI-korjaus',
+  resume: 'Jatko',
+};
 
 export interface ColumnDef {
   id: 'backlog' | 'todo' | 'agent' | 'review' | 'done';

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Badge, Box, HStack, Spinner, Stack, Text } from '@chakra-ui/react';
 import type { Run } from '@shared/types';
 import { useRunEvents } from '@/lib/firestore';
-import { formatDateTime } from '@/lib/board';
+import { formatDateTime, RUN_KIND_LABEL } from '@/lib/board';
 
 const PHASE_LABEL: Record<Run['phase'], string> = {
   starting: 'Käynnistyy',
@@ -16,12 +16,6 @@ const PHASE_LABEL: Record<Run['phase'], string> = {
   reviewing: 'Katselmoi',
   pushing: 'Avaa PR:ää',
   done: 'Valmis',
-};
-
-const KIND_LABEL: Record<Run['kind'], string> = {
-  implement: 'Toteutus',
-  fix_ci: 'CI-korjaus',
-  resume: 'Jatko',
 };
 
 const STATUS_COLOR: Record<Run['status'], string> = {
@@ -50,7 +44,7 @@ export function RunLog({ run }: { run: Run }) {
       <HStack gap={2} flexWrap="wrap" fontSize="xs">
         <Badge colorPalette={STATUS_COLOR[run.status]}>
           {active ? <Spinner size="xs" /> : null}
-          {KIND_LABEL[run.kind]} ·{' '}
+          {RUN_KIND_LABEL[run.kind]} ·{' '}
           {run.status === 'running' ? PHASE_LABEL[run.phase] : run.status}
         </Badge>
         <Text color="fg.muted">

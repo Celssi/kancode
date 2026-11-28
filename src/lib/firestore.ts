@@ -16,14 +16,16 @@ import {
   type Query,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type {
-  Project,
-  Run,
-  RunEvent,
-  Ticket,
-  TicketComment,
-  TicketStatus,
-  Priority,
+import {
+  APP_SETTINGS_PATH,
+  type AppSettings,
+  type Project,
+  type Run,
+  type RunEvent,
+  type Ticket,
+  type TicketComment,
+  type TicketStatus,
+  type Priority,
 } from '@shared/types';
 
 const NO_ITEMS: never[] = [];
@@ -91,6 +93,41 @@ export function useRuns(ticketId: string) {
     ),
     `runs:${ticketId}`
   );
+}
+
+/** Every run started since `since` (ms), newest first. */
+export function useRecentRuns(since: number | null) {
+  return useCollection<Run>(
+    since === null
+      ? null
+      : query(
+          collection(db, 'runs'),
+          where('startedAt', '>=', since),
+          orderBy('startedAt', 'desc')
+        ),
+    `recent-runs:${since}`
+  );
+}
+
+const NO_SETTINGS: AppSettings = { monthlyBudgetUsd: null };
+
+/** `settings/app`, live; the defaults until it exists. */
+export function useAppSettings(): AppSettings {
+  const [settings, setSettings] = useState<AppSettings>(NO_SETTINGS);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, APP_SETTINGS_PATH),
+        snap =>
+          setSettings({
+            ...NO_SETTINGS,
+            ...(snap.data() as Partial<AppSettings> | undefined),
+          }),
+        error => console.error('Listening settings failed', error)
+      ),
+    []
+  );
+  return settings;
 }
 
 export function useRunEvents(runId: string | null) {

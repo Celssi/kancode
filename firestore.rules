@@ -42,6 +42,11 @@ service cloud.firestore {
       }
     }
 
+    // Written by the server (the budget) and dispatch (budgetReached).
+    match /settings/{settingId} {
+      allow read: if signedIn();
+    }
+
     match /runs/{runId} {
       allow read: if signedIn();
 
