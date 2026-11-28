@@ -108,12 +108,6 @@ export interface TicketAttachment {
 
 export const ATTACHMENT_BUCKET = 'kancode-attachments';
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const ATTACHMENT_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-];
 
 export type ReviewSeverity = 'blocker' | 'major' | 'minor' | 'nit';
 
@@ -169,6 +163,8 @@ export interface Ticket {
   review?: TicketReview | null;
   /** The risk assessment made before the implementation. */
   risk?: TicketRisk | null;
+  /** Tickets in the same project that must be done before this one starts. */
+  blockedBy?: string[];
   createdAt: number;
   updatedAt: number;
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kancode-v2026-11-27T07-57-05-032Z';
+const CACHE_NAME = 'kancode-v2026-11-28T10-38-16-041Z';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,

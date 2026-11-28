@@ -34,6 +34,9 @@ export function formatTicket(
     `Status: ${ticket.status} · priority: ${ticket.priority} · id: ${ticket.id}`,
   ];
   if (ticket.prUrl) parts.push(`PR: ${ticket.prUrl} (CI: ${ticket.ciState})`);
+  if (ticket.blockedBy?.length) {
+    parts.push(`Blocked by: ${ticket.blockedBy.join(', ')}`);
+  }
   parts.push(ticket.description || '(no description)');
   if (ticket.risk) {
     const decision = ticket.risk.decision ? ` (${ticket.risk.decision})` : '';

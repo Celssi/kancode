@@ -24,7 +24,7 @@ export function ticketPrompt(input: {
   ];
   if (images.length > 0) {
     parts.push(
-      `The user attached ${images.length} image(s) to the ticket (screenshots or mockups). Look at each one with the Read tool before planning:\n${images.map(p => `- ${p}`).join('\n')}`
+      `The user attached ${images.length} file(s) to the ticket: screenshots or mockups, and documents such as specs, PDFs or logs. Open each one with the Read tool before planning:\n${images.map(p => `- ${p}`).join('\n')}`
     );
   }
   if (project.testCommands.length > 0) {

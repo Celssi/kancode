@@ -22,8 +22,11 @@ import {
   answerTicket,
   cancelTicket,
   decideRisk,
+  setBlockers,
   startTicket,
 } from '@/lib/server/ticketActions';
+import { deleteTicketCompletely } from '@/lib/server/cleanup';
+import { dispatch } from '@/lib/server/runs';
 
 type ToolResult = {
   content: { type: 'text'; text: string }[];
@@ -186,8 +189,10 @@ export function kancodeMcpServer(db: Firestore): McpServer {
     },
     ({ ticketId }) =>
       reply(async () => {
-        const { runId } = await startTicket(db, ticketId);
-        return `Agent queued (run ${runId}).`;
+        const { runId, waitingFor } = await startTicket(db, ticketId);
+        return runId
+          ? `Agent queued (run ${runId}).`
+          : `Waiting for ${waitingFor.join(', ')}; the agent starts when they are done.`;
       })
   );
 
@@ -252,10 +257,46 @@ export function kancodeMcpServer(db: Firestore): McpServer {
           throw new HttpError(409, 'Tiketillä ei ole mergettävää PR:ää.');
         }
         await mergeTicket(db, ticketId);
+        // Tickets waiting for this one may have been queued.
+        await dispatch();
         const after = await requireTicket(db, ticketId);
         return after.ticket.status === 'done'
           ? `Merged PR #${ticket.prNumber}.`
           : 'Merge failed; see the ticket for the reason.';
+      })
+  );
+
+  server.registerTool(
+    'set_blockers',
+    {
+      description:
+        'Set the tickets (same project) that must be done before this ticket starts. Starting a blocked ticket makes it wait in Todo; it starts when the last blocker is done. Pass [] to clear.',
+      inputSchema: {
+        ticketId: z.string(),
+        blockedBy: z.array(z.string()).max(10),
+      },
+    },
+    ({ ticketId, blockedBy }) =>
+      reply(async () => {
+        const result = await setBlockers(db, ticketId, blockedBy);
+        return result.blockedBy.length
+          ? `Ticket waits on ${result.blockedBy.join(', ')}.`
+          : 'Ticket has no blockers.';
+      })
+  );
+
+  server.registerTool(
+    'delete_ticket',
+    {
+      description:
+        'Delete a ticket with its runs, conversation and attachments. An unmerged PR is closed and its branch deleted.',
+      inputSchema: { ticketId: z.string() },
+    },
+    ({ ticketId }) =>
+      reply(async () => {
+        await deleteTicketCompletely(db, ticketId);
+        await dispatch();
+        return 'Deleted.';
       })
   );
 

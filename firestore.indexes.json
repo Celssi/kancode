@@ -39,6 +39,14 @@
         { "fieldPath": "ticketId", "order": "ASCENDING" },
         { "fieldPath": "startedAt", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "tickets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "projectId", "order": "ASCENDING" },
+        { "fieldPath": "blockedBy", "arrayConfig": "CONTAINS" }
+      ]
     }
   ],
   "fieldOverrides": []

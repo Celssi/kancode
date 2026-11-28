@@ -1,21 +1,22 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-import {
-  ATTACHMENT_TYPES,
-  MAX_ATTACHMENT_BYTES,
-  type TicketAttachment,
-} from '@shared/types';
+import { MAX_ATTACHMENT_BYTES, type TicketAttachment } from '@shared/types';
+import { attachmentType } from '@shared/attachments';
 import { auth } from '@/lib/firebase';
 
-/** Image files from a paste or drop event / file input, filtered and checked. */
-export function imageFiles(list: FileList | File[] | null | undefined): {
+/**
+ * Supported files (images and documents) from a paste or drop event or a
+ * file input, filtered and checked.
+ */
+export function attachableFiles(list: FileList | File[] | null | undefined): {
   files: File[];
   rejected: number;
 } {
   const all = Array.from(list ?? []);
   const files = all.filter(
-    f => ATTACHMENT_TYPES.includes(f.type) && f.size <= MAX_ATTACHMENT_BYTES
+    f =>
+      attachmentType(f.name, f.type) !== null && f.size <= MAX_ATTACHMENT_BYTES
   );
   return { files, rejected: all.length - files.length };
 }
@@ -37,8 +38,8 @@ export async function uploadAttachment(
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
-      'Content-Type': file.type,
-      'X-File-Name': encodeURIComponent(file.name || 'kuva'),
+      'Content-Type': attachmentType(file.name, file.type) ?? file.type,
+      'X-File-Name': encodeURIComponent(file.name || 'liite'),
     },
     body: file,
   });
@@ -63,7 +64,7 @@ export async function deleteAttachment(ticketId: string, attachmentId: string) {
 }
 
 /**
- * Object URLs for attachment images, shared by every component showing the
+ * Object URLs for attachments, shared by every component showing the
  * same image. A URL is revoked a while after its last viewer unmounts, so
  * reopening a ticket right away does not download the image again.
  */
@@ -83,7 +84,7 @@ async function loadUrl(key: string, entry: UrlEntry) {
     const response = await fetch(`/api/tickets/${key}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!response.ok) throw new Error('Kuvaa ei voitu ladata.');
+    if (!response.ok) throw new Error('Liitettä ei voitu ladata.');
     const url = URL.createObjectURL(await response.blob());
     if (urls.get(key) !== entry) {
       URL.revokeObjectURL(url);

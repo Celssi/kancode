@@ -37,7 +37,7 @@ export function riskPrompt(input: {
   ];
   if (images.length > 0) {
     parts.push(
-      `The user attached image(s) to the ticket. Look at them with the Read tool:\n${images.map(p => `- ${p}`).join('\n')}`
+      `The user attached file(s) to the ticket (images and documents such as PDFs or logs). Open them with the Read tool:\n${images.map(p => `- ${p}`).join('\n')}`
     );
   }
   if (context) parts.push(`Conversation on the ticket:\n\n${context}`);

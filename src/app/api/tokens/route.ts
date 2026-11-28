@@ -6,14 +6,19 @@ import {
   hashToken,
   type ApiToken,
 } from '@/lib/server/apiTokens';
+import { deleteConnection, listConnections } from '@/lib/server/oauthStore';
 import { route } from '@/lib/server/route';
 
 const Create = z.object({ name: z.string().trim().min(1).max(80) });
-const Remove = z.object({ id: z.string().regex(/^[0-9a-f]{64}$/) });
+const Remove = z.union([
+  z.object({ id: z.string().regex(/^[0-9a-f]{64}$/) }),
+  z.object({ clientId: z.string().uuid() }),
+]);
 
-/** The API keys, without the keys themselves. */
+/** The API keys (without the keys themselves) and the OAuth connections. */
 export const GET = route({}, async () => {
-  const snap = await adminDb()
+  const db = adminDb();
+  const snap = await db
     .collection(API_TOKENS)
     .orderBy('createdAt', 'desc')
     .get();
@@ -23,7 +28,7 @@ export const GET = route({}, async () => {
     createdAt: doc.get('createdAt') as number,
     lastUsedAt: (doc.get('lastUsedAt') as number | null) ?? null,
   }));
-  return { tokens };
+  return { tokens, connections: await listConnections(db) };
 });
 
 /** Makes a key. It is returned once and stored only as a hash. */
@@ -39,11 +44,13 @@ export const POST = route<Record<string, string>, z.infer<typeof Create>>(
   }
 );
 
-/** Revokes a key. */
+/** Revokes a key, or disconnects an OAuth client with all its tokens. */
 export const DELETE = route<Record<string, string>, z.infer<typeof Remove>>(
   { body: Remove },
   async ({ body }) => {
-    await adminDb().collection(API_TOKENS).doc(body.id).delete();
+    const db = adminDb();
+    if ('clientId' in body) await deleteConnection(db, body.clientId);
+    else await db.collection(API_TOKENS).doc(body.id).delete();
     return { ok: true };
   }
 );

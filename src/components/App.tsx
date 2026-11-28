@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Center, Spinner } from '@chakra-ui/react';
 import { useAuth } from '@/context/AuthContext';
 import { isAllowedEmail } from '@/lib/allowlist';
 import HomePage from '@/components/HomePage';
 import LoginPage from '@/components/LoginPage';
 
-export default function App() {
+/** Shows its children to the allow-listed user; anyone else gets the login. */
+export function AuthGate({ children }: { children: ReactNode }) {
   const { user, loading, signOut } = useAuth();
   const [denied, setDenied] = useState(false);
   const allowed = Boolean(user && isAllowedEmail(user.email));
@@ -28,5 +29,13 @@ export default function App() {
     );
   }
   if (!user || !allowed) return <LoginPage denied={denied} />;
-  return <HomePage />;
+  return children;
+}
+
+export default function App() {
+  return (
+    <AuthGate>
+      <HomePage />
+    </AuthGate>
+  );
 }

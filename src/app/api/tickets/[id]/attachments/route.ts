@@ -1,21 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import {
-  ATTACHMENT_TYPES,
-  MAX_ATTACHMENT_BYTES,
-  type TicketAttachment,
-} from '@shared/types';
+import { MAX_ATTACHMENT_BYTES, type TicketAttachment } from '@shared/types';
+import { attachmentType, extensionFor } from '@shared/attachments';
 import { adminDb } from '@/lib/server/admin';
 import { attachmentBucket } from '@/lib/server/attachments';
 import { route } from '@/lib/server/route';
 import { HttpError } from '@shared/errors';
-
-const EXT: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-};
 
 /** The original file name from the URI-encoded header, or '' when bad. */
 function fileName(header: string | null): string {
@@ -28,28 +18,33 @@ function fileName(header: string | null): string {
 }
 
 /**
- * Uploads one image. The body is the raw image bytes with its Content-Type;
+ * Uploads one attachment (an image or a document). The body is the raw
+ * bytes with its Content-Type;
  * the original file name comes in the X-File-Name header (URI-encoded).
  * (Multipart bodies are reserved for Next.js server actions.)
  */
 export const POST = route<{ id: string }>({}, async ({ request, params }) => {
   const { id } = params;
-  const [contentType = ''] = (request.headers.get('content-type') ?? '')
+  const [declaredType = ''] = (request.headers.get('content-type') ?? '')
     .split(';')
     .map(part => part.trim());
-  const ext = EXT[contentType];
-  if (!ATTACHMENT_TYPES.includes(contentType) || !ext) {
-    throw new HttpError(400, 'Vain kuvat (PNG, JPEG, WebP, GIF).');
+  const name = fileName(request.headers.get('x-file-name'));
+  const contentType = attachmentType(name, declaredType);
+  const ext = contentType ? extensionFor(contentType) : null;
+  if (!contentType || !ext) {
+    throw new HttpError(
+      400,
+      'Tuetut liitteet: kuvat, PDF, teksti, loki, Markdown, CSV, JSON ja YAML.'
+    );
   }
   const declared = Number(request.headers.get('content-length') ?? '0');
   if (declared > MAX_ATTACHMENT_BYTES) {
-    throw new HttpError(400, 'Kuva on liian suuri (max 10 Mt).');
+    throw new HttpError(400, 'Liite on liian suuri (max 10 Mt).');
   }
   const bytes = Buffer.from(await request.arrayBuffer());
   if (bytes.length === 0 || bytes.length > MAX_ATTACHMENT_BYTES) {
-    throw new HttpError(400, 'Kuva on tyhjä tai liian suuri (max 10 Mt).');
+    throw new HttpError(400, 'Liite on tyhjä tai liian suuri (max 10 Mt).');
   }
-  const name = fileName(request.headers.get('x-file-name'));
   const ticketRef = adminDb().collection('tickets').doc(id);
   if (!(await ticketRef.get()).exists) {
     throw new HttpError(404, 'Tikettiä ei löydy.');
@@ -63,7 +58,7 @@ export const POST = route<{ id: string }>({}, async ({ request, params }) => {
   });
   const attachment: TicketAttachment = {
     id: attachmentId,
-    name: name || `kuva.${ext}`,
+    name: name || `liite.${ext}`,
     contentType,
     size: bytes.length,
     path,

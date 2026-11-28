@@ -16,7 +16,7 @@ async function find(id: string, attachmentId: string) {
   };
 }
 
-/** Streams the image to the signed-in user. */
+/** Streams the attachment to the signed-in user. */
 export const GET = route<Params>({}, async ({ params }) => {
   const { attachment } = await find(params.id, params.attachmentId);
   if (!attachment) return new Response('Not found', { status: 404 });
@@ -25,11 +25,14 @@ export const GET = route<Params>({}, async ({ params }) => {
     headers: {
       'Content-Type': attachment.contentType,
       'Cache-Control': 'private, max-age=86400, immutable',
+      // The stored type only: the browser may not guess another.
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 });
 
-/** Removes the image from the ticket and from storage. */
+/** Removes the attachment from the ticket and from storage. */
 export const DELETE = route<Params>({}, async ({ params }) => {
   const { ref, attachment } = await find(params.id, params.attachmentId);
   if (!attachment) return { ok: true };

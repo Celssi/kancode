@@ -20,8 +20,10 @@ service cloud.firestore {
 
     // Projects are created by the server (it checks GitHub access); the user
     // may edit settings but not repository or installation.
+    // Deleting goes through the server, which cleans up runs, attachments
+    // and GitHub as well.
     match /projects/{projectId} {
-      allow read, delete: if signedIn();
+      allow read: if signedIn();
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
         .affectedKeys().hasAny(['repoFullName', 'installationId', 'mcpServerNames'])
         && optionalLimit(request.resource.data, 'maxRunBudgetUsd')
@@ -39,10 +41,10 @@ service cloud.firestore {
     }
 
     match /tickets/{ticketId} {
-      allow read, create, delete: if signedIn();
+      allow read, create: if signedIn();
       // Run bookkeeping belongs to the server and the runner.
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
-        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk']);
+        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk', 'blockedBy']);
 
       match /comments/{commentId} {
         allow read, create: if signedIn();
@@ -56,6 +58,17 @@ service cloud.firestore {
 
     // API keys (hashed): only the server reads or writes them.
     match /apiTokens/{tokenId} {
+      allow read, write: if false;
+    }
+
+    // OAuth clients, codes and tokens (hashed): only the server.
+    match /oauthClients/{clientId} {
+      allow read, write: if false;
+    }
+    match /oauthCodes/{codeId} {
+      allow read, write: if false;
+    }
+    match /oauthTokens/{tokenId} {
       allow read, write: if false;
     }
 

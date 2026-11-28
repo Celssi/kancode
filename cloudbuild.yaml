@@ -3,6 +3,19 @@
 # (Cloud Run Job "kancode-runner"). Secrets: KANCODE_* and AUTO_DM_ANTHROPIC_API_KEY.
 
 steps:
+  # Every check must pass before anything is pushed or deployed. The image
+  # builds run alongside; only the pushes wait for this step.
+  - name: node:24
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        npm ci --no-audit --no-fund
+        (cd worker && npm ci --no-audit --no-fund)
+        npm run check
+    id: Check
+    waitFor: ['-']
   - name: gcr.io/cloud-builders/docker
     entrypoint: bash
     args:
@@ -46,7 +59,7 @@ steps:
         '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA',
       ]
     id: PushWeb
-    waitFor: ['BuildWeb']
+    waitFor: ['BuildWeb', 'Check']
   - name: gcr.io/cloud-builders/docker
     args:
       [
@@ -54,7 +67,7 @@ steps:
         '$_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA',
       ]
     id: PushRunner
-    waitFor: ['BuildRunner']
+    waitFor: ['BuildRunner', 'Check']
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
     entrypoint: gcloud
     args:
@@ -86,7 +99,7 @@ steps:
       - '--port=3000'
       - '--allow-unauthenticated'
       - '--quiet'
-      - '--set-env-vars=RUNNER_PROJECT_ID=$_AR_PROJECT_ID,RUNNER_REGION=$_DEPLOY_REGION,RUNNER_JOB=$_JOB_NAME'
+      - '--set-env-vars=RUNNER_PROJECT_ID=$_AR_PROJECT_ID,RUNNER_REGION=$_DEPLOY_REGION,RUNNER_JOB=$_JOB_NAME,APP_URL=https://kancode.celssi.fi'
       - '--set-secrets=NEXT_PUBLIC_FIREBASE_API_KEY=KANCODE_FIREBASE_API_KEY:latest,NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=KANCODE_FIREBASE_AUTH_DOMAIN:latest,NEXT_PUBLIC_FIREBASE_PROJECT_ID=KANCODE_FIREBASE_PROJECT_ID:latest,NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=KANCODE_FIREBASE_STORAGE_BUCKET:latest,NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=KANCODE_FIREBASE_MESSAGING_SENDER_ID:latest,NEXT_PUBLIC_FIREBASE_APP_ID=KANCODE_FIREBASE_APP_ID:latest,NEXT_PUBLIC_ALLOWED_EMAILS=KANCODE_ALLOWED_EMAILS:latest,ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest,GITHUB_APP_ID=KANCODE_GITHUB_APP_ID:latest,GITHUB_APP_PRIVATE_KEY=KANCODE_GITHUB_APP_PRIVATE_KEY:latest,GITHUB_APP_SLUG=KANCODE_GITHUB_APP_SLUG:latest,GITHUB_WEBHOOK_SECRET=KANCODE_GITHUB_WEBHOOK_SECRET:latest,VAPID_PUBLIC_KEY=KANCODE_VAPID_PUBLIC_KEY:latest,VAPID_PRIVATE_KEY=KANCODE_VAPID_PRIVATE_KEY:latest'
     id: DeployWeb
     waitFor: ['PushWeb', 'DeployRunner']

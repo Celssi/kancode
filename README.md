@@ -39,10 +39,37 @@ Luo VAPID-avaimet kerran (`npx web-push generate-vapid-keys`) ja tallenna ne Sec
 
 ## MCP
 
-Kancode on myös MCP-palvelin (`/api/mcp`, Streamable HTTP). Luo avain valikosta _API-avaimet (MCP)_ ja lisää se Claude Codeen dialogin näyttämällä komennolla. Työkalut: projektit, tiketit, tiketin luonti ja hionta, agentin käynnistys ja pysäytys, vastaus agentille, riskiarvion hyväksyntä ja merge. claude.ai:n connectorit vaativat OAuthin, jota ei ole toteutettu.
+Kancode on myös MCP-palvelin (`/api/mcp`, Streamable HTTP). Kirjautumiseen käy kaksi tapaa:
+
+- **API-avain (bearer):** luo avain valikosta _API-avaimet (MCP)_ ja lisää se Claude Codeen dialogin näyttämällä komennolla (`Authorization: Bearer kc_…`).
+- **OAuth 2.1:** claude.ai:n connector ja muut OAuthia tukevat asiakkaat käyttävät pelkkää osoitetta `https://kancode.celssi.fi/api/mcp`. Asiakas löytää valtuutuspalvelimen 401-vastauksen `WWW-Authenticate`-otsakkeesta (`/.well-known/oauth-protected-resource`), rekisteröityy dynaamisesti (`/api/oauth/register`) ja ohjaa sinut sivulle `/oauth/authorize`. Siellä kirjaudut sallitulla tilillä ja hyväksyt yhteyden. Koodinvaihto käyttää PKCE:tä (S256). Access token on voimassa tunnin ja refresh token 30 päivää, ja refresh token vaihtuu jokaisella käytöllä. Yhteydet näkyvät ja katkaistaan samassa _API-avaimet_-dialogissa.
+
+Työkalut: projektit, tiketit, tiketin luonti ja hionta, riippuvuudet, agentin käynnistys ja pysäytys, vastaus agentille, riskiarvion hyväksyntä, merge ja tiketin poisto.
 
 Projektin asetuksissa voi lisäksi antaa agentille omia MCP-palvelimia (HTTP, SSE tai stdio). Niiden otsakkeet ja ympäristömuuttujat tallennetaan vain palvelimen luettavaan dokumenttiin.
 
+## Ajastettu tikitys (Cloud Scheduler)
+
+Webhookit ja päättyvät ajot vievät jonoa eteenpäin. `POST /api/tick` paikkaa sen, mitä ne eivät huomaa: jumiutuneet ajot (ei heartbeatia 75 minuuttiin) merkitään epäonnistuneiksi ja jonossa olevat käynnistetään. Lisäksi PR:t, joiden CI on ollut odotustilassa yli 30 minuuttia, luetaan GitHubista, ja vanhentuneet OAuth-tokenit poistetaan. Reitti hyväksyy vain Googlen allekirjoittaman OIDC-tokenin palvelutililtä `kancode-scheduler@celssi.iam.gserviceaccount.com` (vaihdettavissa ympäristömuuttujalla `TICK_SERVICE_ACCOUNT`). Kertaluontoinen asennus:
+
+```bash
+gcloud iam service-accounts create kancode-scheduler --project=celssi
+gcloud scheduler jobs create http kancode-tick --project=celssi --location=europe-west1 \
+  --schedule="*/10 * * * *" --http-method=POST --uri=https://kancode.celssi.fi/api/tick \
+  --oidc-service-account-email=kancode-scheduler@celssi.iam.gserviceaccount.com \
+  --oidc-token-audience=https://kancode.celssi.fi/api/tick
+```
+
+## Tiketit
+
+- **Riippuvuudet:** tiketille voi valita saman projektin tikettejä, joiden pitää valmistua ensin. Jos käynnistät tiketin, jonka riippuvuudet ovat kesken, se jää Todo-sarakkeeseen odottamaan. Agentti aloittaa, kun viimeinen riippuvuus on valmis. Silmukat estetään.
+- **Liitteet:** kuvat (PNG, JPEG, WebP, GIF) ja dokumentit (PDF, teksti/loki, Markdown, CSV, JSON, YAML), enintään 10 Mt. Agentti lukee ne Read-työkalulla.
+- **Poisto:** tiketin poisto pysäyttää ajon, sulkee keskeneräisen PR:n, poistaa haaran sekä ajot, keskustelun ja liitteet. Projektin irrotus tekee saman kaikille projektin tiketeille.
+
+## Tarkistukset
+
+`npm run check` ajetaan GitHub Actionsissa jokaiselle PR:lle ja pushille (`.github/workflows/check.yml`), ja Cloud Build ajaa sen ennen kuin imaget pushataan ja deployataan.
+
 ## Deploy
 
-Push `main`-haaraan käynnistää Cloud Build -triggerin `kancode` (`cloudbuild.yaml`), joka buildaa ja deployaa sekä palvelun että runner-jobin.
+Push `main`-haaraan käynnistää Cloud Build -triggerin `kancode` (`cloudbuild.yaml`), joka ajaa tarkistukset ja buildaa ja deployaa sekä palvelun että runner-jobin. Firestoren säännöt ja indeksit deployataan erikseen: `firebase deploy --only firestore`.

@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import {
   addDoc,
   collection,
-  deleteDoc,
   doc,
   documentId,
   limit,
@@ -85,15 +84,16 @@ export function useComments(ticketId: string) {
   );
 }
 
-export function useRuns(ticketId: string) {
+/** The ticket's runs, newest first, at most `count`. */
+export function useRuns(ticketId: string, count = 10) {
   return useCollection<Run>(
     query(
       collection(db, 'runs'),
       where('ticketId', '==', ticketId),
       orderBy('startedAt', 'desc'),
-      limit(10)
+      limit(count)
     ),
-    `runs:${ticketId}`
+    `runs:${ticketId}:${count}`
   );
 }
 
@@ -175,10 +175,6 @@ export async function updateTicket(
   await updateDoc(doc(db, 'tickets', id), { ...patch, updatedAt: Date.now() });
 }
 
-export async function deleteTicket(id: string) {
-  await deleteDoc(doc(db, 'tickets', id));
-}
-
 export async function updateProject(
   id: string,
   patch: Partial<
@@ -197,8 +193,4 @@ export async function updateProject(
   >
 ) {
   await updateDoc(doc(db, 'projects', id), patch);
-}
-
-export async function deleteProject(id: string) {
-  await deleteDoc(doc(db, 'projects', id));
 }

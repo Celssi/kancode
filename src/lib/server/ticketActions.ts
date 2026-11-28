@@ -1,4 +1,3 @@
-import { ExecutionsClient } from '@google-cloud/run';
 import type { Firestore } from 'firebase-admin/firestore';
 import { HttpError } from '@shared/errors';
 import {
@@ -6,9 +5,17 @@ import {
   approvedContext,
   enqueueRun,
   loadTicket,
+  ticketsById,
   transitionTicket,
 } from '@shared/flow';
-import type { TicketComment, TicketRisk } from '@shared/types';
+import {
+  createsCycle,
+  MAX_BLOCKERS,
+  pendingBlockers,
+} from '@shared/dependencies';
+import { docOf } from '@shared/firestore';
+import type { Ticket, TicketComment, TicketRisk } from '@shared/types';
+import { stopActiveRun } from '@/lib/server/cleanup';
 import { dispatch } from '@/lib/server/runs';
 
 /*
@@ -16,15 +23,42 @@ import { dispatch } from '@/lib/server/runs';
  * server. Expected failures throw HttpError.
  */
 
-/** Queues the agent for a ticket (Start / Run again). */
-export async function startTicket(db: Firestore, ticketId: string) {
+/**
+ * Queues the agent for a ticket (Start / Run again). A ticket whose
+ * blockers are unfinished waits in Todo instead; it starts when the last
+ * one is done.
+ */
+export async function startTicket(
+  db: Firestore,
+  ticketId: string
+): Promise<{ runId: string | null; waitingFor: string[] }> {
+  const loaded = await loadTicket(db, ticketId);
+  if (!loaded) throw new HttpError(404, 'Tikettiä ei löydy.');
+  const { ticket } = loaded;
+  const pending = pendingBlockers(
+    ticket,
+    await ticketsById(db, ticket.blockedBy ?? [])
+  );
+  if (pending.length > 0) {
+    if (ticket.currentRunId) {
+      throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
+    }
+    const titles = pending.map(blocker => blocker.title);
+    await transitionTicket(
+      db,
+      ticketId,
+      { status: 'todo', order: Date.now() },
+      `Odottaa tikettejä: ${titles.map(t => `“${t}”`).join(', ')}. Agentti aloittaa, kun ne ovat valmiita.`
+    );
+    return { runId: null, waitingFor: titles };
+  }
   // A fresh start from the user: attempts, CI state and risk start over.
   const runId = await enqueueRun(db, ticketId, 'implement', {
     restart: true,
   });
   if (!runId) throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
   await dispatch();
-  return { runId };
+  return { runId, waitingFor: [] };
 }
 
 /** Posts the user's reply and, if the agent was waiting for it, resumes. */
@@ -55,25 +89,10 @@ export async function answerTicket(
 export async function cancelTicket(db: Firestore, ticketId: string) {
   const ticket = await db.collection('tickets').doc(ticketId).get();
   if (!ticket.exists) throw new HttpError(404, 'Tikettiä ei löydy.');
-  const runId = ticket.get('currentRunId') as string | null | undefined;
-  if (runId) {
-    const runRef = db.collection('runs').doc(runId);
-    const run = await runRef.get();
-    const executionName = run.get('executionName') as string | null;
-    if (executionName) {
-      await new ExecutionsClient()
-        .cancelExecution({ name: executionName })
-        // The execution may have finished already; the run is closed below.
-        .catch(error => console.error('Cancel failed', error));
-    }
-    if (['queued', 'running'].includes(run.get('status') as string)) {
-      await runRef.update({
-        status: 'failed',
-        error: 'Peruttu.',
-        finishedAt: Date.now(),
-      });
-    }
-  }
+  await stopActiveRun(
+    db,
+    ticket.get('currentRunId') as string | null | undefined
+  );
   await transitionTicket(
     db,
     ticketId,
@@ -132,4 +151,43 @@ export async function decideRisk(
   });
   await dispatch();
   return { started: Boolean(runId) };
+}
+
+/**
+ * Sets the tickets this one waits on. They must be other tickets of the
+ * same project, and the links may not form a loop. A waiting ticket whose
+ * last blocker is removed starts.
+ */
+export async function setBlockers(
+  db: Firestore,
+  ticketId: string,
+  blockedBy: string[]
+) {
+  const loaded = await loadTicket(db, ticketId);
+  if (!loaded) throw new HttpError(404, 'Tikettiä ei löydy.');
+  const { ticket } = loaded;
+  const ids = [...new Set(blockedBy)].filter(id => id !== ticketId);
+  if (ids.length > MAX_BLOCKERS) {
+    throw new HttpError(400, `Enintään ${MAX_BLOCKERS} riippuvuutta.`);
+  }
+  const project = await db
+    .collection('tickets')
+    .where('projectId', '==', ticket.projectId)
+    .get();
+  const byId = new Map(project.docs.map(doc => [doc.id, docOf<Ticket>(doc)]));
+  if (ids.some(id => !byId.has(id))) {
+    throw new HttpError(
+      400,
+      'Riippuvuuksien pitää olla saman projektin tikettejä.'
+    );
+  }
+  if (createsCycle(ticketId, ids, byId)) {
+    throw new HttpError(400, 'Riippuvuudet muodostaisivat silmukan.');
+  }
+  await transitionTicket(db, ticketId, { blockedBy: ids });
+  const waiting = ticket.status === 'todo' && !ticket.currentRunId;
+  if (waiting && pendingBlockers({ blockedBy: ids }, byId).length === 0) {
+    await startTicket(db, ticketId);
+  }
+  return { blockedBy: ids };
 }

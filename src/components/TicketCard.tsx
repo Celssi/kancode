@@ -8,10 +8,12 @@ import {
   LuClock,
   LuGitPullRequest,
   LuImage,
+  LuLock,
   LuMessageCircleQuestion,
   LuShieldAlert,
 } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
+import { isWaiting } from '@shared/dependencies';
 import { isQueued, RISK_COLOR, RISK_LABEL, timeAgo } from '@/lib/board';
 
 const PRIORITY_STRIPE = {
@@ -25,6 +27,13 @@ function StatusBadge({ ticket }: { ticket: Ticket }) {
     return (
       <Badge colorPalette="cyan" size="sm" gap={1}>
         <LuClock /> Jonossa
+      </Badge>
+    );
+  }
+  if (isWaiting(ticket)) {
+    return (
+      <Badge colorPalette="gray" size="sm" gap={1}>
+        <LuLock /> Odottaa riippuvuuksia
       </Badge>
     );
   }

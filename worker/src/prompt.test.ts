@@ -27,7 +27,7 @@ test('implement prompt has the ticket, branch, checks and prior work', () => {
   assert.match(prompt, /^# Ticket: Lisää haku/);
   assert.match(prompt, /branch kancode\/abc-lisaa-haku/);
   assert.match(prompt, /- `npm test`/);
-  assert.match(prompt, /1 image\(s\)[\s\S]*- \/tmp\/1\.png/);
+  assert.match(prompt, /1 file\(s\)[\s\S]*- \/tmp\/1\.png/);
   assert.match(prompt, /PRIOR/);
   assert.doesNotMatch(prompt, /CI FAILED/);
 });

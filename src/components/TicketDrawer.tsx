@@ -46,25 +46,21 @@ import {
   isQueued,
   timeAgo,
 } from '@/lib/board';
-import {
-  deleteTicket,
-  updateTicket,
-  useComments,
-  useRuns,
-} from '@/lib/firestore';
+import { updateTicket, useComments, useRuns } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
 import { Markdown } from '@/components/Markdown';
 import { ReviewPanel } from '@/components/ReviewPanel';
 import { RiskPanel } from '@/components/RiskPanel';
-import { AddImagesButton, TicketImages } from '@/components/Attachments';
+import { AddFilesButton, TicketImages } from '@/components/Attachments';
 import {
   deleteAttachment,
-  imageFiles,
+  attachableFiles,
   uploadAttachment,
 } from '@/lib/attachments';
-import { RunLog } from '@/components/RunLog';
+import { RunHistory } from '@/components/RunLog';
+import { Blockers } from '@/components/Blockers';
 
 const CI_LABEL = {
   none: 'Ei CI:tä',
@@ -221,7 +217,13 @@ function Comments({ ticket }: { ticket: Ticket }) {
   );
 }
 
-function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
+function AttachmentsSection({
+  ticket,
+  locked,
+}: {
+  ticket: Ticket;
+  locked: boolean;
+}) {
   const [uploading, setUploading] = useState(0);
   const attachments = ticket.attachments ?? [];
 
@@ -229,11 +231,11 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
     setUploading(n => n + files.length);
     for (const file of files) {
       try {
-        // Uploaded one by one so the ticket keeps the images in order.
+        // Uploaded one by one so the ticket keeps the files in order.
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await uploadAttachment(ticket.id, file);
       } catch (error) {
-        showError('Kuvan lataus epäonnistui', error);
+        showError('Liitteen lataus epäonnistui', error);
       } finally {
         setUploading(n => n - 1);
       }
@@ -245,7 +247,7 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
       gap={2}
       mt={6}
       onPaste={e => {
-        const { files } = imageFiles(e.clipboardData?.files);
+        const { files } = attachableFiles(e.clipboardData?.files);
         if (files.length && !locked) {
           e.preventDefault();
           void upload(files);
@@ -253,7 +255,7 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
       }}
       onDragOver={e => e.preventDefault()}
       onDrop={e => {
-        const { files } = imageFiles(e.dataTransfer?.files);
+        const { files } = attachableFiles(e.dataTransfer?.files);
         if (files.length && !locked) {
           e.preventDefault();
           void upload(files);
@@ -262,10 +264,10 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
     >
       <HStack justify="space-between">
         <Text fontSize="sm" fontWeight="semibold">
-          Kuvat {attachments.length ? `(${attachments.length})` : ''}
+          Liitteet {attachments.length ? `(${attachments.length})` : ''}
         </Text>
         {!locked ? (
-          <AddImagesButton onFiles={files => void upload(files)} />
+          <AddFilesButton onFiles={files => void upload(files)} />
         ) : null}
       </HStack>
       <TicketImages
@@ -276,38 +278,19 @@ function Images({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
           locked
             ? undefined
             : attachment => {
-                if (!window.confirm('Poistetaanko kuva?')) return;
+                if (!window.confirm(`Poistetaanko ${attachment.name}?`)) return;
                 deleteAttachment(ticket.id, attachment.id).catch(error =>
-                  showError('Kuvan poisto epäonnistui', error)
+                  showError('Liitteen poisto epäonnistui', error)
                 );
               }
         }
       />
       {attachments.length === 0 && uploading === 0 ? (
         <Text fontSize="xs" color="fg.subtle">
-          Kuvakaappaukset ja luonnokset auttavat agenttia. Liitä kuva
-          leikepöydältä tai raahaa se tähän.
+          Kuvakaappaukset, luonnokset, PDF:t ja lokit auttavat agenttia. Liitä
+          kuva leikepöydältä tai raahaa tiedosto tähän.
         </Text>
       ) : null}
-    </Stack>
-  );
-}
-
-function Runs({ ticket }: { ticket: Ticket }) {
-  const runs = useRuns(ticket.id);
-  if (runs === null) return null;
-  if (runs.length === 0) {
-    return (
-      <Text fontSize="sm" color="fg.subtle">
-        Agenttia ei ole vielä ajettu.
-      </Text>
-    );
-  }
-  return (
-    <Stack gap={6}>
-      {runs.map(run => (
-        <RunLog key={run.id} run={run} />
-      ))}
     </Stack>
   );
 }
@@ -473,15 +456,17 @@ function moveTicket(
   status: 'backlog' | 'todo' | 'done'
 ) {
   if (status === 'todo') {
-    void run(
-      'start',
-      () => api(`/api/tickets/${ticket.id}/start`, {}),
-      'Lisätty agentin jonoon'
-    );
+    void run('start', async () => {
+      const { runId } = await api<{ runId: string | null }>(
+        `/api/tickets/${ticket.id}/start`,
+        {}
+      );
+      toaster.success({
+        title: runId ? 'Lisätty agentin jonoon' : 'Odottaa riippuvuuksia',
+      });
+    });
   } else {
-    void run('move', () =>
-      updateTicket(ticket.id, { status, order: Date.now() })
-    );
+    void run('move', () => api(`/api/tickets/${ticket.id}/status`, { status }));
   }
 }
 
@@ -567,15 +552,21 @@ function MoreMenu({
     ticket.status !== 'needs_approval';
   const otherProjects = projects.filter(p => p.id !== ticket.projectId);
   const canChangeProject =
-    idle && !ticket.branch && !ticket.prNumber && otherProjects.length > 0;
+    idle &&
+    !ticket.branch &&
+    !ticket.prNumber &&
+    !ticket.blockedBy?.length &&
+    otherProjects.length > 0;
 
   const remove = () => {
-    if (!window.confirm('Poistetaanko tiketti?')) return;
+    const unmerged =
+      ticket.status !== 'done' && (ticket.prNumber || ticket.branch);
+    const question = unmerged
+      ? 'Poistetaanko tiketti? Sen avoin PR suljetaan ja haara poistetaan GitHubista.'
+      : 'Poistetaanko tiketti?';
+    if (!window.confirm(question)) return;
     void run('delete', async () => {
-      await Promise.all(
-        (ticket.attachments ?? []).map(a => deleteAttachment(ticket.id, a.id))
-      );
-      await deleteTicket(ticket.id);
+      await api(`/api/tickets/${ticket.id}`, undefined, 'DELETE');
       onClose();
     });
   };
@@ -781,7 +772,8 @@ function Details({
           Ei kuvausta.
         </Text>
       )}
-      <Images ticket={ticket} locked={active} />
+      <AttachmentsSection ticket={ticket} locked={active} />
+      <Blockers ticket={ticket} locked={active} />
       <Separator my={6} />
       <Text fontSize="xs" color="fg.muted">
         {project?.repoFullName}
@@ -838,7 +830,7 @@ function TicketTabs({
         <Comments ticket={ticket} />
       </Tabs.Content>
       <Tabs.Content value="runs">
-        <Runs ticket={ticket} />
+        <RunHistory ticketId={ticket.id} />
       </Tabs.Content>
     </Tabs.Root>
   );

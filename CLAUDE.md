@@ -5,7 +5,10 @@ AI SDLC kanban: tickets on a board are implemented end to end by Claude agents (
 - Web app: Next.js 16 (App Router, `output: 'standalone'`), React 19, Chakra UI 3, Firebase Auth + Firestore (project `kancode-celssi`). UI text is Finnish. Mobile first; it is a PWA (`public/sw.js`, `public/manifest.json`).
 - `shared/`: data model and workflow logic used by both the web app (`@shared/*`) and the runner (relative `.ts` imports). Erasable TypeScript only – the runner runs `.ts` directly with Node 24.
 - `worker/`: Cloud Run Job `kancode-runner`, one execution per agent run (`RUN_ID`). Clones the repo with a GitHub App installation token, runs the agent, verifies, pushes, opens the PR.
-- Flow: start → `runs/{id}` queued → `dispatchQueuedRuns` starts the job (max 2 concurrent) → PR → GitHub webhook `/api/github/webhook` → merge when CI is green, or a `fix_ci` run when red.
+- Flow: start → `runs/{id}` queued → `dispatchQueuedRuns` starts the job (max 2 concurrent) → PR → GitHub webhook `/api/github/webhook` → merge when CI is green, or a `fix_ci` run when red. Cloud Scheduler calls `/api/tick` every 10 min as a safety net (dead runs, missed CI results, OAuth cleanup).
+- Dependencies: `blockedBy` (same project). Start on a blocked ticket parks it in Todo; `transitionTicket` to `done` queues waiting dependents (`queueUnblocked`). Change them only through `setBlockers`.
+- Deleting a ticket or project goes through the server (`src/lib/server/cleanup.ts`): runs, comments, attachments, open PR and branch. The rules deny client deletes.
+- MCP auth: API keys (`kc_…`, `apiTokens.ts`) or OAuth 2.1 access tokens (`kca_…`, `oauth.ts` pure + `oauthStore.ts`). The owner approves clients on `/oauth/authorize`.
 - Only the allow-listed email may sign in (`NEXT_PUBLIC_ALLOWED_EMAILS`, `firestore.rules` via `npm run sync-firestore-rules`).
 
 ## Checks

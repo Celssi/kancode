@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Box,
   Button,
@@ -24,6 +24,93 @@ interface TokenInfo {
   name: string;
   createdAt: number;
   lastUsedAt: number | null;
+}
+
+interface ConnectionInfo {
+  clientId: string;
+  clientName: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
+interface Credentials {
+  tokens: TokenInfo[];
+  connections: ConnectionInfo[];
+}
+
+const NO_CREDENTIALS: Credentials = { tokens: [], connections: [] };
+
+/** One key or connection: its name, when it was made and last used. */
+function CredentialRow({
+  name,
+  createdAt,
+  lastUsedAt,
+  removeLabel,
+  onRemove,
+}: {
+  name: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  removeLabel: string;
+  onRemove: () => void;
+}) {
+  return (
+    <HStack
+      justify="space-between"
+      borderWidth="1px"
+      borderRadius="md"
+      px={3}
+      py={2}
+    >
+      <Box>
+        <Text fontSize="sm">{name}</Text>
+        <Text fontSize="xs" color="fg.muted">
+          Luotu {timeAgo(createdAt)} ·{' '}
+          {lastUsedAt ? `käytetty ${timeAgo(lastUsedAt)}` : 'ei käytetty'}
+        </Text>
+      </Box>
+      <IconButton
+        aria-label={removeLabel}
+        size="sm"
+        variant="ghost"
+        onClick={onRemove}
+      >
+        <LuTrash2 />
+      </IconButton>
+    </HStack>
+  );
+}
+
+// The origin never changes while the page is open.
+const noSubscription = () => () => {};
+
+/** The MCP endpoint, with a copy button, for OAuth clients such as claude.ai. */
+function OAuthUrl() {
+  const origin = useSyncExternalStore(
+    noSubscription,
+    () => window.location.origin,
+    () => ''
+  );
+  const url = `${origin}/api/mcp`;
+  const copy = async () => {
+    await navigator.clipboard.writeText(url);
+    toaster.success({ title: 'Osoite kopioitu' });
+  };
+  return (
+    <HStack gap={2}>
+      <Code fontSize="xs" p={2} flex={1} wordBreak="break-all">
+        {url}
+      </Code>
+      <IconButton
+        aria-label="Kopioi osoite"
+        size="sm"
+        variant="outline"
+        onClick={copy}
+      >
+        <LuCopy />
+      </IconButton>
+    </HStack>
+  );
 }
 
 /** The command that adds Kancode to Claude Code with a key. */
@@ -53,12 +140,12 @@ function NewToken({ token }: { token: string }) {
   );
 }
 
-/** Reads the keys into state; a failure shows an empty list. */
-function loadTokens(set: (tokens: TokenInfo[]) => void): Promise<void> {
-  return api<{ tokens: TokenInfo[] }>('/api/tokens')
-    .then(result => set(result.tokens))
+/** Reads the keys and connections into state; a failure shows empty lists. */
+function loadTokens(set: (credentials: Credentials) => void): Promise<void> {
+  return api<Credentials>('/api/tokens')
+    .then(result => set(result))
     .catch((error: unknown) => {
-      set([]);
+      set(NO_CREDENTIALS);
       showError('Avainten haku epäonnistui', error);
     });
 }
@@ -71,15 +158,15 @@ export function ApiTokensDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const [tokens, setTokens] = useState<TokenInfo[] | null>(null);
+  const [credentials, setCredentials] = useState<Credentials | null>(null);
   const [name, setName] = useState('Claude Code');
   const [created, setCreated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const reload = () => loadTokens(setTokens);
+  const reload = () => loadTokens(setCredentials);
   // The parent mounts the dialog when it opens; load the keys once.
   useEffect(() => {
-    void loadTokens(setTokens);
+    void loadTokens(setCredentials);
   }, []);
 
   const create = async () => {
@@ -102,6 +189,18 @@ export function ApiTokensDialog({
       await reload();
     } catch (error) {
       showError('Poisto epäonnistui', error);
+    }
+  };
+
+  const disconnect = async (connection: ConnectionInfo) => {
+    if (!window.confirm(`Katkaistaanko yhteys "${connection.clientName}"?`)) {
+      return;
+    }
+    try {
+      await api('/api/tokens', { clientId: connection.clientId }, 'DELETE');
+      await reload();
+    } catch (error) {
+      showError('Yhteyden katkaisu epäonnistui', error);
     }
   };
 
@@ -130,45 +229,47 @@ export function ApiTokensDialog({
             Luo avain
           </Button>
         </HStack>
-        {tokens === null ? (
+        {credentials === null ? (
           <Spinner size="sm" />
         ) : (
           <Stack gap={2}>
-            {tokens.map(token => (
-              <HStack
+            {credentials.tokens.map(token => (
+              <CredentialRow
                 key={token.id}
-                justify="space-between"
-                borderWidth="1px"
-                borderRadius="md"
-                px={3}
-                py={2}
-              >
-                <Box>
-                  <Text fontSize="sm">{token.name}</Text>
-                  <Text fontSize="xs" color="fg.muted">
-                    Luotu {timeAgo(token.createdAt)} ·{' '}
-                    {token.lastUsedAt
-                      ? `käytetty ${timeAgo(token.lastUsedAt)}`
-                      : 'ei käytetty'}
-                  </Text>
-                </Box>
-                <IconButton
-                  aria-label={`Poista avain ${token.name}`}
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => revoke(token)}
-                >
-                  <LuTrash2 />
-                </IconButton>
-              </HStack>
+                name={token.name}
+                createdAt={token.createdAt}
+                lastUsedAt={token.lastUsedAt}
+                removeLabel={`Poista avain ${token.name}`}
+                onRemove={() => revoke(token)}
+              />
             ))}
-            {tokens.length === 0 ? (
+            {credentials.tokens.length === 0 ? (
               <Text fontSize="sm" color="fg.muted">
                 Ei avaimia.
               </Text>
             ) : null}
           </Stack>
         )}
+        <Stack gap={2} pt={2}>
+          <Text fontSize="sm" fontWeight="semibold">
+            OAuth-yhteydet
+          </Text>
+          <Text fontSize="sm" color="fg.muted">
+            claude.ai:n connector ja muut OAuthia tukevat asiakkaat eivät
+            tarvitse avainta: lisää alla oleva osoite, kirjaudu ja salli yhteys.
+          </Text>
+          <OAuthUrl />
+          {credentials?.connections.map(connection => (
+            <CredentialRow
+              key={connection.clientId}
+              name={connection.clientName}
+              createdAt={connection.createdAt}
+              lastUsedAt={connection.lastUsedAt}
+              removeLabel={`Katkaise yhteys ${connection.clientName}`}
+              onRemove={() => disconnect(connection)}
+            />
+          ))}
+        </Stack>
       </Stack>
     </AppDialog>
   );

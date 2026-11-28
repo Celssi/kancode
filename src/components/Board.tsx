@@ -31,7 +31,6 @@ import {
   sortTickets,
   type ColumnDef,
 } from '@/lib/board';
-import { updateTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
@@ -235,15 +234,17 @@ export function Board({
     busy.current = true;
     try {
       if (target.dropStatus === null) {
-        await api(`/api/tickets/${ticket.id}/start`, {});
+        const { runId } = await api<{ runId: string | null }>(
+          `/api/tickets/${ticket.id}/start`,
+          {}
+        );
         toaster.success({
-          title: 'Lisätty agentin jonoon',
+          title: runId ? 'Lisätty agentin jonoon' : 'Odottaa riippuvuuksia',
           description: ticket.title,
         });
       } else {
-        await updateTicket(ticket.id, {
+        await api(`/api/tickets/${ticket.id}/status`, {
           status: target.dropStatus,
-          order: Date.now(),
         });
       }
     } catch (error) {

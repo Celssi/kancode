@@ -75,17 +75,18 @@ async function loadMcpServers(
   );
 }
 
-/** Images for the agent; a failed download is logged and skipped. */
+/** Attachments for the agent; a failed download is logged and skipped. */
 async function loadImages(ticket: Ticket, log: EventLog): Promise<string[]> {
   const images = await downloadAttachments(
     ticket,
     `${WORKDIR}/../attachments`
   ).catch(error => {
-    log.add('error', `Kuvien lataus epäonnistui: ${errorMessage(error)}`);
+    log.add('error', `Liitteiden lataus epäonnistui: ${errorMessage(error)}`);
     return [] as string[];
   });
-  if (images.length)
-    log.add('status', `${images.length} kuvaa liitetty agentille`);
+  if (images.length) {
+    log.add('status', `${images.length} liitettä annettu agentille`);
+  }
   return images;
 }
 

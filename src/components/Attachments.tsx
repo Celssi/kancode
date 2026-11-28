@@ -14,21 +14,73 @@ import {
   Spinner,
   Text,
 } from '@chakra-ui/react';
-import { LuImagePlus, LuX } from 'react-icons/lu';
+import { LuFileText, LuPaperclip, LuX } from 'react-icons/lu';
 import type { TicketAttachment } from '@shared/types';
-import { imageFiles, useAttachmentUrl } from '@/lib/attachments';
+import {
+  ATTACHMENT_ACCEPT,
+  attachmentType,
+  formatSize,
+  isImage,
+} from '@shared/attachments';
+import { attachableFiles, useAttachmentUrl } from '@/lib/attachments';
 import { toaster } from '@/components/ui/toaster-instance';
+
+/** A document's tile: its icon, name and size; opens in a new tab. */
+function DocumentFace({
+  src,
+  name,
+  size,
+}: {
+  src: string | null;
+  name: string;
+  size: number;
+}) {
+  const face = (
+    <Flex
+      h="full"
+      direction="column"
+      align="center"
+      justify="center"
+      gap={1}
+      p={2}
+      textAlign="center"
+    >
+      <LuFileText size={22} />
+      <Text fontSize="xs" lineClamp={2} wordBreak="break-all">
+        {name}
+      </Text>
+      <Text fontSize="2xs" color="fg.muted">
+        {formatSize(size)}
+      </Text>
+    </Flex>
+  );
+  if (!src) return face;
+  return (
+    <a
+      href={src}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`Avaa ${name}`}
+      style={{ display: 'block', height: '100%' }}
+    >
+      {face}
+    </a>
+  );
+}
 
 function Thumb({
   src,
   alt,
   onOpen,
   onRemove,
+  file,
 }: {
   src: string | null;
   alt: string;
   onOpen?: () => void;
   onRemove?: () => void;
+  /** Set for a non-image attachment: shown as a file tile. */
+  file?: { size: number };
 }) {
   return (
     <Box
@@ -40,7 +92,9 @@ function Thumb({
       borderColor="border"
       bg="bg.muted"
     >
-      {src ? (
+      {file ? (
+        <DocumentFace src={src} name={alt} size={file.size} />
+      ) : src ? (
         <Image
           src={src}
           alt={alt}
@@ -86,12 +140,14 @@ function StoredThumb({
   onRemove?: () => void;
 }) {
   const src = useAttachmentUrl(ticketId, attachment.id);
+  const image = isImage(attachment.contentType);
   return (
     <Thumb
       src={src}
       alt={attachment.name}
-      onOpen={src ? () => onOpen(src) : undefined}
+      onOpen={src && image ? () => onOpen(src) : undefined}
       onRemove={onRemove}
+      file={image ? undefined : { size: attachment.size }}
     />
   );
 }
@@ -141,8 +197,8 @@ function Lightbox({
   );
 }
 
-/** Button + hidden file input that reports picked images. */
-export function AddImagesButton({
+/** Button + hidden file input that reports picked attachments. */
+export function AddFilesButton({
   onFiles,
   children,
   loading,
@@ -160,17 +216,21 @@ export function AddImagesButton({
         onClick={() => input.current?.click()}
         loading={loading}
       >
-        <LuImagePlus /> {children ?? 'Lisää kuva'}
+        <LuPaperclip /> {children ?? 'Lisää liite'}
       </Button>
       <input
         ref={input}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept={ATTACHMENT_ACCEPT}
         multiple
         hidden
         onChange={e => {
-          const { files, rejected } = imageFiles(e.target.files);
-          if (rejected) toaster.warning({ title: 'Vain kuvat, max 10 Mt' });
+          const { files, rejected } = attachableFiles(e.target.files);
+          if (rejected) {
+            toaster.warning({
+              title: 'Tiedostoa ei tueta tai se on yli 10 Mt',
+            });
+          }
           if (files.length) onFiles(files);
           e.target.value = '';
         }}
@@ -241,22 +301,27 @@ export function PendingImages({
   return (
     <>
       <SimpleGrid columns={{ base: 3, md: 4 }} gap={2}>
-        {images.map(image => (
-          <Thumb
-            key={image.id}
-            src={image.url}
-            alt={image.file.name}
-            onOpen={() => setOpen(image.url)}
-            onRemove={() => onRemove(image.id)}
-          />
-        ))}
+        {images.map(image => {
+          const type = attachmentType(image.file.name, image.file.type) ?? '';
+          const file = isImage(type) ? undefined : { size: image.file.size };
+          return (
+            <Thumb
+              key={image.id}
+              src={image.url}
+              alt={image.file.name}
+              onOpen={file ? undefined : () => setOpen(image.url)}
+              onRemove={() => onRemove(image.id)}
+              file={file}
+            />
+          );
+        })}
       </SimpleGrid>
       <Lightbox src={open} onClose={() => setOpen(null)} />
     </>
   );
 }
 
-/** A ticket's stored images. */
+/** A ticket's stored attachments: image thumbnails and document tiles. */
 export function TicketImages({
   ticketId,
   attachments,
@@ -294,7 +359,8 @@ export function TicketImages({
 export function PasteHint() {
   return (
     <Text fontSize="xs" color="fg.subtle">
-      Voit myös liittää kuvakaappauksen leikepöydältä tai raahata kuvan tähän.
+      Voit myös liittää kuvakaappauksen leikepöydältä tai raahata tähän kuvia,
+      PDF:iä, lokeja tai muita tekstitiedostoja.
     </Text>
   );
 }

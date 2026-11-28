@@ -22,9 +22,9 @@ import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
 import { AppDialog } from '@/components/ui/app-dialog';
-import { imageFiles, uploadAttachment } from '@/lib/attachments';
+import { attachableFiles, uploadAttachment } from '@/lib/attachments';
 import {
-  AddImagesButton,
+  AddFilesButton,
   PasteHint,
   PendingImages,
   usePendingImages,
@@ -65,16 +65,18 @@ export function NewTicketDialog({
   } = usePendingImages();
 
   const onPaste = (e: ClipboardEvent) => {
-    const { files } = imageFiles(e.clipboardData?.files);
+    const { files } = attachableFiles(e.clipboardData?.files);
     if (files.length) {
       e.preventDefault();
       addImages(files);
     }
   };
   const onDrop = (e: DragEvent) => {
-    const { files, rejected } = imageFiles(e.dataTransfer?.files);
+    const { files, rejected } = attachableFiles(e.dataTransfer?.files);
     if (files.length || rejected) e.preventDefault();
-    if (rejected) toaster.warning({ title: 'Vain kuvat, max 10 Mt' });
+    if (rejected) {
+      toaster.warning({ title: 'Tiedostoa ei tueta tai se on yli 10 Mt' });
+    }
     if (files.length) addImages(files);
   };
 
@@ -213,7 +215,7 @@ export function NewTicketDialog({
             }
           />
           <HStack gap={2}>
-            <AddImagesButton onFiles={addImages}>Kuva</AddImagesButton>
+            <AddFilesButton onFiles={addImages}>Liite</AddFilesButton>
             <Button
               size="sm"
               variant="outline"

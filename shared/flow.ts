@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { ciStateFor, failureReport, hasWorkflows } from './ci.ts';
+import { isWaiting, pendingBlockers } from './dependencies.ts';
 import { HttpError, errorMessage } from './errors.ts';
 import { docOf } from './firestore.ts';
 import { installationOctokit, splitRepo } from './github.ts';
@@ -49,6 +50,62 @@ export async function transitionTicket(
     .update({ ...patch, updatedAt: Date.now() });
   if (comment) await addComment(db, ticketId, 'system', comment);
   if (patch.status) await notifyTicket(db, ticketId, patch.status);
+  if (patch.status === 'done') {
+    await queueUnblocked(db, ticketId).catch(error =>
+      console.error('Starting dependent tickets failed', error)
+    );
+  }
+}
+
+/** Tickets by id; ids that no longer exist are left out. */
+export async function ticketsById(
+  db: Firestore,
+  ids: readonly string[]
+): Promise<Map<string, Ticket>> {
+  if (ids.length === 0) return new Map();
+  const snaps = await db.getAll(
+    ...ids.map(id => db.collection('tickets').doc(id))
+  );
+  return new Map(
+    snaps
+      .filter(snap => snap.exists)
+      .map(snap => [snap.id, docOf<Ticket>(snap)])
+  );
+}
+
+/**
+ * A ticket is done: tickets waiting in Todo for it are queued once all
+ * their blockers are done. Dispatch starts them (the caller, the runner
+ * when it finishes, or the tick).
+ */
+export async function queueUnblocked(db: Firestore, doneId: string) {
+  const done = await db.collection('tickets').doc(doneId).get();
+  if (!done.exists) return;
+  const dependents = await db
+    .collection('tickets')
+    .where('projectId', '==', done.get('projectId'))
+    .where('blockedBy', 'array-contains', doneId)
+    .get();
+  const waiting = dependents.docs
+    .map(doc => docOf<Ticket>(doc))
+    .filter(isWaiting);
+  await Promise.all(
+    waiting.map(async ticket => {
+      const blockers = await ticketsById(db, ticket.blockedBy ?? []);
+      if (pendingBlockers(ticket, blockers).length > 0) return;
+      const runId = await enqueueRun(db, ticket.id, 'implement', {
+        restart: true,
+      });
+      if (runId) {
+        await addComment(
+          db,
+          ticket.id,
+          'system',
+          'Riippuvuudet ovat valmiita – agentti aloittaa.'
+        );
+      }
+    })
+  );
 }
 
 /** The ticket's attempt count after queueing a run. Pure. */

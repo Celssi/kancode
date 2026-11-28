@@ -1,5 +1,4 @@
 import { verify } from '@octokit/webhooks-methods';
-import { z } from 'zod';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
   addComment,
@@ -21,68 +20,15 @@ import {
 import { adminDb } from '@/lib/server/admin';
 import { route } from '@/lib/server/route';
 import { dispatch } from '@/lib/server/runs';
-
-/** The fields Kancode reads from GitHub's webhook payloads. */
-const Payload = z.object({
-  action: z.string().optional(),
-  repository: z.object({ full_name: z.string() }).optional(),
-  check_suite: z
-    .object({ head_branch: z.string().nullable(), head_sha: z.string() })
-    .optional(),
-  check_run: z
-    .object({
-      head_sha: z.string(),
-      check_suite: z.object({ head_branch: z.string().nullable() }).optional(),
-    })
-    .optional(),
-  branches: z.array(z.object({ name: z.string() })).optional(),
-  sha: z.string().optional(),
-  state: z.string().optional(),
-  pull_request: z
-    .object({
-      number: z.number(),
-      merged: z.boolean().nullable().optional(),
-      head: z.object({ ref: z.string() }),
-    })
-    .optional(),
-  review: z
-    .object({ id: z.number(), state: z.string(), body: z.string().nullable() })
-    .optional(),
-  issue: z
-    .object({ number: z.number(), pull_request: z.unknown().optional() })
-    .optional(),
-  comment: z.object({ body: z.string() }).optional(),
-  sender: z.object({ login: z.string(), type: z.string() }).optional(),
-  /** `push`: the updated ref, e.g. refs/heads/main. */
-  ref: z.string().optional(),
-});
-type Payload = z.infer<typeof Payload>;
-
-interface CiTarget {
-  branch: string;
-  sha?: string;
-}
-
-/** Branches whose CI result this event reports. */
-function ciTargets(event: string | null, payload: Payload): CiTarget[] {
-  if (payload.action === 'completed') {
-    if (event === 'check_suite' && payload.check_suite?.head_branch) {
-      const suite = payload.check_suite;
-      return [{ branch: suite.head_branch ?? '', sha: suite.head_sha }];
-    }
-    const branch = payload.check_run?.check_suite?.head_branch;
-    if (event === 'check_run' && branch) {
-      return [{ branch, sha: payload.check_run?.head_sha }];
-    }
-  }
-  if (event === 'status' && payload.state !== 'pending') {
-    return (payload.branches ?? []).map(b => ({
-      branch: b.name,
-      sha: payload.sha,
-    }));
-  }
-  return [];
-}
+import {
+  ciTargets,
+  feedbackEvent,
+  isKancodeBranch,
+  parsePayload,
+  pushedBaseBranch,
+  type FeedbackEvent,
+  type Payload,
+} from '@/lib/server/webhookEvents';
 
 /** A PR closed on GitHub: merged → Done, closed in review → Backlog. */
 async function onPullRequestClosed(
@@ -109,54 +55,6 @@ async function onPullRequestClosed(
       `PR #${pr.number} suljettiin ilman mergeä.`
     );
   }
-}
-
-/** Feedback a person left on a PR, from a review or a conversation comment. */
-interface FeedbackEvent {
-  prNumber: number;
-  author: string;
-  body: string;
-  /** Set for a submitted review, whose inline comments are read too. */
-  reviewId: number | null;
-}
-
-/** The feedback this event carries, or null when it is not for the agent. */
-function feedbackEvent(
-  event: string | null,
-  payload: Payload
-): FeedbackEvent | null {
-  // Bots include Kancode itself, which posts its own review on every PR.
-  if (!payload.sender || payload.sender.type === 'Bot') return null;
-  const author = payload.sender.login;
-  if (
-    event === 'pull_request_review' &&
-    payload.action === 'submitted' &&
-    payload.review &&
-    payload.pull_request &&
-    // An approval asks for nothing.
-    payload.review.state !== 'approved'
-  ) {
-    return {
-      prNumber: payload.pull_request.number,
-      author,
-      body: payload.review.body ?? '',
-      reviewId: payload.review.id,
-    };
-  }
-  if (
-    event === 'issue_comment' &&
-    payload.action === 'created' &&
-    payload.issue?.pull_request &&
-    payload.comment
-  ) {
-    return {
-      prNumber: payload.issue.number,
-      author,
-      body: payload.comment.body,
-      reviewId: null,
-    };
-  }
-  return null;
 }
 
 /**
@@ -217,9 +115,8 @@ export const POST = route({ auth: false }, async ({ request }) => {
   if (!(await verifySignature(request, body))) {
     return new Response('Bad signature', { status: 401 });
   }
-  const parsed = Payload.safeParse(JSON.parse(body));
-  if (!parsed.success) return new Response('ignored');
-  const payload = parsed.data;
+  const payload = parsePayload(body);
+  if (!payload) return new Response('ignored');
   const repo = payload.repository?.full_name;
   if (!repo) return new Response('ok');
   const event = request.headers.get('x-github-event');
@@ -232,10 +129,10 @@ export const POST = route({ auth: false }, async ({ request }) => {
     return new Response('ok');
   }
 
-  if (event === 'push' && payload.ref?.startsWith('refs/heads/')) {
-    const branch = payload.ref.slice('refs/heads/'.length);
+  if (event === 'push') {
     // Kancode's own branches are not anyone's base branch.
-    if (!branch.startsWith('kancode/')) {
+    const branch = pushedBaseBranch(event, payload);
+    if (branch) {
       await checkReviewConflicts(db, repo, branch).catch(error =>
         console.error('Conflict check failed', error)
       );
@@ -247,12 +144,14 @@ export const POST = route({ auth: false }, async ({ request }) => {
   if (event === 'pull_request' && payload.action === 'closed') {
     if (payload.pull_request) {
       await onPullRequestClosed(db, repo, payload.pull_request);
+      // A merge may have unblocked waiting tickets.
+      await dispatch();
     }
     return new Response('ok');
   }
 
   for (const target of ciTargets(event, payload)) {
-    if (!target.branch.startsWith('kancode/')) continue;
+    if (!isKancodeBranch(target.branch)) continue;
     // One ticket at a time: an evaluation can merge a PR or start a fix
     // run, and two of them must not race on the same ticket.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop

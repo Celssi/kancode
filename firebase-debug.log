@@ -1,0 +1,46 @@
+[debug] [2026-11-28T10:40:52.088Z] ----------------------------------------------------------------------
+[debug] [2026-11-28T10:40:52.090Z] Command:       /usr/local/bin/firebase /Users/laurimukkala/.cache/firebase/tools/lib/node_modules/firebase-tools/lib/bin/firebase deploy --only firestore
+[debug] [2026-11-28T10:40:52.091Z] CLI Version:   13.5.2
+[debug] [2026-11-28T10:40:52.091Z] Platform:      darwin
+[debug] [2026-11-28T10:40:52.092Z] Node Version:  v18.5.0
+[debug] [2026-11-28T10:40:52.097Z] Time:          Sat Nov 28 2026 12:40:52 GMT+0200 (Eastern European Standard Time)
+[debug] [2026-11-28T10:40:52.098Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-11-28T10:40:52.222Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-11-28T10:40:52.224Z] > authorizing via signed-in user (lauri.mukkala.fi@gmail.com)
+[debug] [2026-11-28T10:40:52.224Z] [iam] checking project kancode-celssi for permissions ["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]
+[debug] [2026-11-28T10:40:52.228Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/kancode-celssi:testIamPermissions [none]
+[debug] [2026-11-28T10:40:52.228Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/kancode-celssi:testIamPermissions x-goog-quota-user=projects/kancode-celssi
+[debug] [2026-11-28T10:40:52.229Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/kancode-celssi:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[debug] [2026-11-28T10:40:53.199Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/kancode-celssi:testIamPermissions 200
+[debug] [2026-11-28T10:40:53.201Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/kancode-celssi:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[info] 
+[info] === Deploying to 'kancode-celssi'...
+[info] 
+[info] i  deploying firestore 
+[info] i  firestore: reading indexes from firestore.indexes.json... 
+[info] i  cloud.firestore: checking firestore.rules for compilation errors... 
+[debug] [2026-11-28T10:40:53.209Z] >>> [apiv2][query] POST https://firebaserules.googleapis.com/v1/projects/kancode-celssi:test [none]
+[debug] [2026-11-28T10:40:53.211Z] >>> [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/kancode-celssi:test [omitted]
+[debug] [2026-11-28T10:40:54.094Z] <<< [apiv2][status] POST https://firebaserules.googleapis.com/v1/projects/kancode-celssi:test 200
+[debug] [2026-11-28T10:40:54.095Z] <<< [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/kancode-celssi:test {}
+[info] ✔  cloud.firestore: rules file firestore.rules compiled successfully 
+[info] i  firestore: deploying indexes... 
+[debug] [2026-11-28T10:40:54.099Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/kancode-celssi/releases pageSize=10&pageToken=
+[debug] [2026-11-28T10:40:54.106Z] >>> [apiv2][query] GET https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/-/indexes [none]
+[debug] [2026-11-28T10:40:54.235Z] <<< [apiv2][status] GET https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/-/indexes 200
+[debug] [2026-11-28T10:40:54.235Z] <<< [apiv2][body] GET https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/-/indexes {"indexes":[{"name":"projects/kancode-celssi/databases/(default)/collectionGroups/runs/indexes/CICAgJim14AK","queryScope":"COLLECTION","fields":[{"fieldPath":"ticketId","order":"ASCENDING"},{"fieldPath":"startedAt","order":"DESCENDING"},{"fieldPath":"__name__","order":"DESCENDING"}],"state":"READY","density":"SPARSE_ALL"},{"name":"projects/kancode-celssi/databases/(default)/collectionGroups/runs/indexes/CICAgOjXh4EK","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"startedAt","order":"ASCENDING"},{"fieldPath":"__name__","order":"ASCENDING"}],"state":"READY","density":"SPARSE_ALL"},{"name":"projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes/CICAgJiUpoMK","queryScope":"COLLECTION","fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"branch","order":"ASCENDING"},{"fieldPath":"__name__","order":"ASCENDING"}],"state":"READY","density":"SPARSE_ALL"},{"name":"projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes/CICAgJjmiJEK","queryScope":"COLLECTION","fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"__name__","order":"ASCENDING"}],"state":"READY","density":"SPARSE_ALL"},{"name":"projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes/CICAgJiUsZIK","queryScope":"COLLECTION","fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"prNumber","order":"ASCENDING"},{"fieldPath":"__name__","order":"ASCENDING"}],"state":"READY","density":"SPARSE_ALL"}]}
+[debug] [2026-11-28T10:40:54.236Z] >>> [apiv2][query] GET https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/-/fields?filter=indexConfig.usesAncestorConfig=false OR ttlConfig:* [none]
+[debug] [2026-11-28T10:40:54.354Z] <<< [apiv2][status] GET https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/-/fields?filter=indexConfig.usesAncestorConfig=false OR ttlConfig:* 200
+[debug] [2026-11-28T10:40:54.355Z] <<< [apiv2][body] GET https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/-/fields?filter=indexConfig.usesAncestorConfig=false OR ttlConfig:* {"fields":[{"name":"projects/kancode-celssi/databases/(default)/collectionGroups/__default__/fields/*","indexConfig":{"indexes":[{"queryScope":"COLLECTION","fields":[{"fieldPath":"*","order":"ASCENDING"}],"state":"READY"},{"queryScope":"COLLECTION","fields":[{"fieldPath":"*","order":"DESCENDING"}],"state":"READY"},{"queryScope":"COLLECTION","fields":[{"fieldPath":"*","arrayConfig":"CONTAINS"}],"state":"READY"}]}}]}
+[debug] [2026-11-28T10:40:54.355Z] Skipping existing index: {"collectionGroup":"runs","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"startedAt","order":"ASCENDING"}]}
+[debug] [2026-11-28T10:40:54.356Z] Skipping existing index: {"collectionGroup":"tickets","queryScope":"COLLECTION","fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"branch","order":"ASCENDING"}]}
+[debug] [2026-11-28T10:40:54.356Z] Skipping existing index: {"collectionGroup":"tickets","queryScope":"COLLECTION","fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"prNumber","order":"ASCENDING"}]}
+[debug] [2026-11-28T10:40:54.356Z] Skipping existing index: {"collectionGroup":"tickets","queryScope":"COLLECTION","fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"}]}
+[debug] [2026-11-28T10:40:54.356Z] Skipping existing index: {"collectionGroup":"runs","queryScope":"COLLECTION","fields":[{"fieldPath":"ticketId","order":"ASCENDING"},{"fieldPath":"startedAt","order":"DESCENDING"}]}
+[debug] [2026-11-28T10:40:54.356Z] Creating new index: {"collectionGroup":"tickets","queryScope":"COLLECTION","fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"blockedBy","arrayConfig":"CONTAINS"}]}
+[debug] [2026-11-28T10:40:54.356Z] >>> [apiv2][query] POST https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes [none]
+[debug] [2026-11-28T10:40:54.356Z] >>> [apiv2][body] POST https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes {"fields":[{"fieldPath":"projectId","order":"ASCENDING"},{"fieldPath":"blockedBy","arrayConfig":"CONTAINS"}],"queryScope":"COLLECTION"}
+[debug] [2026-11-28T10:40:54.518Z] <<< [apiv2][status] POST https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes 200
+[debug] [2026-11-28T10:40:54.519Z] <<< [apiv2][body] POST https://firestore.googleapis.com/v1/projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes {"name":"projects/kancode-celssi/databases/(default)/operations/S0lvOUZqSmdBQ0lDDCoDIGE5N2Q1NTJhZWNkNy0zYTBiLTU0YzQtODUxMy1mYWFhNDY0MiQac2VuaWxlcGlwCQpBEg","metadata":{"@type":"type.googleapis.com/google.firestore.admin.v1.IndexOperationMetadata","startTime":"2026-11-28T10:40:54.498895Z","index":"projects/kancode-celssi/databases/(default)/collectionGroups/tickets/indexes/CICAgJjF9oIK","state":"INITIALIZING"}}
+[info] ✔  firestore: deployed indexes in firestore.indexes.json successfully for (default) database 

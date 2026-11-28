@@ -19,7 +19,9 @@ import {
 } from '@shared/types';
 import { RISK_THRESHOLD_OPTIONS } from '@/lib/board';
 import { McpServersEditor } from '@/components/McpServersEditor';
-import { deleteProject, updateProject } from '@/lib/firestore';
+import { updateProject } from '@/lib/firestore';
+import { api } from '@/lib/apiClient';
+import { showError } from '@/lib/notify';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AppDialog } from '@/components/ui/app-dialog';
 
@@ -182,12 +184,16 @@ export function ProjectSettingsDialog({
             onClick={async () => {
               if (
                 !window.confirm(
-                  'Irrotetaanko projekti Kancodesta? Tiketit jäävät tietokantaan.'
+                  'Irrotetaanko projekti Kancodesta? Kaikki sen tiketit, ajot ja liitteet poistetaan, ja keskeneräiset PR:t suljetaan.'
                 )
               )
                 return;
-              await deleteProject(project.id);
-              onClose();
+              try {
+                await api(`/api/projects/${project.id}`, undefined, 'DELETE');
+                onClose();
+              } catch (error) {
+                showError('Irrotus epäonnistui', error);
+              }
             }}
           >
             Irrota
