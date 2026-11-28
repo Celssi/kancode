@@ -163,7 +163,15 @@ export interface TicketComment {
   createdAt: number;
 }
 
-export type RunKind = 'implement' | 'fix_ci' | 'resume';
+export type RunKind = 'implement' | 'fix_ci' | 'resume' | 'address_review';
+
+/**
+ * Runs that work on an open PR after it was published: they keep its
+ * description and report what they did as a comment.
+ */
+export function isPullFollowUp(kind: RunKind): boolean {
+  return kind === 'fix_ci' || kind === 'address_review';
+}
 export type RunStatus =
   'queued' | 'running' | 'succeeded' | 'needs_input' | 'failed';
 export type RunPhase =
@@ -186,7 +194,7 @@ export interface Run {
   priority?: Priority;
   status: RunStatus;
   phase: RunPhase;
-  /** Extra context for fix_ci / resume runs (CI log tail, user's answer). */
+  /** Extra context for follow-up runs (CI report, answer, review comments). */
   context: string;
   costUsd: number;
   turns: number;

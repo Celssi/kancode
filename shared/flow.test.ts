@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decideCiAction } from './flow.ts';
+import { decideCiAction, nextAttempts } from './flow.ts';
 import { MAX_ATTEMPTS } from './types.ts';
 
 const base = {
@@ -39,4 +39,10 @@ test('red CI is fixed until the attempts run out', () => {
     decideCiAction({ ...base, state: 'failure', attempts: MAX_ATTEMPTS }),
     'give_up'
   );
+});
+
+test('nextAttempts: a restart starts over, review fixes do not count', () => {
+  assert.equal(nextAttempts(3, { restart: true, countsAttempt: true }), 1);
+  assert.equal(nextAttempts(3, { restart: false, countsAttempt: true }), 4);
+  assert.equal(nextAttempts(3, { restart: false, countsAttempt: false }), 3);
 });

@@ -6,6 +6,7 @@ import { installationToken } from '../../shared/github.ts';
 import { continuationNote } from '../../shared/resume.ts';
 import {
   branchName,
+  isPullFollowUp,
   type Project,
   type Run,
   type Ticket,
@@ -23,7 +24,11 @@ import {
   type RunContext,
 } from './lifecycle.ts';
 import { commitMessage, ticketPrompt } from './prompt.ts';
-import { postReview, publishPullRequest } from './pullRequest.ts';
+import {
+  postPullComment,
+  postReview,
+  publishPullRequest,
+} from './pullRequest.ts';
 import { RepoSession } from './repo.ts';
 import { reviewLoop } from './reviewLoop.ts';
 import { agentLimits } from './limits.ts';
@@ -128,7 +133,7 @@ async function execute(ctx: RunContext) {
     repo.headSha(),
     runSetup(project.setupCommands, WORKDIR, log),
     loadImages(ticket, log),
-    run.kind === 'fix_ci' ? null : loadPriorWork(ctx, repo, project),
+    isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
   ]);
 
   await log.phase('planning', 'Agentti aloittaa');
@@ -181,8 +186,12 @@ async function execute(ctx: RunContext) {
         updatedAt: Date.now(),
       }),
   });
-  if (run.kind === 'fix_ci' && summary) {
+  if (isPullFollowUp(run.kind) && summary) {
     await addComment(db, ticket.id, 'agent', summary);
+  }
+  // The reviewer asked on GitHub, so the answer goes there too.
+  if (run.kind === 'address_review' && summary) {
+    await postPullComment(project, pull.number, summary, log);
   }
   if (review) {
     await postReview(project, pull.number, reviewText, log);

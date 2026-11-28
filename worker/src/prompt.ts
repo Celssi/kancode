@@ -1,4 +1,9 @@
-import type { Project, Run, Ticket } from '../../shared/types.ts';
+import {
+  isPullFollowUp,
+  type Project,
+  type Run,
+  type Ticket,
+} from '../../shared/types.ts';
 
 /** The first prompt for the implementing agent. Pure. */
 export function ticketPrompt(input: {
@@ -26,10 +31,14 @@ export function ticketPrompt(input: {
     );
   }
   if (setupLog) parts.push(`Setup output (tail):\n\`\`\`\n${setupLog}\n\`\`\``);
-  if (run.kind !== 'fix_ci' && priorWork) parts.push(priorWork);
+  if (!isPullFollowUp(run.kind) && priorWork) parts.push(priorWork);
   if (run.kind === 'fix_ci') {
     parts.push(
       `The pull request for this ticket is open and CI FAILED. Your job now is to make CI pass. The branch already contains the earlier implementation. Failure report:\n\n${run.context}`
+    );
+  } else if (run.kind === 'address_review') {
+    parts.push(
+      `The pull request for this ticket is open, and a person reviewed it on GitHub. Your job now is to address their feedback: make the changes they ask for, or, where you disagree or a request is unclear, leave the code as it is and explain why in your final message. The branch already contains the earlier implementation. Their feedback:\n\n${run.context}\n\nFinish with a short message for the reviewer, in the language of their feedback, saying what you changed.`
     );
   } else if (run.kind === 'resume') {
     parts.push(
@@ -52,6 +61,10 @@ export function commitMessage(
   ticket: Pick<Ticket, 'id' | 'title'>,
   kind: Run['kind']
 ): string {
-  const title = kind === 'fix_ci' ? `Fix CI: ${ticket.title}` : ticket.title;
+  const prefix: Partial<Record<Run['kind'], string>> = {
+    fix_ci: 'Fix CI: ',
+    address_review: 'Address review: ',
+  };
+  const title = `${prefix[kind] ?? ''}${ticket.title}`;
   return `${title}\n\nKancode ticket ${ticket.id}`;
 }

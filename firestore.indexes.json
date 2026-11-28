@@ -17,6 +17,14 @@
       ]
     },
     {
+      "collectionGroup": "tickets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "projectId", "order": "ASCENDING" },
+        { "fieldPath": "prNumber", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "runs",
       "queryScope": "COLLECTION",
       "fields": [

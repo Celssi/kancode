@@ -56,3 +56,21 @@ test('commit messages name the ticket', () => {
     'Fix CI: Lisää haku\n\nKancode ticket abc'
   );
 });
+
+test('address_review prompt carries the feedback and skips prior work', () => {
+  const prompt = ticketPrompt({
+    ticket,
+    project,
+    run: { kind: 'address_review', context: 'Reviewer: lauri\n\nKorjaa nimi.' },
+    setupLog: '',
+    images: [],
+    priorWork: 'PRIOR',
+  });
+  assert.match(prompt, /a person reviewed it on GitHub/);
+  assert.match(prompt, /Korjaa nimi\./);
+  assert.doesNotMatch(prompt, /PRIOR/);
+  assert.match(
+    commitMessage(ticket, 'address_review'),
+    /^Address review: Lisää haku/
+  );
+});

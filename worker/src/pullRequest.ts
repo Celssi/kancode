@@ -1,6 +1,11 @@
 import { errorMessage } from '../../shared/errors.ts';
 import { installationOctokit, splitRepo } from '../../shared/github.ts';
-import type { Project, Run, Ticket } from '../../shared/types.ts';
+import {
+  isPullFollowUp,
+  type Project,
+  type Run,
+  type Ticket,
+} from '../../shared/types.ts';
 import { APP_URL } from './config.ts';
 import type { EventLog } from './events.ts';
 
@@ -90,8 +95,8 @@ export async function publishPullRequest(options: {
     }
   }
   await options.persist(pull);
-  // A CI fix keeps the original description.
-  if (!created && options.kind !== 'fix_ci') {
+  // Follow-up runs keep the original description.
+  if (!created && !isPullFollowUp(options.kind)) {
     await octokit.pulls.update({
       owner,
       repo,
@@ -100,6 +105,24 @@ export async function publishPullRequest(options: {
     });
   }
   return pull;
+}
+
+/** Answers on the PR's conversation. Failure is logged, not thrown. */
+export async function postPullComment(
+  project: Project,
+  pullNumber: number,
+  body: string,
+  log: EventLog
+): Promise<void> {
+  const { owner, repo } = splitRepo(project.repoFullName);
+  await installationOctokit(project.installationId)
+    .issues.createComment({ owner, repo, issue_number: pullNumber, body })
+    .catch(error =>
+      log.add(
+        'error',
+        `Kommentin julkaisu PR:ään epäonnistui: ${errorMessage(error)}`
+      )
+    );
 }
 
 /** Posts the review as a PR comment review. Failure is logged, not thrown. */

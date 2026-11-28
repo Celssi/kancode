@@ -46,6 +46,15 @@ export async function transitionTicket(
   if (comment) await addComment(db, ticketId, 'system', comment);
 }
 
+/** The ticket's attempt count after queueing a run. Pure. */
+export function nextAttempts(
+  attempts: number,
+  options: { restart: boolean; countsAttempt: boolean }
+): number {
+  if (options.restart) return 1;
+  return options.countsAttempt ? attempts + 1 : attempts;
+}
+
 /**
  * Queues a new agent run for a ticket and moves the ticket to In progress.
  * Returns null when the ticket already has an active run.
@@ -59,9 +68,14 @@ export async function enqueueRun(
     context?: string;
     /** A fresh start from the user: attempts and CI state start over. */
     restart?: boolean;
+    /**
+     * False for runs a person asked for (review comments): they do not use
+     * up the automatic attempts that stop a CI fix loop.
+     */
+    countsAttempt?: boolean;
   } = {}
 ): Promise<string | null> {
-  const { context = '', restart = false } = options;
+  const { context = '', restart = false, countsAttempt = true } = options;
   const ticketRef = db.collection('tickets').doc(ticketId);
   const runRef = db.collection('runs').doc();
   return db.runTransaction(async tx => {
@@ -107,7 +121,7 @@ export async function enqueueRun(
       // Todo is the agent queue; dispatch moves the ticket on when the run starts.
       status: 'todo',
       currentRunId: runRef.id,
-      attempts: restart ? 1 : (ticket.attempts ?? 0) + 1,
+      attempts: nextAttempts(ticket.attempts ?? 0, { restart, countsAttempt }),
       ...(restart ? { ciState: 'none' } : {}),
       updatedAt: now,
     });
@@ -297,6 +311,29 @@ export async function evaluateTicketCi(
       await enqueueRun(db, ticketId, 'fix_ci', { context: report });
     }
   }
+}
+
+/** Finds the ticket whose PR has this number in a repository. */
+export async function ticketForPull(
+  db: Firestore,
+  repoFullName: string,
+  prNumber: number
+): Promise<string | null> {
+  const projects = await db
+    .collection('projects')
+    .where('repoFullName', '==', repoFullName)
+    .get();
+  const matches = await Promise.all(
+    projects.docs.map(project =>
+      db
+        .collection('tickets')
+        .where('projectId', '==', project.id)
+        .where('prNumber', '==', prNumber)
+        .limit(1)
+        .get()
+    )
+  );
+  return matches.flatMap(snap => snap.docs)[0]?.id ?? null;
 }
 
 /** Finds the open ticket whose PR branch matches a push in a repository. */
