@@ -20,6 +20,7 @@ import {
 } from '@chakra-ui/react';
 import {
   LuChartColumn,
+  LuKeyRound,
   LuEllipsisVertical,
   LuGithub,
   LuLogOut,
@@ -38,6 +39,7 @@ import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ColorModeButton } from '@/components/ui/color-mode';
 import { FilterControls, FilterRow } from '@/components/BoardFilter';
 import { StatsDialog } from '@/components/StatsDialog';
+import { ApiTokensDialog } from '@/components/ApiTokensDialog';
 import { NotificationsMenuItem } from '@/components/NotificationsMenuItem';
 import { filterTickets, NO_FILTER, type TicketFilter } from '@/lib/board';
 
@@ -205,12 +207,14 @@ function AppMenu({
   onConnect,
   onSettings,
   onStats,
+  onTokens,
   onSignOut,
 }: {
   onConnect: () => void;
   /** Null when no project is selected. */
   onSettings: (() => void) | null;
   onStats: () => void;
+  onTokens: () => void;
   onSignOut: () => void;
 }) {
   return (
@@ -235,6 +239,9 @@ function AppMenu({
               <LuChartColumn /> Tilastot
             </Menu.Item>
             <NotificationsMenuItem />
+            <Menu.Item value="tokens" onClick={onTokens}>
+              <LuKeyRound /> API-avaimet (MCP)
+            </Menu.Item>
             <Menu.Separator />
             <Menu.Item value="logout" onClick={onSignOut}>
               <LuLogOut /> Kirjaudu ulos
@@ -290,6 +297,7 @@ export default function HomePage() {
   const connect = useDialog();
   const settings = useDialog();
   const stats = useDialog();
+  const tokens = useDialog();
   const appSettings = useAppSettings();
 
   const tickets = useTickets(project?.id ?? null);
@@ -330,6 +338,7 @@ export default function HomePage() {
             onConnect={connect.show}
             onSettings={project ? settings.show : null}
             onStats={stats.show}
+            onTokens={tokens.show}
             onSignOut={() => void signOut()}
           />
         </HStack>
@@ -387,6 +396,13 @@ export default function HomePage() {
           onClose={stats.hide}
           projects={projects ?? []}
           settings={appSettings}
+        />
+      ) : null}
+      {tokens.open ? (
+        <ApiTokensDialog
+          key={`tokens:${tokens.key}`}
+          open={tokens.open}
+          onClose={tokens.hide}
         />
       ) : null}
       <ProjectSettingsDialog

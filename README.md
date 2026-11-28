@@ -37,6 +37,12 @@ Kancode käyttää omaa GitHub Appia (Settings → Developer settings → GitHub
 
 Luo VAPID-avaimet kerran (`npx web-push generate-vapid-keys`) ja tallenna ne Secret Manageriin nimillä `KANCODE_VAPID_PUBLIC_KEY` ja `KANCODE_VAPID_PRIVATE_KEY` **ennen deployta** – `cloudbuild.yaml` liittää ne palveluun ja runneriin. Ilmoitukset otetaan käyttöön laitekohtaisesti valikosta; iOS:ssä vain kotivalikkoon asennetussa sovelluksessa.
 
+## MCP
+
+Kancode on myös MCP-palvelin (`/api/mcp`, Streamable HTTP). Luo avain valikosta _API-avaimet (MCP)_ ja lisää se Claude Codeen dialogin näyttämällä komennolla. Työkalut: projektit, tiketit, tiketin luonti ja hionta, agentin käynnistys ja pysäytys, vastaus agentille, riskiarvion hyväksyntä ja merge. claude.ai:n connectorit vaativat OAuthin, jota ei ole toteutettu.
+
+Projektin asetuksissa voi lisäksi antaa agentille omia MCP-palvelimia (HTTP, SSE tai stdio). Niiden otsakkeet ja ympäristömuuttujat tallennetaan vain palvelimen luettavaan dokumenttiin.
+
 ## Deploy
 
 Push `main`-haaraan käynnistää Cloud Build -triggerin `kancode` (`cloudbuild.yaml`), joka buildaa ja deployaa sekä palvelun että runner-jobin.

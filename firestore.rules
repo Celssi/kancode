@@ -54,6 +54,11 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    // API keys (hashed): only the server reads or writes them.
+    match /apiTokens/{tokenId} {
+      allow read, write: if false;
+    }
+
     // Push subscriptions hold device keys: only the server reads them.
     match /pushSubscriptions/{subscriptionId} {
       allow read, write: if false;
