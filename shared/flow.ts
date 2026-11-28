@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { ciStateFor, failureReport, hasWorkflows } from './ci.ts';
 import { HttpError, errorMessage } from './errors.ts';
@@ -182,6 +183,7 @@ export async function mergeTicket(db: Firestore, ticketId: string) {
 }
 
 export type CiAction =
+  | 'resolve_conflicts'
   | 'wait'
   | 'merge'
   | 'hold_for_review'
@@ -189,13 +191,28 @@ export type CiAction =
   | 'fix'
   | 'give_up';
 
-/** What to do with a PR in review, given its CI state. Pure. */
+/** Whether GitHub says the PR conflicts with its base branch. Pure. */
+export function hasConflicts(pr: {
+  mergeable?: boolean | null;
+  mergeable_state?: string;
+}): boolean {
+  return pr.mergeable === false || pr.mergeable_state === 'dirty';
+}
+
+/**
+ * What to do with a PR in review, given its CI state. A conflict comes
+ * first: CI often does not even run on a PR that cannot be merged. Pure.
+ */
 export function decideCiAction(input: {
   state: CiState;
   reviewBlocking: boolean;
   mergePolicy: MergePolicy;
   attempts: number;
+  conflict?: boolean;
 }): CiAction {
+  if (input.conflict) {
+    return input.attempts >= MAX_ATTEMPTS ? 'give_up' : 'resolve_conflicts';
+  }
   if (input.state === 'pending') return 'wait';
   if (input.state === 'failure') {
     return input.attempts >= MAX_ATTEMPTS ? 'give_up' : 'fix';
@@ -258,13 +275,37 @@ export async function evaluateTicketCi(
     state = 'pending';
   }
 
+  const conflict = hasConflicts(pr);
   const action = decideCiAction({
     state,
     reviewBlocking: Boolean(ticket.review?.blocking),
     mergePolicy: project.mergePolicy,
     attempts: ticket.attempts ?? 0,
+    conflict,
   });
   const ticketRef = db.collection('tickets').doc(ticketId);
+  if (action === 'resolve_conflicts') {
+    // enqueueRun refuses a second run while one is queued or running.
+    const runId = await enqueueRun(db, ticketId, 'resolve_conflicts');
+    if (runId) {
+      await addComment(
+        db,
+        ticketId,
+        'system',
+        `PR on konfliktissa ${project.defaultBranch}-haaran kanssa – agentti yhdistää päähaaran.`
+      );
+    }
+    return;
+  }
+  if (conflict && action === 'give_up') {
+    await transitionTicket(
+      db,
+      ticketId,
+      { status: 'failed' },
+      `PR on konfliktissa, eikä yrityksiä ole jäljellä (${ticket.attempts}). Ratkaise konfliktit käsin.`
+    );
+    return;
+  }
   if (action === 'wait') {
     await ticketRef.update({ ciState: 'pending', updatedAt: Date.now() });
     return;
@@ -311,6 +352,66 @@ export async function evaluateTicketCi(
       await enqueueRun(db, ticketId, 'fix_ci', { context: report });
     }
   }
+}
+
+/** The PR, once GitHub has worked out whether it can be merged. */
+async function settledPull(
+  octokit: ReturnType<typeof installationOctokit>,
+  owner: string,
+  repo: string,
+  pullNumber: number
+) {
+  // GitHub computes mergeability in the background after a push; asking
+  // starts it, and it is usually ready within a few seconds.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    const { data } = await octokit.pulls.get({
+      owner,
+      repo,
+      pull_number: pullNumber,
+    });
+    if (data.mergeable !== null || attempt === 2) return data;
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    await sleep(2000);
+  }
+  return null;
+}
+
+/**
+ * The base branch of a repository moved: PRs in review that now conflict
+ * with it get a conflict fix run.
+ */
+export async function checkReviewConflicts(
+  db: Firestore,
+  repoFullName: string,
+  branch: string
+): Promise<void> {
+  const projects = await db
+    .collection('projects')
+    .where('repoFullName', '==', repoFullName)
+    .get();
+  const affected = projects.docs
+    .map(doc => docOf<Project>(doc))
+    .filter(project => project.defaultBranch === branch);
+  await Promise.all(
+    affected.map(async project => {
+      const tickets = await db
+        .collection('tickets')
+        .where('projectId', '==', project.id)
+        .where('status', '==', 'review')
+        .get();
+      const { owner, repo } = splitRepo(project.repoFullName);
+      const octokit = installationOctokit(project.installationId);
+      await Promise.all(
+        tickets.docs.map(async doc => {
+          const prNumber = doc.get('prNumber') as number | null;
+          if (!prNumber) return;
+          const pr = await settledPull(octokit, owner, repo, prNumber);
+          if (pr && hasConflicts(pr)) await evaluateTicketCi(db, doc.id);
+        })
+      );
+    })
+  );
 }
 
 /** Finds the ticket whose PR has this number in a repository. */

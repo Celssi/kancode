@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
   addComment,
+  checkReviewConflicts,
   enqueueRun,
   evaluateTicketCi,
   loadTicket,
@@ -52,6 +53,8 @@ const Payload = z.object({
     .optional(),
   comment: z.object({ body: z.string() }).optional(),
   sender: z.object({ login: z.string(), type: z.string() }).optional(),
+  /** `push`: the updated ref, e.g. refs/heads/main. */
+  ref: z.string().optional(),
 });
 type Payload = z.infer<typeof Payload>;
 
@@ -226,6 +229,18 @@ export const POST = route({ auth: false }, async ({ request }) => {
   if (feedback) {
     await onReviewFeedback(db, repo, feedback);
     await dispatch();
+    return new Response('ok');
+  }
+
+  if (event === 'push' && payload.ref?.startsWith('refs/heads/')) {
+    const branch = payload.ref.slice('refs/heads/'.length);
+    // Kancode's own branches are not anyone's base branch.
+    if (!branch.startsWith('kancode/')) {
+      await checkReviewConflicts(db, repo, branch).catch(error =>
+        console.error('Conflict check failed', error)
+      );
+      await dispatch();
+    }
     return new Response('ok');
   }
 

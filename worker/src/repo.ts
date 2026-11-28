@@ -1,8 +1,32 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { errorMessage } from '../../shared/errors.ts';
 import type { Ticket } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
 import { must, sh } from './shell.ts';
+
+/**
+ * Merges `ref` into the checked-out branch. A clean merge is committed;
+ * with conflicts the merge is left in progress, with conflict markers in
+ * the files it returns.
+ */
+export async function mergeRef(
+  dir: string,
+  ref: string,
+  gitArgs = ''
+): Promise<string[]> {
+  const merge = await sh(`git ${gitArgs} merge --no-edit "${ref}"`, {
+    cwd: dir,
+  });
+  if (merge.code === 0) return [];
+  const unmerged = await must('git diff --name-only --diff-filter=U', {
+    cwd: dir,
+  });
+  const conflicts = unmerged.split('\n').filter(Boolean);
+  if (conflicts.length === 0) {
+    throw new Error(`Päähaaran yhdistäminen epäonnistui:\n${merge.output}`);
+  }
+  return conflicts;
+}
 
 /**
  * The ticket's clone of the repository. The agent works without the token;
@@ -73,6 +97,38 @@ export class RepoSession {
     return must(`git ${args}`, { cwd: this.dir, secret: this.token });
   }
 
+  /**
+   * Git options that send the token to GitHub, so fetches from origin work
+   * in the partial clone (including blobs fetched lazily during a merge).
+   */
+  private get basicAuth(): string {
+    return Buffer.from(`x-access-token:${this.token}`).toString('base64');
+  }
+
+  private get authArgs(): string {
+    return `-c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${this.basicAuth}"`;
+  }
+
+  /**
+   * Merges the latest base branch into the ticket branch. Returns the files
+   * left in conflict (empty when the merge was clean and committed).
+   */
+  async mergeBase(baseBranch: string): Promise<string[]> {
+    await must(`git ${this.authArgs} fetch -q origin "${baseBranch}"`, {
+      cwd: this.dir,
+      secret: this.basicAuth,
+    });
+    return mergeRef(this.dir, `origin/${baseBranch}`, this.authArgs);
+  }
+
+  /** Whether a merge is waiting for its conflicts to be resolved. */
+  async mergeInProgress(): Promise<boolean> {
+    return access(`${this.dir}/.git/MERGE_HEAD`).then(
+      () => true,
+      () => false
+    );
+  }
+
   async headSha(): Promise<string> {
     return (await this.git('rev-parse HEAD')).trim();
   }
@@ -112,6 +168,12 @@ export class RepoSession {
    */
   async saveWip(ticket: Ticket, why: string): Promise<void> {
     try {
+      // Never push conflict markers: drop the unfinished merge instead.
+      if (await this.mergeInProgress()) {
+        await this.git('merge --abort');
+        this.log.add('status', 'Keskeneräinen yhdistäminen peruttiin');
+        return;
+      }
       const committed = await this.commitAll(
         `WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}\n\n${why}`.slice(
           0,

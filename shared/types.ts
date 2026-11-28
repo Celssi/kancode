@@ -163,14 +163,19 @@ export interface TicketComment {
   createdAt: number;
 }
 
-export type RunKind = 'implement' | 'fix_ci' | 'resume' | 'address_review';
+export type RunKind =
+  'implement' | 'fix_ci' | 'resume' | 'address_review' | 'resolve_conflicts';
 
 /**
  * Runs that work on an open PR after it was published: they keep its
  * description and report what they did as a comment.
  */
 export function isPullFollowUp(kind: RunKind): boolean {
-  return kind === 'fix_ci' || kind === 'address_review';
+  return (
+    kind === 'fix_ci' ||
+    kind === 'address_review' ||
+    kind === 'resolve_conflicts'
+  );
 }
 export type RunStatus =
   'queued' | 'running' | 'succeeded' | 'needs_input' | 'failed';

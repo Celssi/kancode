@@ -28,8 +28,9 @@ Kancode käyttää omaa GitHub Appia (Settings → Developer settings → GitHub
 
 - Webhook URL: `https://kancode.celssi.fi/api/github/webhook`, secret = Secret Managerin `KANCODE_GITHUB_WEBHOOK_SECRET`
 - Repository permissions: Contents RW, Pull requests RW, Workflows RW, Checks R, Commit statuses R, Actions R, Metadata R
-- Events: Check suite, Check run, Status, Pull request, Pull request review, Issue comment
+- Events: Check suite, Check run, Status, Pull request, Pull request review, Issue comment, Push
   - Pull request review ja Issue comment: ihmisen palaute PR:ssä käynnistää katselmointikorjauksen. Jos GitHub ei tarjoa Issue comment -eventtiä, lisää Issues R -oikeus.
+  - Push: kun päähaara liikkuu, konfliktiin joutuneet PR:t saavat korjausajon.
 - Tallenna App ID, slug ja private key Secret Manageriin (`KANCODE_GITHUB_APP_ID`, `KANCODE_GITHUB_APP_SLUG`, `KANCODE_GITHUB_APP_PRIVATE_KEY`) ja asenna app haluttuihin repoihin.
 
 ## Deploy

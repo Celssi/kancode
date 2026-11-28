@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Project, Ticket } from '../../shared/types.ts';
-import { commitMessage, ticketPrompt } from './prompt.ts';
+import { commitMessage, conflictContext, ticketPrompt } from './prompt.ts';
 
 const ticket = {
   id: 'abc',
@@ -73,4 +73,18 @@ test('address_review prompt carries the feedback and skips prior work', () => {
     commitMessage(ticket, 'address_review'),
     /^Address review: Lisää haku/
   );
+});
+
+test('resolve_conflicts prompt names the base branch and the files', () => {
+  const prompt = ticketPrompt({
+    ticket,
+    project,
+    run: { kind: 'resolve_conflicts', context: conflictContext(['src/a.ts']) },
+    setupLog: '',
+    images: [],
+    priorWork: null,
+  });
+  assert.match(prompt, /merged origin\/main into the ticket branch/);
+  assert.match(prompt, /- `src\/a\.ts`/);
+  assert.match(conflictContext([]), /merge was clean/);
 });

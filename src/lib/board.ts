@@ -5,6 +5,7 @@ export const RUN_KIND_LABEL: Record<RunKind, string> = {
   fix_ci: 'CI-korjaus',
   resume: 'Jatko',
   address_review: 'Katselmointikorjaus',
+  resolve_conflicts: 'Konfliktien ratkaisu',
 };
 
 export interface ColumnDef {

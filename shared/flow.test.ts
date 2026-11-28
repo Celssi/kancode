@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decideCiAction, nextAttempts } from './flow.ts';
+import { decideCiAction, hasConflicts, nextAttempts } from './flow.ts';
 import { MAX_ATTEMPTS } from './types.ts';
 
 const base = {
@@ -45,4 +45,29 @@ test('nextAttempts: a restart starts over, review fixes do not count', () => {
   assert.equal(nextAttempts(3, { restart: true, countsAttempt: true }), 1);
   assert.equal(nextAttempts(3, { restart: false, countsAttempt: true }), 4);
   assert.equal(nextAttempts(3, { restart: false, countsAttempt: false }), 3);
+});
+
+test('a conflict is fixed before CI is looked at, within the attempts', () => {
+  assert.equal(
+    decideCiAction({ ...base, state: 'pending', conflict: true }),
+    'resolve_conflicts'
+  );
+  assert.equal(
+    decideCiAction({ ...base, conflict: true, attempts: MAX_ATTEMPTS }),
+    'give_up'
+  );
+  assert.equal(decideCiAction({ ...base, conflict: false }), 'merge');
+});
+
+test("hasConflicts reads both of GitHub's signals", () => {
+  assert.equal(hasConflicts({ mergeable: false }), true);
+  assert.equal(
+    hasConflicts({ mergeable: null, mergeable_state: 'dirty' }),
+    true
+  );
+  assert.equal(hasConflicts({ mergeable: null }), false);
+  assert.equal(
+    hasConflicts({ mergeable: true, mergeable_state: 'clean' }),
+    false
+  );
 });

@@ -40,6 +40,10 @@ export function ticketPrompt(input: {
     parts.push(
       `The pull request for this ticket is open, and a person reviewed it on GitHub. Your job now is to address their feedback: make the changes they ask for, or, where you disagree or a request is unclear, leave the code as it is and explain why in your final message. The branch already contains the earlier implementation. Their feedback:\n\n${run.context}\n\nFinish with a short message for the reviewer, in the language of their feedback, saying what you changed.`
     );
+  } else if (run.kind === 'resolve_conflicts') {
+    parts.push(
+      `The pull request for this ticket is open, but the base branch has moved on and the PR could not be merged. Kancode has merged origin/${project.defaultBranch} into the ticket branch. ${run.context}\n\nKeep the intent of both sides: the base branch's new changes and this ticket's work. Remove every conflict marker, then run the project's checks and fix anything the merge broke. Do not commit; Kancode commits the merge. Finish with a short note on how you resolved the conflicts.`
+    );
   } else if (run.kind === 'resume') {
     parts.push(
       `You asked the user a question earlier and they answered. The branch contains your work so far. Conversation on the ticket:\n\n${run.context}\n\nContinue the implementation.`
@@ -64,7 +68,16 @@ export function commitMessage(
   const prefix: Partial<Record<Run['kind'], string>> = {
     fix_ci: 'Fix CI: ',
     address_review: 'Address review: ',
+    resolve_conflicts: 'Merge base branch: ',
   };
   const title = `${prefix[kind] ?? ''}${ticket.title}`;
   return `${title}\n\nKancode ticket ${ticket.id}`;
+}
+
+/** What the merge left for the agent, for a resolve_conflicts run. Pure. */
+export function conflictContext(conflicts: string[]): string {
+  if (conflicts.length === 0) {
+    return 'The merge was clean, but the combined code may still be broken.';
+  }
+  return `These files have conflicts to resolve:\n${conflicts.map(f => `- \`${f}\``).join('\n')}`;
 }

@@ -23,7 +23,7 @@ import {
   releaseTicket,
   type RunContext,
 } from './lifecycle.ts';
-import { commitMessage, ticketPrompt } from './prompt.ts';
+import { commitMessage, conflictContext, ticketPrompt } from './prompt.ts';
 import {
   postPullComment,
   postReview,
@@ -107,6 +107,23 @@ async function askUser(
   });
 }
 
+/** Merges the base branch for a conflict fix; returns the agent's context. */
+async function mergeBaseBranch(
+  repo: RepoSession,
+  project: Project,
+  log: EventLog
+): Promise<string> {
+  await log.phase('setup', `Yhdistetään ${project.defaultBranch}`);
+  const conflicts = await repo.mergeBase(project.defaultBranch);
+  log.add(
+    'status',
+    conflicts.length
+      ? `Konflikteja ${conflicts.length} tiedostossa`
+      : 'Yhdistäminen onnistui ilman konflikteja'
+  );
+  return conflictContext(conflicts);
+}
+
 /** Clone → setup → agent → checks → review → PR. */
 async function execute(ctx: RunContext) {
   const { run, log, ticketRef } = ctx;
@@ -127,10 +144,15 @@ async function execute(ctx: RunContext) {
     log,
   });
   ctx.wip = { repo, ticket };
+  const baseSha = await repo.headSha();
+  // A conflict fix merges the base branch first, so setup sees the result.
+  const work =
+    run.kind === 'resolve_conflicts'
+      ? { ...run, context: await mergeBaseBranch(repo, project, log) }
+      : run;
   // Independent preparation: setup works in the tree, images go next to it,
   // and the prior-work check only reads git history.
-  const [baseSha, setupLog, images, priorWork] = await Promise.all([
-    repo.headSha(),
+  const [setupLog, images, priorWork] = await Promise.all([
     runSetup(project.setupCommands, WORKDIR, log),
     loadImages(ticket, log),
     isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
@@ -145,7 +167,7 @@ async function execute(ctx: RunContext) {
     limits: agentLimits(project, process.env),
   });
   const first = await session.prompt(
-    ticketPrompt({ ticket, project, run, setupLog, images, priorWork })
+    ticketPrompt({ ticket, project, run: work, setupLog, images, priorWork })
   );
   if (first.question) {
     await askUser(ctx, repo, ticket, first.question);
