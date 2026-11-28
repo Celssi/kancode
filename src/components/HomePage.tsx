@@ -380,14 +380,15 @@ export default function HomePage() {
         onClose={connect.hide}
         onConnected={selectProject}
       />
-      <StatsDialog
-        key={`stats:${stats.key}`}
-        open={stats.open}
-        onClose={stats.hide}
-        projects={projects ?? []}
-        tickets={tickets ?? []}
-        settings={appSettings}
-      />
+      {stats.key > 0 ? (
+        <StatsDialog
+          key={`stats:${stats.key}`}
+          open={stats.open}
+          onClose={stats.hide}
+          projects={projects ?? []}
+          settings={appSettings}
+        />
+      ) : null}
       <ProjectSettingsDialog
         key={`settings:${settings.key}:${project?.id}`}
         project={project}

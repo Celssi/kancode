@@ -6,6 +6,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   limit,
   onSnapshot,
   orderBy,
@@ -107,6 +108,17 @@ export function useRecentRuns(since: number | null) {
           orderBy('startedAt', 'desc')
         ),
     `recent-runs:${since}`
+  );
+}
+
+/** Tickets by id, from any project (at most 30, Firestore's `in` limit). */
+export function useTicketsById(ids: string[]) {
+  const wanted = ids.slice(0, 30);
+  return useCollection<Ticket>(
+    wanted.length > 0
+      ? query(collection(db, 'tickets'), where(documentId(), 'in', wanted))
+      : null,
+    `tickets-by-id:${wanted.join(',')}`
   );
 }
 

@@ -16,10 +16,10 @@ import {
   Table,
   Text,
 } from '@chakra-ui/react';
-import type { AppSettings, Project, RunKind, Ticket } from '@shared/types';
+import type { AppSettings, Project, RunKind } from '@shared/types';
 import { api } from '@/lib/apiClient';
 import { RUN_KIND_LABEL } from '@/lib/board';
-import { useRecentRuns } from '@/lib/firestore';
+import { useRecentRuns, useTicketsById } from '@/lib/firestore';
 import { showError } from '@/lib/notify';
 import {
   formatDuration,
@@ -173,19 +173,17 @@ export function StatsDialog({
   open,
   onClose,
   projects,
-  tickets,
   settings,
 }: {
   open: boolean;
   onClose: () => void;
   projects: Project[];
-  /** The current project's tickets, for ticket names. */
-  tickets: Ticket[];
   settings: AppSettings;
 }) {
   // The parent remounts the dialog on every opening, so "now" is fresh.
+  // The query stays while the dialog closes, so its numbers do not blink.
   const [now] = useState(() => Date.now());
-  const runs = useRecentRuns(open ? statsSince(now) : null);
+  const runs = useRecentRuns(statsSince(now));
   const stats = useMemo(
     () => (runs ? summarizeRuns(runs, now) : null),
     [runs, now]
@@ -194,9 +192,12 @@ export function StatsDialog({
     () => new Map(projects.map(p => [p.id, p.name])),
     [projects]
   );
+  const topTickets = useTicketsById(
+    stats?.topTickets.map(line => line.id) ?? []
+  );
   const ticketNames = useMemo(
-    () => new Map(tickets.map(t => [t.id, t.title])),
-    [tickets]
+    () => new Map((topTickets ?? []).map(t => [t.id, t.title])),
+    [topTickets]
   );
 
   return (
@@ -208,7 +209,9 @@ export function StatsDialog({
             projectName={id => projectNames.get(id) ?? 'Poistettu projekti'}
             ticketName={(id, projectId) =>
               ticketNames.get(id) ??
-              `${projectNames.get(projectId) ?? 'Projekti'} · ${id.slice(0, 6)}`
+              (topTickets === null
+                ? '…'
+                : `Poistettu tiketti (${projectNames.get(projectId) ?? 'projekti'})`)
             }
           />
         ) : (
