@@ -57,6 +57,7 @@ import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
 import { Markdown } from '@/components/Markdown';
 import { ReviewPanel } from '@/components/ReviewPanel';
+import { RiskPanel } from '@/components/RiskPanel';
 import { AddImagesButton, TicketImages } from '@/components/Attachments';
 import {
   deleteAttachment,
@@ -560,7 +561,10 @@ function MoreMenu({
   onClose: () => void;
   onSplit: () => void;
 }) {
-  const idle = !active && ticket.status !== 'needs_input';
+  const idle =
+    !active &&
+    ticket.status !== 'needs_input' &&
+    ticket.status !== 'needs_approval';
   const otherProjects = projects.filter(p => p.id !== ticket.projectId);
   const canChangeProject =
     idle && !ticket.branch && !ticket.prNumber && otherProjects.length > 0;
@@ -670,7 +674,10 @@ function TicketActions({
   const queued = isQueued(ticket);
   const active = ticket.status === 'in_progress' || queued;
   const canStart = !queued && STARTABLE_STATUSES.includes(ticket.status);
-  const canStop = active || ticket.status === 'needs_input';
+  const canStop =
+    active ||
+    ticket.status === 'needs_input' ||
+    ticket.status === 'needs_approval';
   const canMerge = ticket.status === 'review' && Boolean(ticket.prNumber);
 
   return (
@@ -759,6 +766,7 @@ function Details({
   const active = ticket.status === 'in_progress' || isQueued(ticket);
   return (
     <>
+      {ticket.risk ? <RiskPanel ticket={ticket} risk={ticket.risk} /> : null}
       {ticket.review ? <ReviewPanel review={ticket.review} /> : null}
       {editing ? (
         <Editor

@@ -8,6 +8,7 @@ export const TICKET_STATUSES = [
   'todo',
   'in_progress',
   'needs_input',
+  'needs_approval',
   'review',
   'done',
   'failed',
@@ -15,6 +16,47 @@ export const TICKET_STATUSES = [
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
 export type MergePolicy = 'auto' | 'manual';
+
+export const RISK_LEVELS = ['low', 'medium', 'high', 'critical'] as const;
+export type RiskLevel = (typeof RISK_LEVELS)[number];
+
+export const RISK_LABEL: Record<RiskLevel, string> = {
+  low: 'Matala',
+  medium: 'Kohtalainen',
+  high: 'Korkea',
+  critical: 'Kriittinen',
+};
+/** Approval is asked from this level up; 'off' skips the assessment. */
+export type RiskThreshold = RiskLevel | 'off';
+export const DEFAULT_RISK_THRESHOLD: RiskThreshold = 'high';
+
+/** The agent's assessment of a ticket before it writes any code. */
+export interface RiskAssessment {
+  level: RiskLevel;
+  summary: string;
+  /** What makes the change risky (or not), one point each. */
+  factors: string[];
+  /** The implementation plan, in markdown. */
+  plan: string;
+}
+
+export interface TicketRisk extends RiskAssessment {
+  assessedAt: number;
+  runId: string;
+  /** The owner's answer when approval was needed; null otherwise. */
+  decision: 'approved' | 'rejected' | null;
+  decidedAt: number | null;
+}
+
+/** Whether a risk level needs the owner's approval under a threshold. Pure. */
+export function needsApproval(
+  level: RiskLevel,
+  threshold: RiskThreshold | null | undefined
+): boolean {
+  const limit = threshold ?? DEFAULT_RISK_THRESHOLD;
+  if (limit === 'off') return false;
+  return RISK_LEVELS.indexOf(level) >= RISK_LEVELS.indexOf(limit);
+}
 
 export interface Project {
   id: string;
@@ -36,6 +78,8 @@ export interface Project {
   maxRunBudgetUsd?: number | null;
   /** Turn limit for one agent conversation; null = default. */
   maxTurns?: number | null;
+  /** Approval is asked from this risk level up; missing = 'high'. */
+  riskThreshold?: RiskThreshold;
   createdAt: number;
 }
 
@@ -121,6 +165,8 @@ export interface Ticket {
   attachments?: TicketAttachment[];
   /** The latest automated code review of the PR. */
   review?: TicketReview | null;
+  /** The risk assessment made before the implementation. */
+  risk?: TicketRisk | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -178,7 +224,12 @@ export function isPullFollowUp(kind: RunKind): boolean {
   );
 }
 export type RunStatus =
-  'queued' | 'running' | 'succeeded' | 'needs_input' | 'failed';
+  | 'queued'
+  | 'running'
+  | 'succeeded'
+  | 'needs_input'
+  | 'needs_approval'
+  | 'failed';
 export type RunPhase =
   | 'starting'
   | 'cloning'
@@ -197,6 +248,8 @@ export interface Run {
   kind: RunKind;
   /** The ticket's priority when the run was queued (orders the queue). */
   priority?: Priority;
+  /** The owner approved the risk assessment: implement without a new one. */
+  riskApproved?: boolean;
   status: RunStatus;
   phase: RunPhase;
   /** Extra context for follow-up runs (CI report, answer, review comments). */

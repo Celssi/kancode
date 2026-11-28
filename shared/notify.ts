@@ -24,6 +24,7 @@ export interface TicketNotification {
 
 const MESSAGES: Partial<Record<TicketStatus, string>> = {
   needs_input: 'Agentti kysyy',
+  needs_approval: 'Riskiarvio odottaa lupaasi',
   review: 'PR valmis katselmoitavaksi',
   failed: 'Epäonnistui',
   done: 'Valmis',

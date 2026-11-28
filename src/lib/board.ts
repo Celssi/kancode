@@ -1,4 +1,31 @@
-import type { Priority, RunKind, Ticket, TicketStatus } from '@shared/types';
+import type {
+  Priority,
+  RiskLevel,
+  RiskThreshold,
+  RunKind,
+  Ticket,
+  TicketStatus,
+} from '@shared/types';
+
+// Relative, so node --test can run this file without the path alias.
+export { RISK_LABEL } from '../../shared/types.ts';
+
+export const RISK_COLOR: Record<RiskLevel, string> = {
+  low: 'green',
+  medium: 'yellow',
+  high: 'orange',
+  critical: 'red',
+};
+
+/** The project setting's choices, in the order shown. */
+export const RISK_THRESHOLD_OPTIONS: { value: RiskThreshold; label: string }[] =
+  [
+    { value: 'off', label: 'Pois päältä' },
+    { value: 'low', label: 'Kysy aina' },
+    { value: 'medium', label: 'Kohtalaisesta riskistä alkaen' },
+    { value: 'high', label: 'Korkeasta riskistä alkaen (oletus)' },
+    { value: 'critical', label: 'Vain kriittisestä riskistä' },
+  ];
 
 export const RUN_KIND_LABEL: Record<RunKind, string> = {
   implement: 'Toteutus',
@@ -39,7 +66,7 @@ export const COLUMNS: ColumnDef[] = [
   {
     id: 'agent',
     title: 'Työn alla',
-    statuses: ['in_progress', 'needs_input', 'failed'],
+    statuses: ['in_progress', 'needs_input', 'needs_approval', 'failed'],
     dropStatus: 'in_progress',
     color: 'blue',
   },
@@ -78,6 +105,7 @@ export const STATUS_LABEL: Record<TicketStatus, string> = {
   todo: 'Todo',
   in_progress: 'Työn alla',
   needs_input: 'Odottaa vastaustasi',
+  needs_approval: 'Odottaa lupaa',
   review: 'Review',
   done: 'Valmis',
   failed: 'Epäonnistui',
@@ -88,6 +116,7 @@ export const STATUS_COLOR: Record<TicketStatus, string> = {
   todo: 'gray',
   in_progress: 'blue',
   needs_input: 'orange',
+  needs_approval: 'orange',
   review: 'purple',
   done: 'green',
   failed: 'red',
@@ -105,8 +134,13 @@ export function canDrop(ticket: Ticket, target: ColumnDef): boolean {
   // Only Kancode moves tickets into In progress and Review.
   if (target.id === 'agent' || target.id === 'review') return false;
   // An active run is stopped from the ticket view, not by dragging.
-  if (ticket.status === 'in_progress' || ticket.status === 'needs_input')
+  if (
+    ticket.status === 'in_progress' ||
+    ticket.status === 'needs_input' ||
+    ticket.status === 'needs_approval'
+  ) {
     return false;
+  }
   if (isQueued(ticket)) return false;
   return true;
 }

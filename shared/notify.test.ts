@@ -16,6 +16,10 @@ test('notificationFor covers the statuses worth a notification', () => {
     'PR valmis katselmoitavaksi'
   );
   assert.equal(notificationFor(ticket, 'failed')?.title, 'Epäonnistui');
+  assert.equal(
+    notificationFor(ticket, 'needs_approval')?.title,
+    'Riskiarvio odottaa lupaasi'
+  );
   assert.equal(notificationFor(ticket, 'done')?.title, 'Valmis');
   assert.equal(notificationFor(ticket, 'in_progress'), null);
   assert.equal(notificationFor(ticket, 'backlog'), null);

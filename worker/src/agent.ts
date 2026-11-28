@@ -4,7 +4,11 @@ import {
   tool,
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import type { RunPhase } from '../../shared/types.ts';
+import {
+  RISK_LEVELS,
+  type RiskAssessment,
+  type RunPhase,
+} from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
 
 export const AGENT_RULES = `You are running inside Kancode, an autonomous software delivery pipeline. You are implementing one kanban ticket in a fresh clone of the repository, on a dedicated branch, with no human watching in real time.
@@ -27,6 +31,8 @@ export interface AgentOutcome {
   turns: number;
   sessionId: string | null;
   isError: boolean;
+  /** Set when an assessing run submitted its risk assessment. */
+  risk: RiskAssessment | null;
 }
 
 function describeTool(name: string, input: Record<string, unknown>): string {
@@ -54,9 +60,37 @@ export async function runAgent(options: {
   /** What this conversation may still spend. */
   maxBudgetUsd: number;
   maxTurns: number;
+  /** Assess the risk only: no file edits, and a submit_risk tool. */
+  assess?: boolean;
 }): Promise<AgentOutcome> {
   const { log } = options;
   let question: string | null = null;
+  let risk: RiskAssessment | null = null;
+
+  const assessTools = options.assess
+    ? [
+        tool(
+          'submit_risk',
+          'Submit the risk assessment and implementation plan. Call exactly once, then stop.',
+          {
+            level: z.enum(RISK_LEVELS),
+            summary: z.string().describe('Two sentences on the risk.'),
+            factors: z
+              .array(z.string())
+              .describe('What decided the level, one point each.'),
+            plan: z.string().describe('The implementation plan, markdown.'),
+          },
+          async args => {
+            risk = args;
+            return {
+              content: [
+                { type: 'text', text: 'Assessment recorded. Stop now.' },
+              ],
+            };
+          }
+        ),
+      ]
+    : [];
 
   const kancode = createSdkMcpServer({
     name: 'kancode',
@@ -96,6 +130,7 @@ export async function runAgent(options: {
           return { content: [{ type: 'text', text: 'ok' }] };
         }
       ),
+      ...assessTools,
     ],
   });
 
@@ -106,6 +141,7 @@ export async function runAgent(options: {
     turns: 0,
     sessionId: null,
     isError: false,
+    risk: null,
   };
 
   const stream = query({
@@ -125,7 +161,9 @@ export async function runAgent(options: {
         append: `${AGENT_RULES}\n\n${options.appendRules}`.trim(),
       },
       mcpServers: { kancode },
-      disallowedTools: ['AskUserQuestion'],
+      disallowedTools: options.assess
+        ? ['AskUserQuestion', 'Edit', 'Write', 'NotebookEdit']
+        : ['AskUserQuestion'],
       ...(options.resume ? { resume: options.resume } : {}),
     },
   });
@@ -160,5 +198,6 @@ export async function runAgent(options: {
     }
   }
   outcome.question = question;
+  outcome.risk = risk;
   return outcome;
 }

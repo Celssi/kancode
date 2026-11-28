@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decideCiAction, hasConflicts, nextAttempts } from './flow.ts';
+import {
+  approvedContext,
+  decideCiAction,
+  hasConflicts,
+  nextAttempts,
+} from './flow.ts';
 import { MAX_ATTEMPTS } from './types.ts';
 
 const base = {
@@ -69,5 +74,21 @@ test("hasConflicts reads both of GitHub's signals", () => {
   assert.equal(
     hasConflicts({ mergeable: true, mergeable_state: 'clean' }),
     false
+  );
+});
+
+test("approvedContext carries the plan and the owner's note", () => {
+  const risk = {
+    level: 'high',
+    summary: 'Koskee maksuja.',
+    plan: '- vaihe 1',
+  } as const;
+  assert.equal(
+    approvedContext(risk, '  Älä koske webhookiin. '),
+    'Risk level high: Koskee maksuja.\n\nPlan:\n- vaihe 1\n\nNote from the owner:\nÄlä koske webhookiin.'
+  );
+  assert.equal(
+    approvedContext(risk, ''),
+    'Risk level high: Koskee maksuja.\n\nPlan:\n- vaihe 1'
   );
 });

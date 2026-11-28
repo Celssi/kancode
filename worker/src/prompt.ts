@@ -13,6 +13,8 @@ export function ticketPrompt(input: {
   setupLog: string;
   images: string[];
   priorWork: string | null;
+  /** The plan this run's own risk assessment made, when it made one. */
+  plan?: string | null;
 }): string {
   const { ticket, project, run, setupLog, images, priorWork } = input;
   const parts = [
@@ -32,6 +34,15 @@ export function ticketPrompt(input: {
   }
   if (setupLog) parts.push(`Setup output (tail):\n\`\`\`\n${setupLog}\n\`\`\``);
   if (!isPullFollowUp(run.kind) && priorWork) parts.push(priorWork);
+  if (input.plan) {
+    parts.push(
+      `You assessed this ticket above, and its risk is within what the owner allows. Now implement it following your plan:\n\n${input.plan}`
+    );
+  } else if (run.kind === 'implement' && run.context) {
+    parts.push(
+      `The owner reviewed your earlier risk assessment and approved it. Implement the ticket following the approved plan:\n\n${run.context}`
+    );
+  }
   if (run.kind === 'fix_ci') {
     parts.push(
       `The pull request for this ticket is open and CI FAILED. Your job now is to make CI pass. The branch already contains the earlier implementation. Failure report:\n\n${run.context}`

@@ -11,6 +11,9 @@ import { installationToken } from '../../shared/github.ts';
 import { continuationNote } from '../../shared/resume.ts';
 import {
   branchName,
+  needsApproval,
+  RISK_LABEL,
+  type TicketRisk,
   isPullFollowUp,
   type Project,
   type Run,
@@ -37,6 +40,7 @@ import {
 import { RepoSession } from './repo.ts';
 import { reviewLoop } from './reviewLoop.ts';
 import { agentLimits } from './limits.ts';
+import { riskPrompt, shouldAssess } from './risk.ts';
 import { AgentSession } from './session.ts';
 
 /** Images for the agent; a failed download is logged and skipped. */
@@ -129,6 +133,62 @@ async function mergeBaseBranch(
   return conflictContext(conflicts);
 }
 
+/**
+ * Assesses the ticket's risk before any code is written. Returns the plan
+ * to implement, or null when the run stopped (a question, or the owner's
+ * approval is needed).
+ */
+async function assess(
+  ctx: RunContext,
+  repo: RepoSession,
+  session: AgentSession,
+  loaded: { ticket: Ticket; project: Project },
+  images: string[]
+): Promise<string | null> {
+  const { ticket, project } = loaded;
+  await ctx.log.phase('planning', 'Arvioidaan riskit');
+  const outcome = await session.prompt(
+    riskPrompt({ ticket, project, context: ctx.run.context, images }),
+    { assess: true }
+  );
+  // The assessment may not change the tree; drop anything it left behind.
+  await repo.discardChanges();
+  if (outcome.question) {
+    await askUser(ctx, repo, ticket, outcome.question);
+    return null;
+  }
+  if (!outcome.risk) {
+    throw new Error('Agentti ei tehnyt riskiarviota.');
+  }
+  const risk: TicketRisk = {
+    ...outcome.risk,
+    assessedAt: Date.now(),
+    runId: ctx.run.id,
+    decision: null,
+    decidedAt: null,
+  };
+  if (!needsApproval(risk.level, project.riskThreshold)) {
+    await transitionTicket(db, ticket.id, { risk });
+    ctx.log.add(
+      'status',
+      `Riskiarvio: ${RISK_LABEL[risk.level]} – jatketaan toteutukseen`
+    );
+    return risk.plan;
+  }
+  await transitionTicket(
+    db,
+    ticket.id,
+    { status: 'needs_approval', risk },
+    `Riskiarvio: ${RISK_LABEL[risk.level]}. Agentti odottaa lupaasi ennen kuin muuttaa koodia.\n\n${risk.summary}`
+  );
+  await finishRun(ctx, {
+    status: 'needs_approval',
+    phase: 'done',
+    summary: risk.summary,
+  });
+  return null;
+}
+
 /** Clone → setup → agent → checks → review → PR. */
 async function execute(ctx: RunContext) {
   const { run, log, ticketRef } = ctx;
@@ -171,8 +231,21 @@ async function execute(ctx: RunContext) {
     totals: ctx.totals,
     limits: agentLimits(project, process.env),
   });
+  let plan: string | null = null;
+  if (shouldAssess(run, project, ticket)) {
+    plan = await assess(ctx, repo, session, loaded, images);
+    if (plan === null) return;
+  }
   const first = await session.prompt(
-    ticketPrompt({ ticket, project, run: work, setupLog, images, priorWork })
+    ticketPrompt({
+      ticket,
+      project,
+      run: work,
+      setupLog,
+      images,
+      priorWork,
+      plan,
+    })
   );
   if (first.question) {
     await askUser(ctx, repo, ticket, first.question);

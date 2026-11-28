@@ -23,6 +23,7 @@ const STATUS_COLOR: Record<Run['status'], string> = {
   running: 'blue',
   succeeded: 'green',
   needs_input: 'orange',
+  needs_approval: 'orange',
   failed: 'red',
 };
 

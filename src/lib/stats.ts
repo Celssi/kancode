@@ -77,7 +77,12 @@ export function summarizeRuns(runs: Run[], now: number): RunStats {
     byKind[run.kind] = (byKind[run.kind] ?? 0) + 1;
     if (run.finishedAt === null) continue;
     finished += 1;
-    if (run.status === 'succeeded' || run.status === 'needs_input') {
+    // Stopping to ask the owner is the run doing its job.
+    if (
+      run.status === 'succeeded' ||
+      run.status === 'needs_input' ||
+      run.status === 'needs_approval'
+    ) {
       succeeded += 1;
     }
     durations.push(run.finishedAt - run.startedAt);

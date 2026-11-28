@@ -10,7 +10,14 @@ import {
   Stack,
   Textarea,
 } from '@chakra-ui/react';
-import { AGENT_MODELS, type MergePolicy, type Project } from '@shared/types';
+import {
+  AGENT_MODELS,
+  DEFAULT_RISK_THRESHOLD,
+  type MergePolicy,
+  type Project,
+  type RiskThreshold,
+} from '@shared/types';
+import { RISK_THRESHOLD_OPTIONS } from '@/lib/board';
 import { deleteProject, updateProject } from '@/lib/firestore';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AppDialog } from '@/components/ui/app-dialog';
@@ -31,6 +38,7 @@ interface AgentSettings {
   model: string;
   budget: string;
   turns: string;
+  risk: RiskThreshold;
 }
 
 function AgentFields({
@@ -42,6 +50,28 @@ function AgentFields({
 }) {
   return (
     <Stack gap={4}>
+      <Field.Root>
+        <Field.Label>Riskiarvio</Field.Label>
+        <NativeSelect.Root>
+          <NativeSelect.Field
+            value={value.risk}
+            onChange={e =>
+              onChange({ ...value, risk: e.target.value as RiskThreshold })
+            }
+          >
+            {RISK_THRESHOLD_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </NativeSelect.Field>
+          <NativeSelect.Indicator />
+        </NativeSelect.Root>
+        <Field.HelperText>
+          Agentti arvioi riskin ennen koodaamista. Rajan ylittyessä se odottaa
+          lupaasi.
+        </Field.HelperText>
+      </Field.Root>
       <Field.Root>
         <Field.Label>Malli</Field.Label>
         <NativeSelect.Root>
@@ -114,6 +144,7 @@ export function ProjectSettingsDialog({
     model: project?.agentModel ?? '',
     budget: project?.maxRunBudgetUsd ? String(project.maxRunBudgetUsd) : '',
     turns: project?.maxTurns ? String(project.maxTurns) : '',
+    risk: project?.riskThreshold ?? DEFAULT_RISK_THRESHOLD,
   }));
 
   if (!project) return null;
@@ -129,6 +160,7 @@ export function ProjectSettingsDialog({
       agentModel: agent.model || null,
       maxRunBudgetUsd: limit(agent.budget),
       maxTurns: turns === null ? null : Math.round(turns),
+      riskThreshold: agent.risk,
     });
     toaster.success({ title: 'Asetukset tallennettu' });
     onClose();

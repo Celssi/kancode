@@ -26,6 +26,8 @@ service cloud.firestore {
         .affectedKeys().hasAny(['repoFullName', 'installationId'])
         && optionalLimit(request.resource.data, 'maxRunBudgetUsd')
         && optionalLimit(request.resource.data, 'maxTurns')
+        && (!('riskThreshold' in request.resource.data)
+          || request.resource.data.riskThreshold in ['off', 'low', 'medium', 'high', 'critical'])
         && (!('agentModel' in request.resource.data)
           || request.resource.data.agentModel == null
           || request.resource.data.agentModel is string);
@@ -35,7 +37,7 @@ service cloud.firestore {
       allow read, create, delete: if signedIn();
       // Run bookkeeping belongs to the server and the runner.
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
-        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review']);
+        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk']);
 
       match /comments/{commentId} {
         allow read, create: if signedIn();

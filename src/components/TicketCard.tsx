@@ -9,9 +9,10 @@ import {
   LuGitPullRequest,
   LuImage,
   LuMessageCircleQuestion,
+  LuShieldAlert,
 } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
-import { isQueued, timeAgo } from '@/lib/board';
+import { isQueued, RISK_COLOR, RISK_LABEL, timeAgo } from '@/lib/board';
 
 const PRIORITY_STRIPE = {
   high: 'red.solid',
@@ -38,6 +39,13 @@ function StatusBadge({ ticket }: { ticket: Ticket }) {
     return (
       <Badge colorPalette="orange" size="sm" gap={1}>
         <LuMessageCircleQuestion /> Odottaa vastaustasi
+      </Badge>
+    );
+  }
+  if (ticket.status === 'needs_approval') {
+    return (
+      <Badge colorPalette="orange" size="sm" gap={1}>
+        <LuShieldAlert /> Odottaa lupaa
       </Badge>
     );
   }
@@ -80,6 +88,7 @@ export function TicketCardOverlay({ ticket }: { ticket: Ticket }) {
 
 const BORDER_COLOR: Partial<Record<Ticket['status'], string>> = {
   needs_input: 'orange.emphasized',
+  needs_approval: 'orange.emphasized',
   failed: 'red.emphasized',
 };
 
@@ -105,6 +114,18 @@ function PrBadge({ ticket }: { ticket: Ticket }) {
   );
 }
 
+/** High and critical risk show on the card while the ticket is open. */
+function RiskBadge({ ticket }: { ticket: Ticket }) {
+  const level = ticket.risk?.level;
+  if (!level || level === 'low' || level === 'medium') return null;
+  if (ticket.status === 'done') return null;
+  return (
+    <Badge size="sm" variant="subtle" colorPalette={RISK_COLOR[level]}>
+      Riski: {RISK_LABEL[level]}
+    </Badge>
+  );
+}
+
 function CardBadges({ ticket }: { ticket: Ticket }) {
   const reviewBlocked = ticket.status === 'review' && ticket.review?.blocking;
   const images = ticket.attachments?.length ?? 0;
@@ -112,6 +133,7 @@ function CardBadges({ ticket }: { ticket: Ticket }) {
     <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
       <StatusBadge ticket={ticket} />
       <PrBadge ticket={ticket} />
+      <RiskBadge ticket={ticket} />
       {reviewBlocked ? (
         <Badge size="sm" colorPalette="orange" variant="subtle">
           Katselmointi: korjattavaa

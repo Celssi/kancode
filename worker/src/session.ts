@@ -50,7 +50,10 @@ export class AgentSession {
     return Math.max(0, this.limits.runBudgetUsd - this.totals.cost);
   }
 
-  async prompt(prompt: string): Promise<AgentOutcome> {
+  async prompt(
+    prompt: string,
+    options: { assess?: boolean } = {}
+  ): Promise<AgentOutcome> {
     const budget = this.remainingBudgetUsd;
     if (budget < MIN_BUDGET_USD) {
       const limit = this.limits.runBudgetUsd.toFixed(2);
@@ -65,6 +68,7 @@ export class AgentSession {
       model: this.limits.model,
       maxBudgetUsd: budget,
       maxTurns: this.limits.maxTurns,
+      assess: options.assess,
     });
     this.addCost(outcome.costUsd, outcome.turns);
     this.last = outcome;

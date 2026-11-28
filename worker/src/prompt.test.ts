@@ -88,3 +88,26 @@ test('resolve_conflicts prompt names the base branch and the files', () => {
   assert.match(prompt, /- `src\/a\.ts`/);
   assert.match(conflictContext([]), /merge was clean/);
 });
+
+test('implement prompt carries the assessed or the approved plan', () => {
+  const own = ticketPrompt({
+    ticket,
+    project,
+    run: { kind: 'implement', context: '' },
+    setupLog: '',
+    images: [],
+    priorWork: null,
+    plan: '- muuta hakua',
+  });
+  assert.match(own, /within what the owner allows[\s\S]*- muuta hakua/);
+  const approved = ticketPrompt({
+    ticket,
+    project,
+    run: { kind: 'implement', context: 'Plan:\n- hyväksytty' },
+    setupLog: '',
+    images: [],
+    priorWork: null,
+  });
+  assert.match(approved, /owner reviewed your earlier risk assessment/);
+  assert.match(approved, /- hyväksytty/);
+});

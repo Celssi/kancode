@@ -14,6 +14,7 @@ import {
   type MergePolicy,
   type RunKind,
   type Ticket,
+  type TicketRisk,
 } from './types.ts';
 
 type CommentAuthor = 'user' | 'agent' | 'system';
@@ -77,9 +78,16 @@ export async function enqueueRun(
      * up the automatic attempts that stop a CI fix loop.
      */
     countsAttempt?: boolean;
+    /** The owner approved the risk assessment; the runner skips it. */
+    riskApproved?: boolean;
   } = {}
 ): Promise<string | null> {
-  const { context = '', restart = false, countsAttempt = true } = options;
+  const {
+    context = '',
+    restart = false,
+    countsAttempt = true,
+    riskApproved = false,
+  } = options;
   const ticketRef = db.collection('tickets').doc(ticketId);
   const runRef = db.collection('runs').doc();
   return db.runTransaction(async tx => {
@@ -109,6 +117,7 @@ export async function enqueueRun(
       projectId: ticket.projectId,
       kind,
       priority: ticket.priority ?? 'normal',
+      ...(riskApproved ? { riskApproved: true } : {}),
       status: 'queued',
       phase: 'starting',
       context,
@@ -126,11 +135,26 @@ export async function enqueueRun(
       status: 'todo',
       currentRunId: runRef.id,
       attempts: nextAttempts(ticket.attempts ?? 0, { restart, countsAttempt }),
-      ...(restart ? { ciState: 'none' } : {}),
+      // A fresh start is assessed again: the ticket may have changed.
+      ...(restart ? { ciState: 'none', risk: null } : {}),
       updatedAt: now,
     });
     return runRef.id;
   });
+}
+
+/** The context an approved implementation run gets. Pure. */
+export function approvedContext(
+  risk: Pick<TicketRisk, 'level' | 'summary' | 'plan'>,
+  note: string
+): string {
+  return [
+    `Risk level ${risk.level}: ${risk.summary}`,
+    `Plan:\n${risk.plan}`,
+    note.trim() ? `Note from the owner:\n${note.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /** A ticket and its project, or null when either is gone. */

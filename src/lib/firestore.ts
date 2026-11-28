@@ -192,6 +192,7 @@ export async function updateProject(
       | 'agentModel'
       | 'maxRunBudgetUsd'
       | 'maxTurns'
+      | 'riskThreshold'
     >
   >
 ) {
