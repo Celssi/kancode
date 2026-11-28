@@ -39,6 +39,8 @@ export async function reviewLoop(options: {
       baseBranch: project.defaultBranch,
       round,
       log,
+      model: session.limits.reviewModel,
+      remainingBudgetUsd: session.remainingBudgetUsd,
     }).catch(error => {
       // A failed review does not block the PR; it just goes out unreviewed.
       log.add(

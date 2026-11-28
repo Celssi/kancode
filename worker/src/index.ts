@@ -26,6 +26,7 @@ import { commitMessage, ticketPrompt } from './prompt.ts';
 import { postReview, publishPullRequest } from './pullRequest.ts';
 import { RepoSession } from './repo.ts';
 import { reviewLoop } from './reviewLoop.ts';
+import { agentLimits } from './limits.ts';
 import { AgentSession } from './session.ts';
 
 /** Images for the agent; a failed download is logged and skipped. */
@@ -136,6 +137,7 @@ async function execute(ctx: RunContext) {
     agentNotes: project.agentNotes,
     log,
     totals: ctx.totals,
+    limits: agentLimits(project, process.env),
   });
   const first = await session.prompt(
     ticketPrompt({ ticket, project, run, setupLog, images, priorWork })

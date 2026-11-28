@@ -10,7 +10,7 @@ import {
   Stack,
   Textarea,
 } from '@chakra-ui/react';
-import type { MergePolicy, Project } from '@shared/types';
+import { AGENT_MODELS, type MergePolicy, type Project } from '@shared/types';
 import { deleteProject, updateProject } from '@/lib/firestore';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AppDialog } from '@/components/ui/app-dialog';
@@ -20,6 +20,73 @@ const lines = (text: string) =>
     .split('\n')
     .map(line => line.trim())
     .filter(Boolean);
+
+/** A positive number from a form field, or null (= the default). */
+function limit(text: string): number | null {
+  const n = Number(text.replace(',', '.'));
+  return text.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+interface AgentSettings {
+  model: string;
+  budget: string;
+  turns: string;
+}
+
+function AgentFields({
+  value,
+  onChange,
+}: {
+  value: AgentSettings;
+  onChange: (value: AgentSettings) => void;
+}) {
+  return (
+    <Stack gap={4}>
+      <Field.Root>
+        <Field.Label>Malli</Field.Label>
+        <NativeSelect.Root>
+          <NativeSelect.Field
+            value={value.model}
+            onChange={e => onChange({ ...value, model: e.target.value })}
+          >
+            <option value="">Oletus</option>
+            {AGENT_MODELS.map(m => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </NativeSelect.Field>
+          <NativeSelect.Indicator />
+        </NativeSelect.Root>
+        <Field.HelperText>
+          Edullisempi malli riittää usein pieniin tiketteihin.
+        </Field.HelperText>
+      </Field.Root>
+      <HStack gap={3} align="start">
+        <Field.Root>
+          <Field.Label>Budjetti / ajo ($)</Field.Label>
+          <Input
+            inputMode="decimal"
+            placeholder="20"
+            value={value.budget}
+            onChange={e => onChange({ ...value, budget: e.target.value })}
+          />
+          <Field.HelperText>Katselmointi mukaan lukien.</Field.HelperText>
+        </Field.Root>
+        <Field.Root>
+          <Field.Label>Kierrosraja</Field.Label>
+          <Input
+            inputMode="numeric"
+            placeholder="250"
+            value={value.turns}
+            onChange={e => onChange({ ...value, turns: e.target.value })}
+          />
+          <Field.HelperText>Tyhjä = oletus.</Field.HelperText>
+        </Field.Root>
+      </HStack>
+    </Stack>
+  );
+}
 
 export function ProjectSettingsDialog({
   project,
@@ -43,16 +110,25 @@ export function ProjectSettingsDialog({
   const [mergePolicy, setMergePolicy] = useState<MergePolicy>(
     project?.mergePolicy ?? 'auto'
   );
+  const [agent, setAgent] = useState<AgentSettings>(() => ({
+    model: project?.agentModel ?? '',
+    budget: project?.maxRunBudgetUsd ? String(project.maxRunBudgetUsd) : '',
+    turns: project?.maxTurns ? String(project.maxTurns) : '',
+  }));
 
   if (!project) return null;
 
   const save = async () => {
+    const turns = limit(agent.turns);
     await updateProject(project.id, {
       name: name.trim() || project.name,
       setupCommands: lines(setup),
       testCommands: lines(tests),
       agentNotes: notes,
       mergePolicy,
+      agentModel: agent.model || null,
+      maxRunBudgetUsd: limit(agent.budget),
+      maxTurns: turns === null ? null : Math.round(turns),
     });
     toaster.success({ title: 'Asetukset tallennettu' });
     onClose();
@@ -143,6 +219,7 @@ export function ProjectSettingsDialog({
             <NativeSelect.Indicator />
           </NativeSelect.Root>
         </Field.Root>
+        <AgentFields value={agent} onChange={setAgent} />
       </Stack>
     </AppDialog>
   );

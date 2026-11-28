@@ -146,7 +146,14 @@ export async function updateProject(
   patch: Partial<
     Pick<
       Project,
-      'name' | 'setupCommands' | 'testCommands' | 'mergePolicy' | 'agentNotes'
+      | 'name'
+      | 'setupCommands'
+      | 'testCommands'
+      | 'mergePolicy'
+      | 'agentNotes'
+      | 'agentModel'
+      | 'maxRunBudgetUsd'
+      | 'maxTurns'
     >
   >
 ) {

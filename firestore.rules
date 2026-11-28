@@ -12,12 +12,23 @@ service cloud.firestore {
         && isAllowedUser();
     }
 
+    // An optional limit: missing, null or a positive number.
+    function optionalLimit(data, key) {
+      return !(key in data) || data[key] == null
+        || (data[key] is number && data[key] > 0);
+    }
+
     // Projects are created by the server (it checks GitHub access); the user
     // may edit settings but not repository or installation.
     match /projects/{projectId} {
       allow read, delete: if signedIn();
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
-        .affectedKeys().hasAny(['repoFullName', 'installationId']);
+        .affectedKeys().hasAny(['repoFullName', 'installationId'])
+        && optionalLimit(request.resource.data, 'maxRunBudgetUsd')
+        && optionalLimit(request.resource.data, 'maxTurns')
+        && (!('agentModel' in request.resource.data)
+          || request.resource.data.agentModel == null
+          || request.resource.data.agentModel is string);
     }
 
     match /tickets/{ticketId} {

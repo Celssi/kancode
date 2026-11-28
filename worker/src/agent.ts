@@ -7,10 +7,6 @@ import { z } from 'zod';
 import type { RunPhase } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
 
-const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
-const MAX_BUDGET_USD = Number(process.env.MAX_RUN_BUDGET_USD || '20');
-const MAX_TURNS = Number(process.env.MAX_RUN_TURNS || '250');
-
 export const AGENT_RULES = `You are running inside Kancode, an autonomous software delivery pipeline. You are implementing one kanban ticket in a fresh clone of the repository, on a dedicated branch, with no human watching in real time.
 
 How to work:
@@ -54,6 +50,10 @@ export async function runAgent(options: {
   appendRules: string;
   log: EventLog;
   resume?: string | null;
+  model: string;
+  /** What this conversation may still spend. */
+  maxBudgetUsd: number;
+  maxTurns: number;
 }): Promise<AgentOutcome> {
   const { log } = options;
   let question: string | null = null;
@@ -112,12 +112,12 @@ export async function runAgent(options: {
     prompt: options.prompt,
     options: {
       cwd: options.cwd,
-      model: MODEL,
+      model: options.model,
       effort: 'high',
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
-      maxTurns: MAX_TURNS,
-      maxBudgetUsd: MAX_BUDGET_USD,
+      maxTurns: options.maxTurns,
+      maxBudgetUsd: options.maxBudgetUsd,
       settingSources: ['project'],
       systemPrompt: {
         type: 'preset',

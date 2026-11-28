@@ -11,10 +11,6 @@ import {
 } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
 
-const MODEL =
-  process.env.CLAUDE_REVIEW_MODEL ||
-  process.env.CLAUDE_MODEL ||
-  'claude-opus-5-5';
 const MAX_BUDGET_USD = Number(process.env.MAX_REVIEW_BUDGET_USD || '6');
 
 const REVIEWER_RULES = `You are the code reviewer in Kancode, an autonomous software delivery pipeline. Another agent implemented a kanban ticket on this branch. Its pull request is merged automatically when CI passes, unless you find blocking problems, so you are the last line of defence before production.
@@ -63,6 +59,9 @@ export async function reviewChanges(options: {
   baseBranch: string;
   round: number;
   log: EventLog;
+  model: string;
+  /** What the run may still spend; the review stays within it. */
+  remainingBudgetUsd: number;
 }): Promise<ReviewResult> {
   const { log } = options;
   let submitted: Omit<ReviewResult, 'costUsd' | 'turns'> | null = null;
@@ -120,12 +119,12 @@ export async function reviewChanges(options: {
     prompt,
     options: {
       cwd: options.cwd,
-      model: MODEL,
+      model: options.model,
       effort: 'high',
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
       maxTurns: 80,
-      maxBudgetUsd: MAX_BUDGET_USD,
+      maxBudgetUsd: Math.min(MAX_BUDGET_USD, options.remainingBudgetUsd),
       settingSources: ['project'],
       systemPrompt: {
         type: 'preset',

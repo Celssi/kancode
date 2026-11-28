@@ -30,8 +30,21 @@ export interface Project {
   mergePolicy: MergePolicy;
   /** Extra instructions for the agent in this repo. */
   agentNotes: string;
+  /** Model for the agent; null or missing = the runner's default. */
+  agentModel?: string | null;
+  /** Spending limit for one run, reviews included; null = default. */
+  maxRunBudgetUsd?: number | null;
+  /** Turn limit for one agent conversation; null = default. */
+  maxTurns?: number | null;
   createdAt: number;
 }
+
+/** Models offered in the project settings. */
+export const AGENT_MODELS = [
+  { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+] as const;
 
 export type Priority = 'low' | 'normal' | 'high';
 

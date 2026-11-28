@@ -1,5 +1,9 @@
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
+import type { AgentLimits } from './limits.ts';
+
+/** Below this, a new conversation could not do anything useful. */
+const MIN_BUDGET_USD = 0.25;
 
 export interface RunTotals {
   cost: number;
@@ -16,6 +20,7 @@ export class AgentSession {
   private readonly cwd: string;
   private readonly appendRules: string;
   private readonly log: EventLog;
+  readonly limits: AgentLimits;
 
   constructor(options: {
     cwd: string;
@@ -23,8 +28,10 @@ export class AgentSession {
     log: EventLog;
     /** The run's totals, which this session adds to. */
     totals: RunTotals;
+    limits: AgentLimits;
   }) {
     this.cwd = options.cwd;
+    this.limits = options.limits;
     this.totals = options.totals;
     this.log = options.log;
     this.appendRules = options.agentNotes
@@ -38,13 +45,26 @@ export class AgentSession {
     return this.last;
   }
 
+  /** What the run may still spend, reviews included. */
+  get remainingBudgetUsd(): number {
+    return Math.max(0, this.limits.runBudgetUsd - this.totals.cost);
+  }
+
   async prompt(prompt: string): Promise<AgentOutcome> {
+    const budget = this.remainingBudgetUsd;
+    if (budget < MIN_BUDGET_USD) {
+      const limit = this.limits.runBudgetUsd.toFixed(2);
+      throw new Error(`Ajon budjetti (${limit} $) on käytetty.`);
+    }
     const outcome = await runAgent({
       cwd: this.cwd,
       prompt,
       appendRules: this.appendRules,
       log: this.log,
       resume: this.last?.sessionId,
+      model: this.limits.model,
+      maxBudgetUsd: budget,
+      maxTurns: this.limits.maxTurns,
     });
     this.addCost(outcome.costUsd, outcome.turns);
     this.last = outcome;
