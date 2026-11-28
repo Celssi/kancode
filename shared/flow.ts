@@ -4,6 +4,7 @@ import { ciStateFor, failureReport, hasWorkflows } from './ci.ts';
 import { HttpError, errorMessage } from './errors.ts';
 import { docOf } from './firestore.ts';
 import { installationOctokit, splitRepo } from './github.ts';
+import { notifyTicket } from './notify.ts';
 import {
   MAX_ATTEMPTS,
   runStillActive,
@@ -31,8 +32,9 @@ export async function addComment(
 }
 
 /**
- * Updates a ticket (stamping `updatedAt`) and, optionally, explains the
- * change with a system comment.
+ * Updates a ticket (stamping `updatedAt`), optionally explains the change
+ * with a system comment, and notifies the user's devices when the new
+ * status is one they want to hear about.
  */
 export async function transitionTicket(
   db: Firestore,
@@ -45,6 +47,7 @@ export async function transitionTicket(
     .doc(ticketId)
     .update({ ...patch, updatedAt: Date.now() });
   if (comment) await addComment(db, ticketId, 'system', comment);
+  if (patch.status) await notifyTicket(db, ticketId, patch.status);
 }
 
 /** The ticket's attempt count after queueing a run. Pure. */

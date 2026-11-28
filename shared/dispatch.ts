@@ -1,5 +1,7 @@
 import { budgetAllowsRuns } from './budget.ts';
 import { errorMessage } from './errors.ts';
+import { transitionTicket } from './flow.ts';
+import { notifyTicket } from './notify.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import { docOf } from './firestore.ts';
 import {
@@ -61,26 +63,29 @@ export async function dispatchQueuedRuns(
       const ticketRef = db
         .collection('tickets')
         .doc((doc.data() as Run).ticketId);
-      return db.runTransaction(async tx => {
+      const failedTicket = db.runTransaction(async tx => {
         const [ticketSnap, runSnap] = await Promise.all([
           tx.get(ticketRef),
           tx.get(doc.ref),
         ]);
-        if (runSnap.get('status') !== 'running') return;
+        if (runSnap.get('status') !== 'running') return false;
         tx.update(doc.ref, {
           status: 'failed',
           error: 'Ajo pysähtyi ilman tilapäivitystä.',
           finishedAt: now,
         });
         // A newer run may already own the ticket.
-        if (ticketSnap.get('currentRunId') === doc.id) {
-          tx.update(ticketRef, {
-            status: 'failed',
-            currentRunId: null,
-            updatedAt: now,
-          });
-        }
+        if (ticketSnap.get('currentRunId') !== doc.id) return false;
+        tx.update(ticketRef, {
+          status: 'failed',
+          currentRunId: null,
+          updatedAt: now,
+        });
+        return true;
       });
+      return failedTicket.then(failed =>
+        failed ? notifyTicket(db, ticketRef.id, 'failed') : undefined
+      );
     })
   );
   let running = active.docs.length - stale.length;
@@ -129,11 +134,9 @@ export async function dispatchQueuedRuns(
         error: `Runnerin käynnistys epäonnistui: ${errorMessage(error)}`,
         finishedAt: Date.now(),
       });
-      const ticketId = doc.get('ticketId') as string;
-      await db.collection('tickets').doc(ticketId).update({
+      await transitionTicket(db, doc.get('ticketId') as string, {
         status: 'failed',
         currentRunId: null,
-        updatedAt: Date.now(),
       });
       running--;
     }

@@ -33,6 +33,10 @@ Kancode käyttää omaa GitHub Appia (Settings → Developer settings → GitHub
   - Push: kun päähaara liikkuu, konfliktiin joutuneet PR:t saavat korjausajon.
 - Tallenna App ID, slug ja private key Secret Manageriin (`KANCODE_GITHUB_APP_ID`, `KANCODE_GITHUB_APP_SLUG`, `KANCODE_GITHUB_APP_PRIVATE_KEY`) ja asenna app haluttuihin repoihin.
 
+## Ilmoitukset (Web Push)
+
+Luo VAPID-avaimet kerran (`npx web-push generate-vapid-keys`) ja tallenna ne Secret Manageriin nimillä `KANCODE_VAPID_PUBLIC_KEY` ja `KANCODE_VAPID_PRIVATE_KEY` **ennen deployta** – `cloudbuild.yaml` liittää ne palveluun ja runneriin. Ilmoitukset otetaan käyttöön laitekohtaisesti valikosta; iOS:ssä vain kotivalikkoon asennetussa sovelluksessa.
+
 ## Deploy
 
 Push `main`-haaraan käynnistää Cloud Build -triggerin `kancode` (`cloudbuild.yaml`), joka buildaa ja deployaa sekä palvelun että runner-jobin.

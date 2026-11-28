@@ -99,3 +99,47 @@ self.addEventListener('message', event => {
     }
   }
 });
+
+// Web Push from Kancode: a ticket needs the user (see shared/notify.ts).
+self.addEventListener('push', event => {
+  let message = {};
+  try {
+    message = event.data ? event.data.json() : {};
+  } catch {
+    message = { title: 'Kancode', body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title || 'Kancode', {
+      body: message.body || '',
+      tag: message.tag,
+      icon: '/icons/icon-192x192.png',
+      badge: '/icons/icon-96x96.png',
+      data: { url: message.url || '/' },
+    })
+  );
+});
+
+// Opening a notification shows its ticket, in an open window if there is one.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = new URL(
+    (event.notification.data && event.notification.data.url) || '/',
+    self.location.origin
+  ).href;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(windows => {
+        const open = windows.find(
+          client => new URL(client.url).origin === self.location.origin
+        );
+        if (!open) return self.clients.openWindow(url);
+        // navigate() gives null for a window this worker does not control.
+        return open
+          .navigate(url)
+          .then(client =>
+            client ? client.focus() : self.clients.openWindow(url)
+          );
+      })
+  );
+});

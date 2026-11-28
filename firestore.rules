@@ -47,6 +47,11 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    // Push subscriptions hold device keys: only the server reads them.
+    match /pushSubscriptions/{subscriptionId} {
+      allow read, write: if false;
+    }
+
     match /runs/{runId} {
       allow read: if signedIn();
 

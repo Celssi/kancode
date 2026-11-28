@@ -38,6 +38,7 @@ import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ColorModeButton } from '@/components/ui/color-mode';
 import { FilterControls, FilterRow } from '@/components/BoardFilter';
 import { StatsDialog } from '@/components/StatsDialog';
+import { NotificationsMenuItem } from '@/components/NotificationsMenuItem';
 import { filterTickets, NO_FILTER, type TicketFilter } from '@/lib/board';
 
 const PROJECT_KEY = 'kancode-project';
@@ -233,6 +234,7 @@ function AppMenu({
             <Menu.Item value="stats" onClick={onStats}>
               <LuChartColumn /> Tilastot
             </Menu.Item>
+            <NotificationsMenuItem />
             <Menu.Separator />
             <Menu.Item value="logout" onClick={onSignOut}>
               <LuLogOut /> Kirjaudu ulos

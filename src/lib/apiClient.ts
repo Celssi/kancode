@@ -4,7 +4,7 @@ import { auth } from '@/lib/firebase';
 export async function api<T>(
   path: string,
   body?: unknown,
-  method: 'GET' | 'POST' = body === undefined ? 'GET' : 'POST'
+  method: 'GET' | 'POST' | 'DELETE' = body === undefined ? 'GET' : 'POST'
 ): Promise<T> {
   const token = await auth.currentUser?.getIdToken();
   if (!token) throw new Error('Kirjaudu sisään uudelleen.');

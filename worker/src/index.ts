@@ -1,7 +1,12 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { errorMessage } from '../../shared/errors.ts';
 import { docOf } from '../../shared/firestore.ts';
-import { addComment, evaluateTicketCi, loadTicket } from '../../shared/flow.ts';
+import {
+  addComment,
+  evaluateTicketCi,
+  loadTicket,
+  transitionTicket,
+} from '../../shared/flow.ts';
 import { installationToken } from '../../shared/github.ts';
 import { continuationNote } from '../../shared/resume.ts';
 import {
@@ -99,7 +104,7 @@ async function askUser(
     await repo.push();
   }
   await addComment(db, ticket.id, 'agent', question);
-  await ctx.ticketRef.update({ status: 'needs_input', updatedAt: Date.now() });
+  await transitionTicket(db, ticket.id, { status: 'needs_input' });
   await finishRun(ctx, {
     status: 'needs_input',
     phase: 'done',
@@ -219,13 +224,12 @@ async function execute(ctx: RunContext) {
     await postReview(project, pull.number, reviewText, log);
     await addComment(db, ticket.id, 'agent', reviewText);
   }
-  await ticketRef.update({
+  await transitionTicket(db, ticket.id, {
     status: 'review',
     ciState: 'pending',
     review,
     prNumber: pull.number,
     prUrl: pull.html_url,
-    updatedAt: Date.now(),
   });
   log.add('status', `PR #${pull.number}: ${pull.html_url}`);
   await finishRun(ctx, { status: 'succeeded', phase: 'done', summary });
