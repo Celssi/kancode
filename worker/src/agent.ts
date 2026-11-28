@@ -2,6 +2,7 @@ import {
   createSdkMcpServer,
   query,
   tool,
+  type McpServerConfig,
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import {
@@ -62,6 +63,8 @@ export async function runAgent(options: {
   maxTurns: number;
   /** Assess the risk only: no file edits, and a submit_risk tool. */
   assess?: boolean;
+  /** The project's own MCP servers, by name. */
+  mcpServers?: Record<string, McpServerConfig>;
 }): Promise<AgentOutcome> {
   const { log } = options;
   let question: string | null = null;
@@ -160,7 +163,7 @@ export async function runAgent(options: {
         preset: 'claude_code',
         append: `${AGENT_RULES}\n\n${options.appendRules}`.trim(),
       },
-      mcpServers: { kancode },
+      mcpServers: { ...options.mcpServers, kancode },
       disallowedTools: options.assess
         ? ['AskUserQuestion', 'Edit', 'Write', 'NotebookEdit']
         : ['AskUserQuestion'],

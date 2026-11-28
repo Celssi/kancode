@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { errorMessage } from '../../shared/errors.ts';
 import { docOf } from '../../shared/firestore.ts';
 import {
@@ -8,6 +9,11 @@ import {
   transitionTicket,
 } from '../../shared/flow.ts';
 import { installationToken } from '../../shared/github.ts';
+import {
+  agentServerConfig,
+  MCP_PRIVATE_DOC,
+  McpServerList,
+} from '../../shared/mcp.ts';
 import { continuationNote } from '../../shared/resume.ts';
 import {
   branchName,
@@ -42,6 +48,32 @@ import { reviewLoop } from './reviewLoop.ts';
 import { agentLimits } from './limits.ts';
 import { riskPrompt, shouldAssess } from './risk.ts';
 import { AgentSession } from './session.ts';
+
+/**
+ * The project's MCP servers for the agent. A broken config is logged and
+ * skipped: the agent can work without them.
+ */
+async function loadMcpServers(
+  projectId: string,
+  log: EventLog
+): Promise<Record<string, McpServerConfig>> {
+  const snap = await db.doc(`projects/${projectId}/${MCP_PRIVATE_DOC}`).get();
+  if (!snap.exists) return {};
+  const parsed = McpServerList.safeParse(snap.get('servers') ?? []);
+  if (!parsed.success) {
+    log.add('error', 'Projektin MCP-asetukset ovat virheelliset; ohitetaan.');
+    return {};
+  }
+  if (parsed.data.length > 0) {
+    log.add(
+      'status',
+      `MCP-palvelimet: ${parsed.data.map(s => s.name).join(', ')}`
+    );
+  }
+  return Object.fromEntries(
+    parsed.data.map(server => [server.name, agentServerConfig(server)])
+  );
+}
 
 /** Images for the agent; a failed download is logged and skipped. */
 async function loadImages(ticket: Ticket, log: EventLog): Promise<string[]> {
@@ -217,10 +249,11 @@ async function execute(ctx: RunContext) {
       : run;
   // Independent preparation: setup works in the tree, images go next to it,
   // and the prior-work check only reads git history.
-  const [setupLog, images, priorWork] = await Promise.all([
+  const [setupLog, images, priorWork, mcpServers] = await Promise.all([
     runSetup(project.setupCommands, WORKDIR, log),
     loadImages(ticket, log),
     isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
+    loadMcpServers(project.id, log),
   ]);
 
   await log.phase('planning', 'Agentti aloittaa');
@@ -230,6 +263,7 @@ async function execute(ctx: RunContext) {
     log,
     totals: ctx.totals,
     limits: agentLimits(project, process.env),
+    mcpServers,
   });
   let plan: string | null = null;
   if (shouldAssess(run, project, ticket)) {

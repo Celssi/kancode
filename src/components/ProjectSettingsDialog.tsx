@@ -18,6 +18,7 @@ import {
   type RiskThreshold,
 } from '@shared/types';
 import { RISK_THRESHOLD_OPTIONS } from '@/lib/board';
+import { McpServersEditor } from '@/components/McpServersEditor';
 import { deleteProject, updateProject } from '@/lib/firestore';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AppDialog } from '@/components/ui/app-dialog';
@@ -252,6 +253,10 @@ export function ProjectSettingsDialog({
           </NativeSelect.Root>
         </Field.Root>
         <AgentFields value={agent} onChange={setAgent} />
+        <McpServersEditor
+          projectId={project.id}
+          names={project.mcpServerNames ?? []}
+        />
       </Stack>
     </AppDialog>
   );

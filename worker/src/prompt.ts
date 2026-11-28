@@ -32,6 +32,11 @@ export function ticketPrompt(input: {
       `These commands must pass before the PR is opened (Kancode runs them after you finish):\n${project.testCommands.map(c => `- \`${c}\``).join('\n')}`
     );
   }
+  if (project.mcpServerNames?.length) {
+    parts.push(
+      `The project gives you these MCP servers; use their tools (mcp__<server>__…) where they help: ${project.mcpServerNames.join(', ')}.`
+    );
+  }
   if (setupLog) parts.push(`Setup output (tail):\n\`\`\`\n${setupLog}\n\`\`\``);
   if (!isPullFollowUp(run.kind) && priorWork) parts.push(priorWork);
   if (input.plan) {

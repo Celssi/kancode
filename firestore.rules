@@ -23,7 +23,7 @@ service cloud.firestore {
     match /projects/{projectId} {
       allow read, delete: if signedIn();
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
-        .affectedKeys().hasAny(['repoFullName', 'installationId'])
+        .affectedKeys().hasAny(['repoFullName', 'installationId', 'mcpServerNames'])
         && optionalLimit(request.resource.data, 'maxRunBudgetUsd')
         && optionalLimit(request.resource.data, 'maxTurns')
         && (!('riskThreshold' in request.resource.data)
@@ -31,6 +31,11 @@ service cloud.firestore {
         && (!('agentModel' in request.resource.data)
           || request.resource.data.agentModel == null
           || request.resource.data.agentModel is string);
+    }
+
+    // MCP server config holds API keys: only the server reads or writes it.
+    match /projects/{projectId}/private/{docId} {
+      allow read, write: if false;
     }
 
     match /tickets/{ticketId} {

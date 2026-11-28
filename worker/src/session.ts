@@ -1,3 +1,4 @@
+import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
 import type { AgentLimits } from './limits.ts';
@@ -21,6 +22,7 @@ export class AgentSession {
   private readonly appendRules: string;
   private readonly log: EventLog;
   readonly limits: AgentLimits;
+  private readonly mcpServers: Record<string, McpServerConfig>;
 
   constructor(options: {
     cwd: string;
@@ -29,8 +31,11 @@ export class AgentSession {
     /** The run's totals, which this session adds to. */
     totals: RunTotals;
     limits: AgentLimits;
+    /** The project's MCP servers, by name. */
+    mcpServers?: Record<string, McpServerConfig>;
   }) {
     this.cwd = options.cwd;
+    this.mcpServers = options.mcpServers ?? {};
     this.limits = options.limits;
     this.totals = options.totals;
     this.log = options.log;
@@ -69,6 +74,7 @@ export class AgentSession {
       maxBudgetUsd: budget,
       maxTurns: this.limits.maxTurns,
       assess: options.assess,
+      mcpServers: this.mcpServers,
     });
     this.addCost(outcome.costUsd, outcome.turns);
     this.last = outcome;

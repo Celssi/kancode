@@ -80,6 +80,8 @@ export interface Project {
   maxTurns?: number | null;
   /** Approval is asked from this risk level up; missing = 'high'. */
   riskThreshold?: RiskThreshold;
+  /** Names of the agent's MCP servers; their config is server-only. */
+  mcpServerNames?: string[];
   createdAt: number;
 }
 

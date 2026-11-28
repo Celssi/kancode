@@ -111,3 +111,15 @@ test('implement prompt carries the assessed or the approved plan', () => {
   assert.match(approved, /owner reviewed your earlier risk assessment/);
   assert.match(approved, /- hyväksytty/);
 });
+
+test('the prompt names the project MCP servers', () => {
+  const prompt = ticketPrompt({
+    ticket,
+    project: { ...project, mcpServerNames: ['docs', 'db'] },
+    run: { kind: 'implement', context: '' },
+    setupLog: '',
+    images: [],
+    priorWork: null,
+  });
+  assert.match(prompt, /MCP servers[\s\S]*: docs, db\./);
+});
