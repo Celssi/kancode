@@ -17,6 +17,46 @@ const Refined = z.object({
   priority: z.enum(['low', 'normal', 'high']),
 });
 
+const SPLIT_SYSTEM = `Olet kokenut tuoteomistaja ja ohjelmistoarkkitehti. Pilkot liian suuren kanban-tiketin 2–8 pienempään tikettiin, joista tekoälyagentti voi toteuttaa jokaisen omana pull requestinaan.
+Jokainen osa on itsenäisesti toteutettava ja testattava, ja ne on järjestetty toteutusjärjestykseen: aiempi osa ei riipu myöhemmästä.
+Säilytä käyttäjän tarkoitus. Älä keksi vaatimuksia, joita alkuperäisessä tiketissä ei ole. Älä toista koko alkuperäistä kuvausta jokaisessa osassa: kerro mitä tämä osa tekee.
+Kirjoita samalla kielellä kuin käyttäjä. Kuvaus on markdownia, jossa osiot Tavoite ja Hyväksymiskriteerit (tarkistettava lista). Otsikko on lyhyt ja alkaa verbillä.`;
+
+const Split = z.object({
+  tickets: z.array(Refined).min(2).max(8),
+});
+
+/** Claude proposes smaller tickets that together do what one big one asks. */
+export async function splitTicket(input: {
+  title: string;
+  description: string;
+  repo: string;
+}): Promise<z.infer<typeof Refined>[]> {
+  const response = await new Anthropic().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: SPLIT_SYSTEM,
+    output_config: { effort: 'low', format: betaZodOutputFormat(Split) },
+    messages: [
+      {
+        role: 'user',
+        content: `Repositorio: ${input.repo}\n\nOtsikko: ${input.title}\n\nKuvaus:\n${input.description || '(tyhjä)'}`,
+      },
+    ],
+  });
+  const parsed = response.parsed_output;
+  if (response.stop_reason === 'refusal' || !parsed) {
+    throw new ClaudeUnavailable('No split');
+  }
+  return parsed.tickets.map(t => ({
+    title: t.title.trim(),
+    description: t.description.trim(),
+    priority: t.priority,
+  }));
+}
+
 export async function refineTicket(input: {
   title: string;
   description: string;

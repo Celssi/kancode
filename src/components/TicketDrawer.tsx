@@ -32,10 +32,12 @@ import {
   LuPencil,
   LuPlay,
   LuSend,
+  LuSplit,
   LuSquare,
   LuTrash2,
 } from 'react-icons/lu';
-import type { Priority, Project, Ticket } from '@shared/types';
+import type { Priority, Project, Ticket, TicketDraft } from '@shared/types';
+import { SplitTicketDialog } from '@/components/SplitTicketDialog';
 import { DraftOptions } from '@/components/DraftOptions';
 import {
   STATUS_COLOR,
@@ -549,12 +551,14 @@ function MoreMenu({
   active,
   run,
   onClose,
+  onSplit,
 }: {
   ticket: Ticket;
   projects: Project[];
   active: boolean;
   run: TicketAction;
   onClose: () => void;
+  onSplit: () => void;
 }) {
   const idle = !active && ticket.status !== 'needs_input';
   const otherProjects = projects.filter(p => p.id !== ticket.projectId);
@@ -590,6 +594,11 @@ function MoreMenu({
                 </a>
               </Menu.Item>
             ) : null}
+            {idle && !ticket.prNumber ? (
+              <Menu.Item value="split" onClick={onSplit}>
+                <LuSplit /> Pilko pienemmiksi
+              </Menu.Item>
+            ) : null}
             {canChangeProject ? (
               <ProjectItems
                 ticket={ticket}
@@ -614,6 +623,34 @@ function MoreMenu({
   );
 }
 
+/**
+ * Splitting a ticket: opening asks Claude for a proposal right away, and
+ * the dialog shows it when it arrives. Each opening gets a new key.
+ */
+function useSplit(ticketId: string) {
+  const [state, setState] = useState<{
+    open: boolean;
+    key: number;
+    drafts: TicketDraft[] | null;
+  }>({ open: false, key: 0, drafts: null });
+
+  const start = () => {
+    const key = state.key + 1;
+    setState({ open: true, key, drafts: null });
+    api<{ tickets: TicketDraft[] }>(`/api/tickets/${ticketId}/split`, {})
+      .then(({ tickets }) =>
+        // Ignore a proposal for a dialog that was closed or reopened.
+        setState(s => (s.key === key ? { ...s, drafts: tickets } : s))
+      )
+      .catch(error => {
+        showError('Pilkkominen epäonnistui', error);
+        setState(s => (s.key === key ? { ...s, open: false } : s));
+      });
+  };
+  const close = () => setState(s => ({ ...s, open: false }));
+  return { ...state, start, close };
+}
+
 /** Start / stop / merge / edit buttons and the "…" menu. */
 function TicketActions({
   ticket,
@@ -629,6 +666,7 @@ function TicketActions({
   onClose: () => void;
 }) {
   const { action, run } = useTicketAction();
+  const split = useSplit(ticket.id);
   const queued = isQueued(ticket);
   const active = ticket.status === 'in_progress' || queued;
   const canStart = !queued && STARTABLE_STATUSES.includes(ticket.status);
@@ -690,6 +728,14 @@ function TicketActions({
         active={active}
         run={run}
         onClose={onClose}
+        onSplit={split.start}
+      />
+      <SplitTicketDialog
+        key={split.key}
+        ticket={ticket}
+        open={split.open}
+        drafts={split.drafts}
+        onClose={split.close}
       />
     </HStack>
   );

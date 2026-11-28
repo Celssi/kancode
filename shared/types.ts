@@ -125,6 +125,35 @@ export interface Ticket {
   updatedAt: number;
 }
 
+/** A new ticket's document, before it gets an id. */
+export function newTicket(
+  input: Pick<
+    Ticket,
+    'projectId' | 'title' | 'description' | 'priority' | 'status'
+  >,
+  now: number
+): Omit<Ticket, 'id'> {
+  return {
+    ...input,
+    order: now,
+    branch: null,
+    prUrl: null,
+    prNumber: null,
+    ciState: 'none',
+    attempts: 0,
+    currentRunId: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** A part of a ticket proposed by "split", not saved yet. */
+export interface TicketDraft {
+  title: string;
+  description: string;
+  priority: Priority;
+}
+
 export type CommentAuthor = 'user' | 'agent' | 'system';
 
 export interface TicketComment {

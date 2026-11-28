@@ -18,6 +18,7 @@ import {
 import { db } from '@/lib/firebase';
 import {
   APP_SETTINGS_PATH,
+  newTicket,
   type AppSettings,
   type Project,
   type Run,
@@ -146,20 +147,8 @@ export async function createTicket(input: {
   priority: Priority;
   status: TicketStatus;
 }) {
-  const now = Date.now();
-  const ticket: Omit<Ticket, 'id'> = {
-    ...input,
-    order: now,
-    branch: null,
-    prUrl: null,
-    prNumber: null,
-    ciState: 'none',
-    attempts: 0,
-    currentRunId: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  return (await addDoc(collection(db, 'tickets'), ticket)).id;
+  return (await addDoc(collection(db, 'tickets'), newTicket(input, Date.now())))
+    .id;
 }
 
 export async function updateTicket(
