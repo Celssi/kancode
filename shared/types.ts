@@ -140,6 +140,8 @@ export interface Run {
   ticketId: string;
   projectId: string;
   kind: RunKind;
+  /** The ticket's priority when the run was queued (orders the queue). */
+  priority?: Priority;
   status: RunStatus;
   phase: RunPhase;
   /** Extra context for fix_ci / resume runs (CI log tail, user's answer). */

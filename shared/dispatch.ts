@@ -1,6 +1,32 @@
 import { errorMessage } from './errors.ts';
 import type { Firestore } from 'firebase-admin/firestore';
-import { MAX_CONCURRENT_RUNS, runStillActive, type Run } from './types.ts';
+import { docOf } from './firestore.ts';
+import {
+  MAX_CONCURRENT_RUNS,
+  runStillActive,
+  type Priority,
+  type Run,
+} from './types.ts';
+
+/** How many queued runs are read to pick the next ones from. */
+const QUEUE_WINDOW = 50;
+
+const PRIORITY_RANK: Record<Priority, number> = { high: 0, normal: 1, low: 2 };
+
+/**
+ * The order queued runs start in: higher priority first, then oldest first.
+ * The priority is the ticket's when the run was queued; runs queued before
+ * priorities were stored count as normal. Pure.
+ */
+export function orderQueue<T extends Pick<Run, 'priority' | 'startedAt'>>(
+  runs: T[]
+): T[] {
+  return runs.toSorted(
+    (a, b) =>
+      PRIORITY_RANK[a.priority ?? 'normal'] -
+        PRIORITY_RANK[b.priority ?? 'normal'] || a.startedAt - b.startedAt
+  );
+}
 
 /**
  * Starts queued runs while there is room. Safe to call from anywhere
@@ -62,10 +88,13 @@ export async function dispatchQueuedRuns(
     .collection('runs')
     .where('status', '==', 'queued')
     .orderBy('startedAt')
-    .limit(MAX_CONCURRENT_RUNS)
+    .limit(QUEUE_WINDOW)
     .get();
+  const next = orderQueue(
+    queued.docs.map(doc => ({ ...docOf<Run>(doc), doc }))
+  ).map(item => item.doc);
 
-  for (const doc of queued.docs) {
+  for (const doc of next) {
     if (running >= MAX_CONCURRENT_RUNS) return;
     // One claim at a time: the running count decides whether the next run
     // may start, so the claims must not overlap.

@@ -90,6 +90,7 @@ export async function enqueueRun(
       ticketId,
       projectId: ticket.projectId,
       kind,
+      priority: ticket.priority ?? 'normal',
       status: 'queued',
       phase: 'starting',
       context,
