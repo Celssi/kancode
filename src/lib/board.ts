@@ -1,4 +1,4 @@
-import type { Ticket, TicketStatus } from '@shared/types';
+import type { Priority, Ticket, TicketStatus } from '@shared/types';
 
 export interface ColumnDef {
   id: 'backlog' | 'todo' | 'agent' | 'review' | 'done';
@@ -125,5 +125,38 @@ export function timeAgo(ts: number, now = Date.now()): string {
     day: 'numeric',
     month: 'numeric',
     timeZone: TIME_ZONE,
+  });
+}
+
+export interface TicketFilter {
+  /** Free text matched against title and description. */
+  query: string;
+  /** Empty = every priority. */
+  priorities: Priority[];
+}
+
+export const NO_FILTER: TicketFilter = { query: '', priorities: [] };
+
+export function isFiltering(filter: TicketFilter): boolean {
+  return filter.query.trim() !== '' || filter.priorities.length > 0;
+}
+
+/** Lower case without diacritics, so "aho" finds "Ähö". */
+function fold(text: string): string {
+  return text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+/** Tickets matching the search text (every word) and the chosen priorities. */
+export function filterTickets(
+  tickets: Ticket[],
+  filter: TicketFilter
+): Ticket[] {
+  const words = fold(filter.query).split(/\s+/).filter(Boolean);
+  const priorities = new Set(filter.priorities);
+  return tickets.filter(ticket => {
+    if (priorities.size > 0 && !priorities.has(ticket.priority)) return false;
+    if (words.length === 0) return true;
+    const text = fold(`${ticket.title} ${ticket.description}`);
+    return words.every(word => text.includes(word));
   });
 }

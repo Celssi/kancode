@@ -35,6 +35,8 @@ import { ConnectRepoDialog } from '@/components/ConnectRepoDialog';
 import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ColorModeButton } from '@/components/ui/color-mode';
+import { FilterControls, FilterRow } from '@/components/BoardFilter';
+import { filterTickets, NO_FILTER } from '@/lib/board';
 
 const PROJECT_KEY = 'kancode-project';
 
@@ -175,6 +177,12 @@ export default function HomePage() {
   const openSettings = () => setSettings(s => ({ open: true, key: s.key + 1 }));
 
   const tickets = useTickets(project?.id ?? null);
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const shown = useMemo(
+    () => filterTickets(tickets ?? [], filter),
+    [tickets, filter]
+  );
   const openTicket = useMemo(
     () => tickets?.find(t => t.id === openTicketId) ?? null,
     [tickets, openTicketId]
@@ -211,6 +219,13 @@ export default function HomePage() {
         </HStack>
         <HStack gap={1}>
           {project ? (
+            <FilterControls
+              filter={filter}
+              onChange={setFilter}
+              onToggleSearch={() => setSearchOpen(open => !open)}
+            />
+          ) : null}
+          {project ? (
             <Button
               size="sm"
               colorPalette="purple"
@@ -228,6 +243,13 @@ export default function HomePage() {
           />
         </HStack>
       </HStack>
+      {project ? (
+        <FilterRow
+          filter={filter}
+          onChange={setFilter}
+          searchOpen={searchOpen}
+        />
+      ) : null}
 
       <Box
         as="main"
@@ -239,7 +261,7 @@ export default function HomePage() {
         <MainContent
           loading={projects === null || (project !== null && tickets === null)}
           hasProjects={(projects?.length ?? 0) > 0}
-          tickets={tickets ?? []}
+          tickets={shown}
           onConnect={openConnect}
           onOpen={openTicketById}
           onAdd={setNewStatus}

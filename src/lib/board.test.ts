@@ -5,6 +5,9 @@ import {
   COLUMNS,
   canDrop,
   columnOf,
+  filterTickets,
+  isFiltering,
+  NO_FILTER,
   formatDateTime,
   isQueued,
   sortTickets,
@@ -104,4 +107,38 @@ test('formatDateTime uses Finnish time regardless of the machine', () => {
   // 22.30 UTC is already the next day in Helsinki (UTC+2 in winter).
   const ts = Date.UTC(2026, 10, 27, 22, 30);
   assert.match(formatDateTime(ts), /^28\.11\.2026.*0?0[.:]30/);
+});
+
+test('filterTickets matches every word, ignoring case and diacritics', () => {
+  const list = [
+    ticket({
+      id: 'a',
+      title: 'Lisää hakukenttä',
+      description: 'Taulun yläpalkkiin',
+    }),
+    ticket({ id: 'b', title: 'Korjaa kirjautuminen', priority: 'high' }),
+  ];
+  assert.deepEqual(
+    ids(filterTickets(list, { query: 'LISAA', priorities: [] })),
+    ['a']
+  );
+  assert.deepEqual(
+    ids(filterTickets(list, { query: 'haku ylapalkki', priorities: [] })),
+    ['a']
+  );
+  assert.deepEqual(
+    ids(filterTickets(list, { query: 'haku kirjautuminen', priorities: [] })),
+    []
+  );
+  assert.deepEqual(
+    ids(filterTickets(list, { query: '', priorities: ['high'] })),
+    ['b']
+  );
+  assert.deepEqual(ids(filterTickets(list, NO_FILTER)), ['a', 'b']);
+});
+
+test('isFiltering ignores blank search text', () => {
+  assert.equal(isFiltering({ query: '  ', priorities: [] }), false);
+  assert.equal(isFiltering({ query: 'x', priorities: [] }), true);
+  assert.equal(isFiltering({ query: '', priorities: ['low'] }), true);
 });
