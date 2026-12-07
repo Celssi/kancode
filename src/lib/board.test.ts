@@ -4,12 +4,14 @@ import type { Ticket } from '@shared/types';
 import {
   COLUMNS,
   canDrop,
+  countBacklog,
   columnOf,
   filterTickets,
   isFiltering,
   NO_FILTER,
   formatDateTime,
   isQueued,
+  repoLabel,
   sortTickets,
   timeAgo,
   type ColumnDef,
@@ -141,4 +143,24 @@ test('isFiltering ignores blank search text', () => {
   assert.equal(isFiltering({ query: '  ', priorities: [] }), false);
   assert.equal(isFiltering({ query: 'x', priorities: [] }), true);
   assert.equal(isFiltering({ query: '', priorities: ['low'] }), true);
+});
+
+test('countBacklog counts only backlog tickets, per project', () => {
+  const counts = countBacklog([
+    ticket({ id: 'a', projectId: 'p1' }),
+    ticket({ id: 'b', projectId: 'p1' }),
+    ticket({ id: 'c', projectId: 'p2' }),
+    ticket({ id: 'd', projectId: 'p2', status: 'todo' }),
+    ticket({ id: 'e', projectId: 'p3', status: 'done' }),
+  ]);
+  assert.equal(counts.get('p1'), 2);
+  assert.equal(counts.get('p2'), 1);
+  assert.equal(counts.has('p3'), false);
+});
+
+test('repoLabel shows the backlog count, zero included', () => {
+  const counts = new Map([['p1', 5]]);
+  assert.equal(repoLabel('Celssi/kancode', 'p1', counts), 'Celssi/kancode (5)');
+  assert.equal(repoLabel('Celssi/muu', 'p2', counts), 'Celssi/muu (0)');
+  assert.equal(repoLabel('Celssi/kancode', 'p1', null), 'Celssi/kancode');
 });

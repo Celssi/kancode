@@ -76,6 +76,14 @@ export function useTickets(projectId: string | null) {
   );
 }
 
+/** Every backlog ticket of every project, for the per-repo counts. */
+export function useBacklogTickets() {
+  return useCollection<Ticket>(
+    query(collection(db, 'tickets'), where('status', '==', 'backlog')),
+    'backlog-tickets'
+  );
+}
+
 export function useComments(ticketId: string) {
   return useCollection<TicketComment>(
     query(
