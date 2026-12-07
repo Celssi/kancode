@@ -30,7 +30,12 @@ import {
 } from 'react-icons/lu';
 import type { Project, Ticket } from '@shared/types';
 import { useAuth } from '@/context/AuthContext';
-import { useAppSettings, useProjects, useTickets } from '@/lib/firestore';
+import {
+  useAppSettings,
+  useBacklogTickets,
+  useProjects,
+  useTickets,
+} from '@/lib/firestore';
 import { Board } from '@/components/Board';
 import { TicketDrawer } from '@/components/TicketDrawer';
 import { NewTicketDialog } from '@/components/NewTicketDialog';
@@ -43,7 +48,12 @@ import { StatsDialog } from '@/components/StatsDialog';
 import { QueueDialog } from '@/components/QueueDialog';
 import { ApiTokensDialog } from '@/components/ApiTokensDialog';
 import { NotificationsMenuItem } from '@/components/NotificationsMenuItem';
-import { filterTickets, NO_FILTER, type TicketFilter } from '@/lib/board';
+import {
+  countBacklog,
+  filterTickets,
+  NO_FILTER,
+  type TicketFilter,
+} from '@/lib/board';
 
 const PROJECT_KEY = 'kancode-project';
 const NO_PROJECTS: Project[] = [];
@@ -149,6 +159,11 @@ function Brand({
   onConnect: () => void;
   onSettings: () => void;
 }) {
+  const backlog = useBacklogTickets();
+  const backlogCounts = useMemo(
+    () => (backlog ? countBacklog(backlog) : null),
+    [backlog]
+  );
   return (
     <HStack gap={2} minW={0}>
       <Image
@@ -164,6 +179,7 @@ function Brand({
         <ProjectSwitcher
           projects={projects}
           current={project}
+          backlogCounts={backlogCounts}
           onSelect={onSelect}
           onConnect={onConnect}
           onSettings={onSettings}

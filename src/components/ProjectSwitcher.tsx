@@ -22,6 +22,7 @@ import {
   LuSettings,
 } from 'react-icons/lu';
 import type { Project } from '@shared/types';
+import { repoLabel } from '@/lib/board';
 
 function Row({
   children,
@@ -53,12 +54,15 @@ function Row({
 export function ProjectSwitcher({
   projects,
   current,
+  backlogCounts,
   onSelect,
   onConnect,
   onSettings,
 }: {
   projects: Project[];
   current: Project | null;
+  /** Backlog tickets per project id; null while loading. */
+  backlogCounts: Map<string, number> | null;
   onSelect: (id: string) => void;
   onConnect: () => void;
   onSettings: () => void;
@@ -123,7 +127,7 @@ export function ProjectSwitcher({
                 lineHeight="1.25"
                 display={{ base: 'none', sm: 'block' }}
               >
-                {current.repoFullName}
+                {repoLabel(current.repoFullName, current.id, backlogCounts)}
               </Text>
             ) : null}
           </Stack>
@@ -174,7 +178,11 @@ export function ProjectSwitcher({
                         {project.name}
                       </Text>
                       <Text fontSize="xs" color="fg.muted" truncate>
-                        {project.repoFullName}
+                        {repoLabel(
+                          project.repoFullName,
+                          project.id,
+                          backlogCounts
+                        )}
                       </Text>
                     </Stack>
                     {project.id === current?.id ? <LuCheck /> : null}

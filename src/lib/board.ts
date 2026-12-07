@@ -221,3 +221,26 @@ export function filterTickets(
     return words.every(word => text.includes(word));
   });
 }
+
+/** Backlog tickets per project id; projects without any are left out. */
+export function countBacklog(tickets: Ticket[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const ticket of tickets) {
+    if (ticket.status !== 'backlog') continue;
+    counts.set(ticket.projectId, (counts.get(ticket.projectId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * The repository name with its backlog count, e.g. "Celssi/kancode (5)".
+ * Without counts (still loading) just the name.
+ */
+export function repoLabel(
+  repoFullName: string,
+  projectId: string,
+  counts: Map<string, number> | null
+): string {
+  if (!counts) return repoFullName;
+  return `${repoFullName} (${counts.get(projectId) ?? 0})`;
+}
