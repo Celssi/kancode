@@ -139,7 +139,7 @@ function CardBadges({ ticket }: { ticket: Ticket }) {
   const reviewBlocked = ticket.status === 'review' && ticket.review?.blocking;
   const images = ticket.attachments?.length ?? 0;
   return (
-    <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
+    <HStack gap={1.5} flexWrap="wrap" align="center">
       <StatusBadge ticket={ticket} />
       <PrBadge ticket={ticket} />
       <RiskBadge ticket={ticket} />
@@ -173,6 +173,11 @@ const CardFace = forwardRef<
       ref={ref}
       {...rest}
       as="button"
+      display="flex"
+      flexDirection="column"
+      justifyContent="center"
+      alignItems="stretch"
+      gap={2}
       textAlign="left"
       w="full"
       bg="bg.panel"
