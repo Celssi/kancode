@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import webpush from 'web-push';
 import { errorMessage } from './errors.ts';
-import type { Ticket, TicketStatus } from './types.ts';
+import type { DeployState, Ticket, TicketStatus } from './types.ts';
 
 /** A browser's Web Push subscription, as `PushSubscription.toJSON()` gives it. */
 export interface PushSubscriptionRecord {
@@ -57,25 +57,79 @@ export function vapidKeys(): { publicKey: string; privateKey: string } | null {
   return publicKey && privateKey ? { publicKey, privateKey } : null;
 }
 
+/** The notification for a finished deploy, or null while it runs. Pure. */
+export function deployNotification(
+  ticket: Pick<Ticket, 'id' | 'title'>,
+  state: DeployState
+): TicketNotification | null {
+  if (state === 'pending') return null;
+  return {
+    title: state === 'success' ? 'Deploy valmis' : 'Deploy epäonnistui',
+    body: ticket.title,
+    url: `/?ticket=${ticket.id}`,
+    tag: `ticket-${ticket.id}`,
+  };
+}
+
+/** What sending to every subscription came to. */
+export interface DeliveryResult<S> {
+  sent: number;
+  /** Subscriptions the browser dropped (404/410): to be forgotten. */
+  expired: S[];
+  failed: number;
+}
+
 /**
- * Tells every subscribed device that a ticket reached a status. Never
- * throws: a failed notification must not fail the transition it reports.
+ * Sends to every subscription and sorts out the failures. Never throws:
+ * one broken device must not keep the others from hearing. Pure apart
+ * from `send`.
  */
-export async function notifyTicket(
+export async function deliver<S>(
+  subscriptions: S[],
+  send: (subscription: S) => Promise<unknown>
+): Promise<DeliveryResult<S>> {
+  const result: DeliveryResult<S> = { sent: 0, expired: [], failed: 0 };
+  await Promise.all(
+    subscriptions.map(async subscription => {
+      try {
+        await send(subscription);
+        result.sent++;
+      } catch (error) {
+        const status = (error as { statusCode?: number } | null)?.statusCode;
+        if (status === 404 || status === 410) {
+          result.expired.push(subscription);
+          return;
+        }
+        result.failed++;
+        console.error('Push failed', errorMessage(error));
+      }
+    })
+  );
+  return result;
+}
+
+/**
+ * Sends a ticket's notification, built from its title, to every
+ * subscribed device. Never throws: a failed notification must not fail
+ * the change it reports. Without VAPID keys or subscriptions nothing is
+ * sent.
+ */
+async function sendTicketNotification(
   db: Firestore,
   ticketId: string,
-  status: TicketStatus
+  build: (ticket: Pick<Ticket, 'id' | 'title'>) => TicketNotification | null
 ): Promise<void> {
   const keys = vapidKeys();
-  if (!keys || !MESSAGES[status]) return;
+  if (!keys) return;
   try {
     const snap = await db.collection('tickets').doc(ticketId).get();
-    const message = notificationFor(
-      { id: ticketId, title: (snap.get('title') as string) ?? '' },
-      status
-    );
+    const message = build({
+      id: ticketId,
+      title: (snap.get('title') as string | undefined) ?? '',
+    });
     if (!message) return;
     const subscriptions = await db.collection(PUSH_COLLECTION).get();
+    if (subscriptions.empty) return;
     const payload = JSON.stringify(message);
     const options = {
       vapidDetails: {
@@ -84,25 +138,40 @@ export async function notifyTicket(
       },
       TTL: 24 * 60 * 60,
     };
-    await Promise.all(
-      subscriptions.docs.map(doc =>
-        webpush
-          .sendNotification(
-            doc.data() as PushSubscriptionRecord,
-            payload,
-            options
-          )
-          .catch(async (error: { statusCode?: number }) => {
-            // The browser dropped the subscription: forget it.
-            if (error.statusCode === 404 || error.statusCode === 410) {
-              await doc.ref.delete();
-              return;
-            }
-            console.error('Push failed', errorMessage(error));
-          })
+    const { expired } = await deliver(subscriptions.docs, doc =>
+      webpush.sendNotification(
+        doc.data() as PushSubscriptionRecord,
+        payload,
+        options
       )
     );
+    // The browser dropped these subscriptions: forget them.
+    await Promise.all(expired.map(doc => doc.ref.delete()));
   } catch (error) {
     console.error('Notifying failed', errorMessage(error));
   }
+}
+
+/** Tells every subscribed device that a ticket reached a status. Never throws. */
+export async function notifyTicket(
+  db: Firestore,
+  ticketId: string,
+  status: TicketStatus
+): Promise<void> {
+  if (!MESSAGES[status]) return;
+  await sendTicketNotification(db, ticketId, ticket =>
+    notificationFor(ticket, status)
+  );
+}
+
+/** Tells every subscribed device that a ticket's deploy finished. Never throws. */
+export async function notifyDeploy(
+  db: Firestore,
+  ticketId: string,
+  state: DeployState
+): Promise<void> {
+  if (state === 'pending') return;
+  await sendTicketNotification(db, ticketId, ticket =>
+    deployNotification(ticket, state)
+  );
 }

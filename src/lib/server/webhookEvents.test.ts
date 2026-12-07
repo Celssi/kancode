@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ciTargets,
+  deployTargets,
   feedbackEvent,
   parsePayload,
   pushedBaseBranch,
@@ -104,4 +105,78 @@ test('pushes to base branches count; pushes to Kancode branches do not', () => {
   assert.equal(pushedBaseBranch('push', { ref: 'refs/heads/kancode/x' }), null);
   assert.equal(pushedBaseBranch('push', { ref: 'refs/tags/v1' }), null);
   assert.equal(pushedBaseBranch('status', { ref: 'refs/heads/main' }), null);
+});
+
+test('deployTargets: finished checks on the default branch are deploys', () => {
+  assert.deepEqual(
+    deployTargets('check_suite', {
+      action: 'completed',
+      check_suite: { head_branch: 'main', head_sha: 'm1' },
+    }),
+    ['m1']
+  );
+  assert.deepEqual(
+    deployTargets('check_run', {
+      action: 'completed',
+      check_run: { head_sha: 'm2', check_suite: { head_branch: 'main' } },
+    }),
+    ['m2']
+  );
+  assert.deepEqual(
+    deployTargets('status', {
+      state: 'success',
+      sha: 'm3',
+      branches: [{ name: 'main' }],
+    }),
+    ['m3']
+  );
+});
+
+test('deployTargets ignores Kancode branches and unfinished checks', () => {
+  assert.deepEqual(
+    deployTargets('check_suite', {
+      action: 'completed',
+      check_suite: { head_branch: 'kancode/ab-x', head_sha: 'k' },
+    }),
+    []
+  );
+  assert.deepEqual(
+    deployTargets('check_suite', {
+      action: 'requested',
+      check_suite: { head_branch: 'main', head_sha: 'm' },
+    }),
+    []
+  );
+  assert.deepEqual(
+    deployTargets('status', {
+      state: 'pending',
+      sha: 'm',
+      branches: [{ name: 'main' }],
+    }),
+    []
+  );
+  assert.deepEqual(
+    deployTargets('status', {
+      state: 'success',
+      sha: 'k',
+      branches: [{ name: 'kancode/ab-x' }],
+    }),
+    []
+  );
+  assert.deepEqual(deployTargets('push', { ref: 'refs/heads/main' }), []);
+});
+
+test('a merged PR carries its merge commit', () => {
+  const payload = parsePayload(
+    JSON.stringify({
+      action: 'closed',
+      pull_request: {
+        number: 3,
+        merged: true,
+        merge_commit_sha: 'abc',
+        head: { ref: 'kancode/x' },
+      },
+    })
+  );
+  assert.equal(payload?.pull_request?.merge_commit_sha, 'abc');
 });

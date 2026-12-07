@@ -31,11 +31,16 @@ Kancode käyttää omaa GitHub Appia (Settings → Developer settings → GitHub
 - Events: Check suite, Check run, Status, Pull request, Pull request review, Issue comment, Push
   - Pull request review ja Issue comment: ihmisen palaute PR:ssä käynnistää katselmointikorjauksen. Jos GitHub ei tarjoa Issue comment -eventtiä, lisää Issues R -oikeus.
   - Push: kun päähaara liikkuu, konfliktiin joutuneet PR:t saavat korjausajon.
+  - Check suite, Check run ja Status päähaarassa: merge-commitin tarkistukset ovat tiketin deploy (ks. alla).
 - Tallenna App ID, slug ja private key Secret Manageriin (`KANCODE_GITHUB_APP_ID`, `KANCODE_GITHUB_APP_SLUG`, `KANCODE_GITHUB_APP_PRIVATE_KEY`) ja asenna app haluttuihin repoihin.
 
 ## Ilmoitukset (Web Push)
 
-Luo VAPID-avaimet kerran (`npx web-push generate-vapid-keys`) ja tallenna ne Secret Manageriin nimillä `KANCODE_VAPID_PUBLIC_KEY` ja `KANCODE_VAPID_PRIVATE_KEY` **ennen deployta** – `cloudbuild.yaml` liittää ne palveluun ja runneriin. Ilmoitukset otetaan käyttöön laitekohtaisesti valikosta; iOS:ssä vain kotivalikkoon asennetussa sovelluksessa.
+Luo VAPID-avaimet kerran (`npx web-push generate-vapid-keys`) ja tallenna ne Secret Manageriin nimillä `KANCODE_VAPID_PUBLIC_KEY` ja `KANCODE_VAPID_PRIVATE_KEY` **ennen deployta** – `cloudbuild.yaml` liittää ne palveluun ja runneriin. Ilmoitukset otetaan käyttöön laitekohtaisesti valikosta tai tiketin etenemispalkin napista _Ilmoita, kun deploy valmistuu_; iOS:ssä vain kotivalikkoon asennetussa sovelluksessa.
+
+### Deployn seuranta
+
+Kun tiketin PR mergetään, Kancode tallentaa merge-commitin (`deploy`-kenttä, tila `pending`). Merge-commitin tarkistukset päähaarassa ovat tiketin deploy: kun ne kaikki ovat valmiit ja vihreät, deploy on valmis, ja kun jokin epäonnistuu, deploy on epäonnistunut. Tämä toimii, kun deploy-putki raportoi tuloksensa GitHubiin, kuten Cloud Buildin GitHub-trigger (`cloudbuild.yaml` deployaa viimeisenä vaiheena). Tuloksesta tulee tiketille kommentti, aikaleima etenemispalkkiin ja ilmoitus kaikille tilatuille laitteille. Jos webhook jää tulematta, tikitys kysyy odottavat deployt GitHubista vuorokauden ajan. Repossa, jonka päähaaraan mikään ei raportoi, deploy jää odottamaan.
 
 ## MCP
 
@@ -50,7 +55,7 @@ Projektin asetuksissa voi lisäksi antaa agentille omia MCP-palvelimia (HTTP, SS
 
 ## Ajastettu tikitys (Cloud Scheduler)
 
-Webhookit ja päättyvät ajot vievät jonoa eteenpäin. `POST /api/tick` paikkaa sen, mitä ne eivät huomaa: jumiutuneet ajot (ei heartbeatia 75 minuuttiin) merkitään epäonnistuneiksi ja jonossa olevat käynnistetään. Lisäksi PR:t, joiden CI on ollut odotustilassa yli 30 minuuttia, luetaan GitHubista, ja vanhentuneet OAuth-tokenit poistetaan. Reitti hyväksyy vain Googlen allekirjoittaman OIDC-tokenin palvelutililtä `kancode-scheduler@celssi.iam.gserviceaccount.com` (vaihdettavissa ympäristömuuttujalla `TICK_SERVICE_ACCOUNT`). Kertaluontoinen asennus:
+Webhookit ja päättyvät ajot vievät jonoa eteenpäin. `POST /api/tick` paikkaa sen, mitä ne eivät huomaa: jumiutuneet ajot (ei heartbeatia 75 minuuttiin) merkitään epäonnistuneiksi ja jonossa olevat käynnistetään. Lisäksi PR:t, joiden CI on ollut odotustilassa yli 30 minuuttia, ja yli 10 minuuttia odottaneet deployt luetaan GitHubista, ja vanhentuneet OAuth-tokenit poistetaan. Reitti hyväksyy vain Googlen allekirjoittaman OIDC-tokenin palvelutililtä `kancode-scheduler@celssi.iam.gserviceaccount.com` (vaihdettavissa ympäristömuuttujalla `TICK_SERVICE_ACCOUNT`). Kertaluontoinen asennus:
 
 ```bash
 gcloud iam service-accounts create kancode-scheduler --project=celssi

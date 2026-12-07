@@ -96,6 +96,21 @@ export type Priority = 'low' | 'normal' | 'high';
 
 export type CiState = 'none' | 'pending' | 'success' | 'failure';
 
+export type DeployState = 'pending' | 'success' | 'failure';
+
+/**
+ * The deploy of a merged ticket: the checks on its merge commit in the
+ * default branch (e.g. Cloud Build, which deploys as its last step).
+ */
+export interface TicketDeploy {
+  state: DeployState;
+  /** The merge commit on the default branch. */
+  sha: string;
+  mergedAt: number;
+  /** When the checks finished; null while pending. */
+  finishedAt: number | null;
+}
+
 export interface TicketAttachment {
   id: string;
   name: string;
@@ -165,6 +180,8 @@ export interface Ticket {
   risk?: TicketRisk | null;
   /** Tickets in the same project that must be done before this one starts. */
   blockedBy?: string[];
+  /** Set when the PR is merged; tracks the deploy of the merge commit. */
+  deploy?: TicketDeploy | null;
   createdAt: number;
   updatedAt: number;
 }

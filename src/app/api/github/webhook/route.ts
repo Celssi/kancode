@@ -1,7 +1,9 @@
 import { verify } from '@octokit/webhooks-methods';
 import type { Firestore } from 'firebase-admin/firestore';
+import { startDeploy, ticketsForMergeCommit } from '@shared/deploy';
 import {
   addComment,
+  checkDeploy,
   checkReviewConflicts,
   enqueueRun,
   evaluateTicketCi,
@@ -22,6 +24,7 @@ import { route } from '@/lib/server/route';
 import { dispatch } from '@/lib/server/runs';
 import {
   ciTargets,
+  deployTargets,
   feedbackEvent,
   isKancodeBranch,
   parsePayload,
@@ -30,7 +33,10 @@ import {
   type Payload,
 } from '@/lib/server/webhookEvents';
 
-/** A PR closed on GitHub: merged → Done, closed in review → Backlog. */
+/**
+ * A PR closed on GitHub: merged → Done (and its deploy is watched),
+ * closed in review → Backlog.
+ */
 async function onPullRequestClosed(
   db: Firestore,
   repo: string,
@@ -40,6 +46,10 @@ async function onPullRequestClosed(
   if (!ticketId) return;
   const ticket = await db.collection('tickets').doc(ticketId).get();
   const status = ticket.get('status') as string;
+  // Also when Kancode merged it: startDeploy ignores a commit it knows.
+  if (pr.merged && pr.merge_commit_sha) {
+    await startDeploy(db, ticketId, pr.merge_commit_sha);
+  }
   if (pr.merged && status !== 'done') {
     await transitionTicket(
       db,
@@ -109,6 +119,20 @@ async function verifySignature(request: Request, body: string) {
   return verify(secret, body, signature).catch(() => false);
 }
 
+/** Finished checks on merge commits: the deploys of merged tickets. */
+async function onDeployChecks(db: Firestore, repo: string, shas: string[]) {
+  const ids = (
+    await Promise.all(shas.map(sha => ticketsForMergeCommit(db, repo, sha)))
+  ).flat();
+  await Promise.all(
+    ids.map(id =>
+      checkDeploy(db, id).catch(error =>
+        console.error(`Deploy check failed for ${id}`, error)
+      )
+    )
+  );
+}
+
 /** GitHub App webhooks: CI results and PR state drive the ticket. */
 export const POST = route({ auth: false }, async ({ request }) => {
   const body = await request.text();
@@ -149,6 +173,11 @@ export const POST = route({ auth: false }, async ({ request }) => {
     }
     return new Response('ok');
   }
+
+  // A failing deploy lookup must not stop the CI evaluation below.
+  await onDeployChecks(db, repo, deployTargets(event, payload)).catch(error =>
+    console.error('Deploy lookup failed', error)
+  );
 
   for (const target of ciTargets(event, payload)) {
     if (!isKancodeBranch(target.branch)) continue;

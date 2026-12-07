@@ -61,6 +61,7 @@ import {
 } from '@/lib/attachments';
 import { RunHistory } from '@/components/RunLog';
 import { Blockers } from '@/components/Blockers';
+import { TicketProgress } from '@/components/TicketProgress';
 
 const CI_LABEL = {
   none: 'Ei CI:tä',
@@ -898,6 +899,7 @@ export function TicketDrawer({
                     onEdit={() => setEditing(true)}
                     onClose={onClose}
                   />
+                  <TicketProgress ticket={ticket} />
                   <TicketTabs
                     ticket={ticket}
                     project={project}
