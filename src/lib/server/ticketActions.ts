@@ -154,6 +154,25 @@ export async function decideRisk(
 }
 
 /**
+ * Moves an idle ticket to Backlog or Done by hand. Done goes through
+ * `transitionTicket`, so tickets waiting for this one start.
+ */
+export async function moveTicket(
+  db: Firestore,
+  ticketId: string,
+  status: 'backlog' | 'done'
+) {
+  const loaded = await loadTicket(db, ticketId);
+  if (!loaded) throw new HttpError(404, 'Tikettiä ei löydy.');
+  if (loaded.ticket.currentRunId) {
+    throw new HttpError(409, 'Pysäytä agentti ensin.');
+  }
+  await transitionTicket(db, ticketId, { status, order: Date.now() });
+  if (status === 'done') await dispatch();
+  return { ok: true };
+}
+
+/**
  * Sets the tickets this one waits on. They must be other tickets of the
  * same project, and the links may not form a loop. A waiting ticket whose
  * last blocker is removed starts.

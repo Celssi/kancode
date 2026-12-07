@@ -3,6 +3,7 @@ import type {
   Run,
   Ticket,
   TicketComment,
+  TicketDraft,
 } from '../../../shared/types.ts';
 
 /*
@@ -58,4 +59,19 @@ export function formatTicket(
     );
   }
   return parts.join('\n\n');
+}
+
+/** A proposed ticket (refine or split), ready to pass to create_ticket. */
+export function formatDraft(draft: TicketDraft, heading = '#') {
+  return `${heading} ${draft.title}\n\nPriority: ${draft.priority}\n\n${draft.description}`;
+}
+
+/** Split proposals, numbered so the client can create the ones it wants. */
+export function formatDrafts(drafts: TicketDraft[]) {
+  if (drafts.length === 0) return 'No proposals.';
+  return drafts
+    .map((draft, i) =>
+      formatDraft({ ...draft, title: `${i + 1}. ${draft.title}` }, '##')
+    )
+    .join('\n\n');
 }
