@@ -10,6 +10,7 @@ import {
   isFiltering,
   NO_FILTER,
   formatDateTime,
+  hasCardBadges,
   isQueued,
   repoLabel,
   sortTickets,
@@ -163,4 +164,42 @@ test('repoLabel shows the backlog count, zero included', () => {
   assert.equal(repoLabel('Celssi/kancode', 'p1', counts), 'Celssi/kancode (5)');
   assert.equal(repoLabel('Celssi/muu', 'p2', counts), 'Celssi/muu (0)');
   assert.equal(repoLabel('Celssi/kancode', 'p1', null), 'Celssi/kancode');
+});
+
+test('hasCardBadges: a plain ticket has none, so the age sits beside the title', () => {
+  assert.equal(hasCardBadges(ticket()), false);
+  assert.equal(hasCardBadges(ticket({ status: 'todo' })), false);
+  assert.equal(hasCardBadges(ticket({ status: 'done' })), false);
+  assert.equal(
+    hasCardBadges(ticket({ status: 'review', ciState: 'pending' })),
+    false
+  );
+  assert.equal(
+    hasCardBadges(ticket({ risk: { level: 'medium' } } as Partial<Ticket>)),
+    false
+  );
+});
+
+test('hasCardBadges: every badge the card can show counts', () => {
+  const withBadge: Partial<Ticket>[] = [
+    { status: 'todo', currentRunId: 'r1' },
+    { status: 'todo', blockedBy: ['t2'] },
+    { status: 'in_progress' },
+    { status: 'needs_input' },
+    { status: 'needs_approval' },
+    { status: 'failed' },
+    { status: 'review', prNumber: 7 },
+    { risk: { level: 'high' } } as Partial<Ticket>,
+    { status: 'review', review: { blocking: true } } as Partial<Ticket>,
+    { attachments: [{}] } as Partial<Ticket>,
+  ];
+  for (const patch of withBadge) {
+    assert.equal(hasCardBadges(ticket(patch)), true, JSON.stringify(patch));
+  }
+  assert.equal(
+    hasCardBadges(
+      ticket({ status: 'done', risk: { level: 'critical' } } as Partial<Ticket>)
+    ),
+    false
+  );
 });

@@ -14,7 +14,13 @@ import {
 } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
 import { isWaiting } from '@shared/dependencies';
-import { isQueued, RISK_COLOR, RISK_LABEL, timeAgo } from '@/lib/board';
+import {
+  hasCardBadges,
+  isQueued,
+  RISK_COLOR,
+  RISK_LABEL,
+  timeAgo,
+} from '@/lib/board';
 
 const PRIORITY_STRIPE = {
   high: 'red.solid',
@@ -135,11 +141,19 @@ function RiskBadge({ ticket }: { ticket: Ticket }) {
   );
 }
 
+function Age({ ticket }: { ticket: Ticket }) {
+  return (
+    <Text fontSize="xs" color="fg.subtle" ms="auto" flexShrink={0}>
+      {timeAgo(ticket.updatedAt)}
+    </Text>
+  );
+}
+
 function CardBadges({ ticket }: { ticket: Ticket }) {
   const reviewBlocked = ticket.status === 'review' && ticket.review?.blocking;
   const images = ticket.attachments?.length ?? 0;
   return (
-    <HStack gap={1.5} flexWrap="wrap" align="center">
+    <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
       <StatusBadge ticket={ticket} />
       <PrBadge ticket={ticket} />
       <RiskBadge ticket={ticket} />
@@ -153,10 +167,23 @@ function CardBadges({ ticket }: { ticket: Ticket }) {
           <LuImage /> {images}
         </HStack>
       ) : null}
-      <Text fontSize="xs" color="fg.subtle" ms="auto">
-        {timeAgo(ticket.updatedAt)}
-      </Text>
+      <Age ticket={ticket} />
     </HStack>
+  );
+}
+
+function CardTitle({ ticket }: { ticket: Ticket }) {
+  return (
+    <Text
+      fontWeight="medium"
+      fontSize="sm"
+      lineClamp={3}
+      lineHeight="1.4"
+      flex="1"
+      minW={0}
+    >
+      {ticket.title}
+    </Text>
   );
 }
 
@@ -168,16 +195,12 @@ const CardFace = forwardRef<
     lifted?: boolean;
   } & Omit<HTMLAttributes<HTMLDivElement>, 'color'>
 >(function CardFace({ ticket, placeholder, lifted, ...rest }, ref) {
+  const badges = hasCardBadges(ticket);
   return (
     <Box
       ref={ref}
       {...rest}
       as="button"
-      display="flex"
-      flexDirection="column"
-      justifyContent="center"
-      alignItems="stretch"
-      gap={2}
       textAlign="left"
       w="full"
       bg="bg.panel"
@@ -197,10 +220,19 @@ const CardFace = forwardRef<
       _hover={{ borderColor: 'border.emphasized' }}
       _focusVisible={{ outline: '2px solid', outlineColor: 'purple.solid' }}
     >
-      <Text fontWeight="medium" fontSize="sm" lineClamp={3} lineHeight="1.4">
-        {ticket.title}
-      </Text>
-      <CardBadges ticket={ticket} />
+      {badges ? (
+        <>
+          <CardTitle ticket={ticket} />
+          <CardBadges ticket={ticket} />
+        </>
+      ) : (
+        // Without badges, a row of its own for the age would leave an empty
+        // band under the title; beside it, the title stays vertically centred.
+        <HStack gap={2} align="center">
+          <CardTitle ticket={ticket} />
+          <Age ticket={ticket} />
+        </HStack>
+      )}
     </Box>
   );
 });
