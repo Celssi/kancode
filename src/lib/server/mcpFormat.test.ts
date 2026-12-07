@@ -1,7 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ticket } from '../../../shared/types.ts';
-import { formatProject, formatTicket, formatTicketLine } from './mcpFormat.ts';
+import {
+  formatDraft,
+  formatDrafts,
+  formatProject,
+  formatTicket,
+  formatTicketLine,
+} from './mcpFormat.ts';
 
 const ticket = {
   id: 't1',
@@ -64,4 +70,21 @@ test('formatTicket includes risk, the latest run and the conversation', () => {
     /## Latest run: implement, needs_approval, \$0\.40\nOdottaa\./
   );
   assert.match(text, /## Conversation\nagent: Kysymys\?/);
+});
+
+test('formatDraft and formatDrafts show title, priority and description', () => {
+  const draft = {
+    title: 'Haku',
+    description: 'Hae otsikoista.',
+    priority: 'low',
+  } as const;
+  assert.equal(
+    formatDraft(draft),
+    '# Haku\n\nPriority: low\n\nHae otsikoista.'
+  );
+  assert.equal(
+    formatDrafts([draft, { ...draft, title: 'Suodatus', priority: 'high' }]),
+    '## 1. Haku\n\nPriority: low\n\nHae otsikoista.\n\n## 2. Suodatus\n\nPriority: high\n\nHae otsikoista.'
+  );
+  assert.equal(formatDrafts([]), 'No proposals.');
 });

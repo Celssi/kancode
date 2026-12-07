@@ -3,7 +3,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { errorMessage, HttpError } from '@shared/errors';
 import { docOf } from '@shared/firestore';
-import { loadTicket, mergeTicket } from '@shared/flow';
+import { loadTicket, mergeTicket, transitionTicket } from '@shared/flow';
 import {
   newTicket,
   TICKET_STATUSES,
@@ -12,8 +12,10 @@ import {
   type Ticket,
   type TicketComment,
 } from '@shared/types';
-import { refineTicket } from '@/lib/server/claude';
+import { refineTicket, splitTicket } from '@/lib/server/claude';
 import {
+  formatDraft,
+  formatDrafts,
   formatProject,
   formatTicket,
   formatTicketLine,
@@ -22,6 +24,7 @@ import {
   answerTicket,
   cancelTicket,
   decideRisk,
+  moveTicket,
   setBlockers,
   startTicket,
 } from '@/lib/server/ticketActions';
@@ -177,7 +180,71 @@ export function kancodeMcpServer(db: Firestore): McpServer {
           description,
           repo: project.get('repoFullName') as string,
         });
-        return `# ${refined.title}\n\nPriority: ${refined.priority}\n\n${refined.description}`;
+        return formatDraft(refined);
+      })
+  );
+
+  server.registerTool(
+    'update_ticket',
+    {
+      description:
+        "Edit a ticket's title, description or priority. Fields left out stay as they are.",
+      inputSchema: {
+        ticketId: z.string(),
+        title: z.string().min(1).max(300).optional(),
+        description: z.string().max(20000).optional(),
+        priority: Priority.optional(),
+      },
+    },
+    ({ ticketId, title, description, priority }) =>
+      reply(async () => {
+        const patch = Object.fromEntries(
+          Object.entries({ title, description, priority }).filter(
+            ([, value]) => value !== undefined
+          )
+        ) as Partial<Pick<Ticket, 'title' | 'description' | 'priority'>>;
+        if (Object.keys(patch).length === 0) {
+          throw new HttpError(400, 'Anna otsikko, kuvaus tai prioriteetti.');
+        }
+        await requireTicket(db, ticketId);
+        await transitionTicket(db, ticketId, patch);
+        return `Updated ${Object.keys(patch).join(', ')}.`;
+      })
+  );
+
+  server.registerTool(
+    'set_ticket_status',
+    {
+      description:
+        'Move a ticket without an active run to backlog or done by hand. Done starts tickets that were waiting for it.',
+      inputSchema: {
+        ticketId: z.string(),
+        status: z.enum(['backlog', 'done']),
+      },
+    },
+    ({ ticketId, status }) =>
+      reply(async () => {
+        await moveTicket(db, ticketId, status);
+        return `Moved to ${status}.`;
+      })
+  );
+
+  server.registerTool(
+    'split_ticket',
+    {
+      description:
+        'Propose smaller tickets for a big one. Saves nothing; create the ones you want with create_ticket.',
+      inputSchema: { ticketId: z.string() },
+    },
+    ({ ticketId }) =>
+      reply(async () => {
+        const { ticket, project } = await requireTicket(db, ticketId);
+        const drafts = await splitTicket({
+          title: ticket.title,
+          description: ticket.description,
+          repo: project.repoFullName,
+        });
+        return formatDrafts(drafts);
       })
   );
 

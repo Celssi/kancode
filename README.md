@@ -44,7 +44,7 @@ Kancode on myös MCP-palvelin (`/api/mcp`, Streamable HTTP). Kirjautumiseen käy
 - **API-avain (bearer):** luo avain valikosta _API-avaimet (MCP)_ ja lisää se Claude Codeen dialogin näyttämällä komennolla (`Authorization: Bearer kc_…`).
 - **OAuth 2.1:** claude.ai:n connector ja muut OAuthia tukevat asiakkaat käyttävät pelkkää osoitetta `https://kancode.celssi.fi/api/mcp`. Asiakas löytää valtuutuspalvelimen 401-vastauksen `WWW-Authenticate`-otsakkeesta (`/.well-known/oauth-protected-resource`), rekisteröityy dynaamisesti (`/api/oauth/register`) ja ohjaa sinut sivulle `/oauth/authorize`. Siellä kirjaudut sallitulla tilillä ja hyväksyt yhteyden. Koodinvaihto käyttää PKCE:tä (S256). Access token on voimassa tunnin ja refresh token 30 päivää, ja refresh token vaihtuu jokaisella käytöllä. Yhteydet näkyvät ja katkaistaan samassa _API-avaimet_-dialogissa.
 
-Työkalut: projektit, tiketit, tiketin luonti ja hionta, riippuvuudet, agentin käynnistys ja pysäytys, vastaus agentille, riskiarvion hyväksyntä, merge ja tiketin poisto.
+Työkalut: projektit, tiketit, tiketin luonti, hionta, muokkaus (otsikko, kuvaus, prioriteetti) ja pilkkominen, tilan siirto käsin Backlogiin tai Doneen, riippuvuudet, agentin käynnistys ja pysäytys, vastaus agentille, riskiarvion hyväksyntä, merge ja tiketin poisto.
 
 Projektin asetuksissa voi lisäksi antaa agentille omia MCP-palvelimia (HTTP, SSE tai stdio). Niiden otsakkeet ja ympäristömuuttujat tallennetaan vain palvelimen luettavaan dokumenttiin.
 
