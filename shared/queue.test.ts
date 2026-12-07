@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { orderQueue } from './dispatch.ts';
+import { orderQueue } from './queue.ts';
 import type { Priority } from './types.ts';
 
 const run = (id: string, startedAt: number, priority?: Priority) => ({

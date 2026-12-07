@@ -13,20 +13,8 @@ import {
 import { LuChevronDown, LuChevronRight } from 'react-icons/lu';
 import type { Run } from '@shared/types';
 import { useRunEvents, useRuns } from '@/lib/firestore';
-import { formatDateTime, RUN_KIND_LABEL } from '@/lib/board';
+import { formatDateTime, PHASE_LABEL, RUN_KIND_LABEL } from '@/lib/board';
 import { formatDuration, runDurationMs, runTotals } from '@/lib/runHistory';
-
-const PHASE_LABEL: Record<Run['phase'], string> = {
-  starting: 'Käynnistyy',
-  cloning: 'Kloonaa repoa',
-  setup: 'Asentaa riippuvuuksia',
-  planning: 'Suunnittelee',
-  implementing: 'Toteuttaa',
-  verifying: 'Ajaa testejä',
-  reviewing: 'Katselmoi',
-  pushing: 'Avaa PR:ää',
-  done: 'Valmis',
-};
 
 const STATUS_LABEL: Record<Run['status'], string> = {
   queued: 'Jonossa',

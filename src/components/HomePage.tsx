@@ -21,6 +21,7 @@ import {
 import {
   LuChartColumn,
   LuKeyRound,
+  LuListOrdered,
   LuEllipsisVertical,
   LuGithub,
   LuLogOut,
@@ -39,11 +40,13 @@ import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { ColorModeButton } from '@/components/ui/color-mode';
 import { FilterControls, FilterRow } from '@/components/BoardFilter';
 import { StatsDialog } from '@/components/StatsDialog';
+import { QueueDialog } from '@/components/QueueDialog';
 import { ApiTokensDialog } from '@/components/ApiTokensDialog';
 import { NotificationsMenuItem } from '@/components/NotificationsMenuItem';
 import { filterTickets, NO_FILTER, type TicketFilter } from '@/lib/board';
 
 const PROJECT_KEY = 'kancode-project';
+const NO_PROJECTS: Project[] = [];
 
 /** The chosen project (remembered in localStorage), or the first one. */
 function useSelectedProject(projects: Project[] | null) {
@@ -206,6 +209,7 @@ function MainContent({
 function AppMenu({
   onConnect,
   onSettings,
+  onQueue,
   onStats,
   onTokens,
   onSignOut,
@@ -213,6 +217,7 @@ function AppMenu({
   onConnect: () => void;
   /** Null when no project is selected. */
   onSettings: (() => void) | null;
+  onQueue: () => void;
   onStats: () => void;
   onTokens: () => void;
   onSignOut: () => void;
@@ -235,6 +240,9 @@ function AppMenu({
                 <LuSettings /> Projektin asetukset
               </Menu.Item>
             ) : null}
+            <Menu.Item value="queue" onClick={onQueue}>
+              <LuListOrdered /> Jono
+            </Menu.Item>
             <Menu.Item value="stats" onClick={onStats}>
               <LuChartColumn /> Tilastot
             </Menu.Item>
@@ -291,12 +299,14 @@ function NoProjects({ onConnect }: { onConnect: () => void }) {
 export default function HomePage() {
   const { signOut } = useAuth();
   const projects = useProjects();
+  const projectList = projects ?? NO_PROJECTS;
   const { project, selectProject } = useSelectedProject(projects);
   const { openTicketId, openTicketById } = useTicketInUrl(selectProject);
   const [newStatus, setNewStatus] = useState<'backlog' | 'todo' | null>(null);
   const connect = useDialog();
   const settings = useDialog();
   const stats = useDialog();
+  const queue = useDialog();
   const tokens = useDialog();
   const appSettings = useAppSettings();
 
@@ -337,6 +347,7 @@ export default function HomePage() {
           <AppMenu
             onConnect={connect.show}
             onSettings={project ? settings.show : null}
+            onQueue={queue.show}
             onStats={stats.show}
             onTokens={tokens.show}
             onSignOut={() => void signOut()}
@@ -361,7 +372,7 @@ export default function HomePage() {
       >
         <MainContent
           loading={projects === null || (project !== null && tickets === null)}
-          hasProjects={(projects?.length ?? 0) > 0}
+          hasProjects={projectList.length > 0}
           tickets={shown}
           onConnect={connect.show}
           onOpen={openTicketById}
@@ -372,7 +383,7 @@ export default function HomePage() {
       <TicketDrawer
         ticket={openTicket}
         project={project}
-        projects={projects ?? []}
+        projects={projectList}
         onClose={() => openTicketById(null)}
       />
       {project ? (
@@ -385,7 +396,7 @@ export default function HomePage() {
       <ConnectRepoDialog
         key={`connect:${connect.key}`}
         open={connect.open}
-        connected={projects?.map(p => p.repoFullName) ?? []}
+        connected={projectList.map(p => p.repoFullName)}
         onClose={connect.hide}
         onConnected={selectProject}
       />
@@ -394,8 +405,21 @@ export default function HomePage() {
           key={`stats:${stats.key}`}
           open={stats.open}
           onClose={stats.hide}
-          projects={projects ?? []}
+          projects={projectList}
           settings={appSettings}
+        />
+      ) : null}
+      {queue.open ? (
+        <QueueDialog
+          key={`queue:${queue.key}`}
+          open={queue.open}
+          onClose={queue.hide}
+          projects={projectList}
+          budgetReached={Boolean(appSettings.budgetReached)}
+          onOpenTicket={(projectId, ticketId) => {
+            selectProject(projectId);
+            openTicketById(ticketId);
+          }}
         />
       ) : null}
       {tokens.open ? (

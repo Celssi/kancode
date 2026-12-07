@@ -2,34 +2,13 @@ import { budgetAllowsRuns } from './budget.ts';
 import { errorMessage } from './errors.ts';
 import { transitionTicket } from './flow.ts';
 import { notifyTicket } from './notify.ts';
+import { orderQueue } from './queue.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import { docOf } from './firestore.ts';
-import {
-  MAX_CONCURRENT_RUNS,
-  runStillActive,
-  type Priority,
-  type Run,
-} from './types.ts';
+import { MAX_CONCURRENT_RUNS, runStillActive, type Run } from './types.ts';
 
 /** How many queued runs are read to pick the next ones from. */
 const QUEUE_WINDOW = 50;
-
-const PRIORITY_RANK: Record<Priority, number> = { high: 0, normal: 1, low: 2 };
-
-/**
- * The order queued runs start in: higher priority first, then oldest first.
- * The priority is the ticket's when the run was queued; runs queued before
- * priorities were stored count as normal. Pure.
- */
-export function orderQueue<T extends Pick<Run, 'priority' | 'startedAt'>>(
-  runs: T[]
-): T[] {
-  return runs.toSorted(
-    (a, b) =>
-      PRIORITY_RANK[a.priority ?? 'normal'] -
-        PRIORITY_RANK[b.priority ?? 'normal'] || a.startedAt - b.startedAt
-  );
-}
 
 /**
  * Starts queued runs while there is room. Safe to call from anywhere
