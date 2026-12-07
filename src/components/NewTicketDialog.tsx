@@ -57,12 +57,7 @@ export function NewTicketDialog({
   const target = chosenTarget ?? status ?? 'backlog';
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
-  const {
-    images,
-    add: addImages,
-    remove: removeImage,
-    clear: clearImages,
-  } = usePendingImages();
+  const { images, add: addImages, remove: removeImage } = usePendingImages();
 
   const onPaste = (e: ClipboardEvent) => {
     const { files } = attachableFiles(e.clipboardData?.files);
@@ -78,11 +73,6 @@ export function NewTicketDialog({
       toaster.warning({ title: 'Tiedostoa ei tueta tai se on yli 10 Mt' });
     }
     if (files.length) addImages(files);
-  };
-
-  const close = () => {
-    setTarget(null);
-    onClose();
   };
 
   const set = (patch: Partial<Draft>) => setDraft(d => ({ ...d, ...patch }));
@@ -123,10 +113,8 @@ export function NewTicketDialog({
         await uploadAttachment(id, image.file);
       }
       if (target === 'todo') await api(`/api/tickets/${id}/start`, {});
-      clearImages();
-      setDraft(EMPTY);
-      setBeforeRefine(null);
-      close();
+      // The parent opens the next dialog with a new key, which starts empty.
+      onClose();
       toaster.success({
         title:
           target === 'todo'
@@ -150,7 +138,7 @@ export function NewTicketDialog({
   return (
     <AppDialog
       open={status !== null}
-      onClose={close}
+      onClose={onClose}
       size="lg"
       title="Uusi tiketti"
       footer={

@@ -264,7 +264,7 @@ export function usePendingImages() {
 
   const add = (files: File[]) => {
     const added = files.map(file => {
-      // Revoked through `urls`: by remove/clear, or on unmount.
+      // Revoked through `urls`: by remove, or on unmount.
       // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke
       const url = URL.createObjectURL(file);
       urls.current.add(url);
@@ -281,11 +281,7 @@ export function usePendingImages() {
     revoke(images.filter(image => image.id === id));
     setImages(list => list.filter(image => image.id !== id));
   };
-  const clear = () => {
-    revoke(images);
-    setImages([]);
-  };
-  return { images, add, remove, clear };
+  return { images, add, remove };
 }
 
 /** Thumbnails for images not uploaded yet (new ticket dialog). */
