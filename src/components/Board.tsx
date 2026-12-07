@@ -124,7 +124,7 @@ function Column({
           </IconButton>
         ) : null}
       </HStack>
-      <Stack gap={2} overflowY="auto" flex="1" px={2} pb={2}>
+      <Stack gap={2} overflowY="auto" flex="1" px={2} pt={0.5} pb={2}>
         {tickets.map(ticket => (
           <TicketCard key={ticket.id} ticket={ticket} onOpen={onOpen} />
         ))}
