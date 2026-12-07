@@ -168,7 +168,8 @@ export function hasCardBadges(ticket: Ticket): boolean {
     return true;
   }
   if (ticket.status === 'review' && ticket.review?.blocking) return true;
-  return (ticket.attachments?.length ?? 0) > 0;
+  if ((ticket.attachments?.length ?? 0) > 0) return true;
+  return (ticket.referenceRepos?.length ?? 0) > 0;
 }
 
 /** Whether the user may drop a ticket into a column by hand. */

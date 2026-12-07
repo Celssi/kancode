@@ -38,6 +38,9 @@ export function formatTicket(
   if (ticket.blockedBy?.length) {
     parts.push(`Blocked by: ${ticket.blockedBy.join(', ')}`);
   }
+  if (ticket.referenceRepos?.length) {
+    parts.push(`Reference repos: ${ticket.referenceRepos.join(', ')}`);
+  }
   parts.push(ticket.description || '(no description)');
   if (ticket.risk) {
     const decision = ticket.risk.decision ? ` (${ticket.risk.decision})` : '';

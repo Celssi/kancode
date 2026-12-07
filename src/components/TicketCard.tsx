@@ -188,6 +188,11 @@ function CardBadges({ ticket }: { ticket: Ticket }) {
           <LuImage /> {images}
         </HStack>
       ) : null}
+      {(ticket.referenceRepos ?? []).map(repo => (
+        <Badge key={repo} size="sm" variant="outline" title={repo}>
+          {repo.split('/')[1] ?? repo}
+        </Badge>
+      ))}
       <Age ticket={ticket} />
     </HStack>
   );

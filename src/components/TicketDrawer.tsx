@@ -36,9 +36,11 @@ import {
   LuSquare,
   LuTrash2,
 } from 'react-icons/lu';
+import { keptReferenceRepos } from '@shared/referenceRepos';
 import type { Priority, Project, Ticket, TicketDraft } from '@shared/types';
 import { SplitTicketDialog } from '@/components/SplitTicketDialog';
 import { DraftOptions } from '@/components/DraftOptions';
+import { ReferenceReposField } from '@/components/ReferenceReposField';
 import {
   STATUS_COLOR,
   STATUS_LABEL,
@@ -305,10 +307,12 @@ interface EditorDraft {
 function Editor({
   ticket,
   repo,
+  projects,
   onDone,
 }: {
   ticket: Ticket;
   repo: string;
+  projects: Project[];
   onDone: () => void;
 }) {
   const [draft, setDraft] = useState<EditorDraft>({
@@ -316,6 +320,9 @@ function Editor({
     description: ticket.description,
     priority: ticket.priority,
   });
+  const [referenceRepos, setReferenceRepos] = useState<string[]>(
+    ticket.referenceRepos ?? []
+  );
   const [beforeRefine, setBeforeRefine] = useState<EditorDraft | null>(null);
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -346,6 +353,11 @@ function Editor({
         title: draft.title.trim() || ticket.title,
         description: draft.description,
         priority: draft.priority,
+        referenceRepos: keptReferenceRepos(
+          referenceRepos,
+          projects,
+          ticket.projectId
+        ),
       });
       onDone();
     } finally {
@@ -378,6 +390,12 @@ function Editor({
         fontSize="sm"
         aria-label="Kuvaus"
         placeholder="Kuvaus (markdown)"
+      />
+      <ReferenceReposField
+        projects={projects}
+        currentProjectId={ticket.projectId}
+        value={referenceRepos}
+        onChange={setReferenceRepos}
       />
       <HStack justify="space-between" flexWrap="wrap" gap={2}>
         <DraftOptions
@@ -744,14 +762,30 @@ function CountBadge({ count }: { count: number | undefined }) {
   return count ? <Badge size="xs">{count}</Badge> : null;
 }
 
+function ReferenceBadges({ ticket }: { ticket: Ticket }) {
+  const repos = ticket.referenceRepos ?? [];
+  if (repos.length === 0) return null;
+  return (
+    <HStack gap={1.5} flexWrap="wrap">
+      {repos.map(repo => (
+        <Badge key={repo} size="sm" variant="subtle">
+          {repo}
+        </Badge>
+      ))}
+    </HStack>
+  );
+}
+
 function Details({
   ticket,
   project,
+  projects,
   editing,
   onDoneEditing,
 }: {
   ticket: Ticket;
   project: Project | null;
+  projects: Project[];
   editing: boolean;
   onDoneEditing: () => void;
 }) {
@@ -764,6 +798,7 @@ function Details({
         <Editor
           ticket={ticket}
           repo={project?.repoFullName ?? ''}
+          projects={projects}
           onDone={onDoneEditing}
         />
       ) : ticket.description ? (
@@ -773,6 +808,7 @@ function Details({
           Ei kuvausta.
         </Text>
       )}
+      {editing ? null : <ReferenceBadges ticket={ticket} />}
       <AttachmentsSection ticket={ticket} locked={active} />
       <Blockers ticket={ticket} locked={active} />
       <Separator my={6} />
@@ -787,6 +823,7 @@ function Details({
 function TicketTabs({
   ticket,
   project,
+  projects,
   tab,
   onTab,
   editing,
@@ -794,6 +831,7 @@ function TicketTabs({
 }: {
   ticket: Ticket;
   project: Project | null;
+  projects: Project[];
   tab: string;
   onTab: (tab: string) => void;
   editing: boolean;
@@ -823,6 +861,7 @@ function TicketTabs({
         <Details
           ticket={ticket}
           project={project}
+          projects={projects}
           editing={editing}
           onDoneEditing={onDoneEditing}
         />
@@ -903,6 +942,7 @@ export function TicketDrawer({
                   <TicketTabs
                     ticket={ticket}
                     project={project}
+                    projects={projects}
                     tab={tab}
                     onTab={setTab}
                     editing={editing}

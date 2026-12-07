@@ -16,6 +16,7 @@ import {
   Textarea,
 } from '@chakra-ui/react';
 import { LuSparkles } from 'react-icons/lu';
+import { keptReferenceRepos } from '@shared/referenceRepos';
 import type { Priority, Project } from '@shared/types';
 import { createTicket } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
@@ -30,6 +31,7 @@ import {
   usePendingImages,
 } from '@/components/Attachments';
 import { DraftOptions } from '@/components/DraftOptions';
+import { ReferenceReposField } from '@/components/ReferenceReposField';
 
 type Target = 'backlog' | 'todo';
 
@@ -43,14 +45,17 @@ const EMPTY: Draft = { title: '', description: '', priority: 'normal' };
 
 export function NewTicketDialog({
   project,
+  projects,
   status,
   onClose,
 }: {
   project: Project;
+  projects: Project[];
   status: Target | null;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [referenceRepos, setReferenceRepos] = useState<string[]>([]);
   const [beforeRefine, setBeforeRefine] = useState<Draft | null>(null);
   // The column the dialog was opened from, until the user picks another.
   const [chosenTarget, setTarget] = useState<Target | null>(null);
@@ -100,12 +105,14 @@ export function NewTicketDialog({
     if (!canSave) return;
     setSaving(true);
     try {
+      const repos = keptReferenceRepos(referenceRepos, projects, project.id);
       const id = await createTicket({
         projectId: project.id,
         title: draft.title.trim(),
         description: draft.description.trim(),
         priority: draft.priority,
         status: 'backlog',
+        ...(repos.length ? { referenceRepos: repos } : {}),
       });
       for (const image of images) {
         // Uploaded one by one so the ticket keeps the images in order.
@@ -218,6 +225,12 @@ export function NewTicketDialog({
         </HStack>
         <PendingImages images={images} onRemove={removeImage} />
         {images.length === 0 ? <PasteHint /> : null}
+        <ReferenceReposField
+          projects={projects}
+          currentProjectId={project.id}
+          value={referenceRepos}
+          onChange={setReferenceRepos}
+        />
         <Stack gap={1.5} pt={1}>
           <Text fontSize="xs" fontWeight="medium" color="fg.muted">
             Sarake

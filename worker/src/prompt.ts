@@ -1,4 +1,8 @@
 import {
+  referenceNote,
+  type ReferenceCheckout,
+} from '../../shared/referenceRepos.ts';
+import {
   isPullFollowUp,
   type Project,
   type Run,
@@ -15,6 +19,7 @@ export function ticketPrompt(input: {
   priorWork: string | null;
   /** The plan this run's own risk assessment made, when it made one. */
   plan?: string | null;
+  references?: readonly ReferenceCheckout[];
 }): string {
   const { ticket, project, run, setupLog, images, priorWork } = input;
   const parts = [
@@ -22,6 +27,8 @@ export function ticketPrompt(input: {
     ticket.description || '(no description)',
     `Repository: ${project.repoFullName} (base branch ${project.defaultBranch}). You are on branch ${ticket.branch}.`,
   ];
+  const references = referenceNote(input.references ?? []);
+  if (references) parts.push(references);
   if (images.length > 0) {
     parts.push(
       `The user attached ${images.length} file(s) to the ticket: screenshots or mockups, and documents such as specs, PDFs or logs. Open each one with the Read tool before planning:\n${images.map(p => `- ${p}`).join('\n')}`

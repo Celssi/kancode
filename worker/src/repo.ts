@@ -1,4 +1,5 @@
-import { access, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile, access } from 'node:fs/promises';
+import { referenceDir } from '../../shared/referenceRepos.ts';
 import { errorMessage } from '../../shared/errors.ts';
 import type { Ticket } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
@@ -26,6 +27,30 @@ export async function mergeRef(
     throw new Error(`Päähaaran yhdistäminen epäonnistui:\n${merge.output}`);
   }
   return conflicts;
+}
+
+/**
+ * A shallow, read-only clone of another connected repo. The token is used
+ * for the clone and then removed from the remote URL. Throws on failure;
+ * the caller decides whether the run can continue without this repo.
+ */
+export async function cloneReference(options: {
+  root: string;
+  repoFullName: string;
+  token: string;
+}): Promise<string> {
+  const dir = referenceDir(options.root, options.repoFullName);
+  const authed = `https://x-access-token:${options.token}@github.com/${options.repoFullName}.git`;
+  await mkdir(options.root, { recursive: true });
+  await rm(dir, { recursive: true, force: true });
+  await must(`git clone --depth 1 --filter=blob:none "${authed}" "${dir}"`, {
+    secret: options.token,
+  });
+  await must(
+    `git remote set-url origin "https://github.com/${options.repoFullName}.git"`,
+    { cwd: dir, secret: options.token }
+  );
+  return dir;
 }
 
 /**
