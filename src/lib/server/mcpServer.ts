@@ -12,6 +12,11 @@ import {
   type Ticket,
   type TicketComment,
 } from '@shared/types';
+import {
+  MAX_REFERENCE_REPOS,
+  normalizeReferenceRepos,
+  REPO_NAME_PATTERN,
+} from '@shared/referenceRepos';
 import { refineTicket, splitTicket } from '@/lib/server/claude';
 import {
   formatDraft,
@@ -55,6 +60,13 @@ async function requireTicket(db: Firestore, id: string) {
 }
 
 const Priority = z.enum(['low', 'normal', 'high']);
+
+const ReferenceRepos = z
+  .array(z.string().regex(REPO_NAME_PATTERN))
+  .max(MAX_REFERENCE_REPOS)
+  .describe(
+    'Other connected repos ("owner/repo") the agent may read for examples; changes go only to the ticket\'s own repo. "@owner/repo" in the description works too.'
+  );
 
 /** Kancode's MCP server: the board, tickets and the agent's runs. */
 export function kancodeMcpServer(db: Firestore): McpServer {
@@ -136,10 +148,11 @@ export function kancodeMcpServer(db: Firestore): McpServer {
         title: z.string().min(1).max(300),
         description: z.string().max(20000),
         priority: Priority.optional(),
+        referenceRepos: ReferenceRepos.optional(),
         start: z.boolean().optional(),
       },
     },
-    ({ projectId, title, description, priority, start }) =>
+    ({ projectId, title, description, priority, referenceRepos, start }) =>
       reply(async () => {
         const project = await db.collection('projects').doc(projectId).get();
         if (!project.exists) throw new HttpError(404, 'Projektia ei löydy.');
@@ -151,6 +164,7 @@ export function kancodeMcpServer(db: Firestore): McpServer {
               description,
               priority: priority ?? 'normal',
               status: 'backlog',
+              referenceRepos: normalizeReferenceRepos(referenceRepos ?? []),
             },
             Date.now()
           )
@@ -188,23 +202,33 @@ export function kancodeMcpServer(db: Firestore): McpServer {
     'update_ticket',
     {
       description:
-        "Edit a ticket's title, description or priority. Fields left out stay as they are.",
+        "Edit a ticket's title, description, priority or reference repos. Fields left out stay as they are; referenceRepos replaces the list ([] clears it).",
       inputSchema: {
         ticketId: z.string(),
         title: z.string().min(1).max(300).optional(),
         description: z.string().max(20000).optional(),
         priority: Priority.optional(),
+        referenceRepos: ReferenceRepos.optional(),
       },
     },
-    ({ ticketId, title, description, priority }) =>
+    ({ ticketId, title, description, priority, referenceRepos }) =>
       reply(async () => {
         const patch = Object.fromEntries(
-          Object.entries({ title, description, priority }).filter(
-            ([, value]) => value !== undefined
-          )
-        ) as Partial<Pick<Ticket, 'title' | 'description' | 'priority'>>;
+          Object.entries({
+            title,
+            description,
+            priority,
+            referenceRepos:
+              referenceRepos && normalizeReferenceRepos(referenceRepos),
+          }).filter(([, value]) => value !== undefined)
+        ) as Partial<
+          Pick<Ticket, 'title' | 'description' | 'priority' | 'referenceRepos'>
+        >;
         if (Object.keys(patch).length === 0) {
-          throw new HttpError(400, 'Anna otsikko, kuvaus tai prioriteetti.');
+          throw new HttpError(
+            400,
+            'Anna otsikko, kuvaus, prioriteetti tai viiterepot.'
+          );
         }
         await requireTicket(db, ticketId);
         await transitionTicket(db, ticketId, patch);

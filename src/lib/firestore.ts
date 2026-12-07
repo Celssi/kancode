@@ -193,6 +193,7 @@ export async function createTicket(input: {
   description: string;
   priority: Priority;
   status: TicketStatus;
+  referenceRepos?: string[];
 }) {
   return (await addDoc(collection(db, 'tickets'), newTicket(input, Date.now())))
     .id;
@@ -203,7 +204,13 @@ export async function updateTicket(
   patch: Partial<
     Pick<
       Ticket,
-      'title' | 'description' | 'priority' | 'status' | 'order' | 'projectId'
+      | 'title'
+      | 'description'
+      | 'priority'
+      | 'status'
+      | 'order'
+      | 'projectId'
+      | 'referenceRepos'
     >
   >
 ) {

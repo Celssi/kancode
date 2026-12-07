@@ -167,6 +167,7 @@ export function hasCardBadges(ticket: Ticket): boolean {
     return true;
   }
   if (ticket.status === 'review' && ticket.review?.blocking) return true;
+  if ((ticket.referenceRepos?.length ?? 0) > 0) return true;
   return (ticket.attachments?.length ?? 0) > 0;
 }
 

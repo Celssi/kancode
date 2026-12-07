@@ -37,6 +37,7 @@ import {
   LuTrash2,
 } from 'react-icons/lu';
 import type { Priority, Project, Ticket, TicketDraft } from '@shared/types';
+import { normalizeReferenceRepos } from '@shared/referenceRepos';
 import { SplitTicketDialog } from '@/components/SplitTicketDialog';
 import { DraftOptions } from '@/components/DraftOptions';
 import {
@@ -61,6 +62,10 @@ import {
 } from '@/lib/attachments';
 import { RunHistory } from '@/components/RunLog';
 import { Blockers } from '@/components/Blockers';
+import {
+  ReferenceRepoBadges,
+  ReferenceRepoPicker,
+} from '@/components/ReferenceRepos';
 
 const CI_LABEL = {
   none: 'Ei CI:tä',
@@ -304,10 +309,12 @@ interface EditorDraft {
 function Editor({
   ticket,
   repo,
+  projects,
   onDone,
 }: {
   ticket: Ticket;
   repo: string;
+  projects: Project[];
   onDone: () => void;
 }) {
   const [draft, setDraft] = useState<EditorDraft>({
@@ -316,6 +323,10 @@ function Editor({
     priority: ticket.priority,
   });
   const [beforeRefine, setBeforeRefine] = useState<EditorDraft | null>(null);
+  // Kept apart from the draft: a Claude refine replaces the draft.
+  const [referenceRepos, setReferenceRepos] = useState<string[]>(
+    ticket.referenceRepos ?? []
+  );
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<EditorDraft>) =>
@@ -345,6 +356,7 @@ function Editor({
         title: draft.title.trim() || ticket.title,
         description: draft.description,
         priority: draft.priority,
+        referenceRepos: normalizeReferenceRepos(referenceRepos),
       });
       onDone();
     } finally {
@@ -401,6 +413,12 @@ function Editor({
           <LuSparkles /> Hio Claudella
         </Button>
       </HStack>
+      <ReferenceRepoPicker
+        projects={projects}
+        mainRepo={repo}
+        value={referenceRepos}
+        onChange={setReferenceRepos}
+      />
       <HStack justify="flex-end" pt={1}>
         <Button variant="ghost" size="sm" onClick={onDone}>
           Peruuta
@@ -746,11 +764,13 @@ function CountBadge({ count }: { count: number | undefined }) {
 function Details({
   ticket,
   project,
+  projects,
   editing,
   onDoneEditing,
 }: {
   ticket: Ticket;
   project: Project | null;
+  projects: Project[];
   editing: boolean;
   onDoneEditing: () => void;
 }) {
@@ -763,6 +783,7 @@ function Details({
         <Editor
           ticket={ticket}
           repo={project?.repoFullName ?? ''}
+          projects={projects}
           onDone={onDoneEditing}
         />
       ) : ticket.description ? (
@@ -771,6 +792,13 @@ function Details({
         <Text fontSize="sm" color="fg.subtle">
           Ei kuvausta.
         </Text>
+      )}
+      {editing ? null : (
+        <ReferenceRepoBadges
+          ticket={ticket}
+          project={project}
+          projects={projects}
+        />
       )}
       <AttachmentsSection ticket={ticket} locked={active} />
       <Blockers ticket={ticket} locked={active} />
@@ -786,6 +814,7 @@ function Details({
 function TicketTabs({
   ticket,
   project,
+  projects,
   tab,
   onTab,
   editing,
@@ -793,6 +822,7 @@ function TicketTabs({
 }: {
   ticket: Ticket;
   project: Project | null;
+  projects: Project[];
   tab: string;
   onTab: (tab: string) => void;
   editing: boolean;
@@ -822,6 +852,7 @@ function TicketTabs({
         <Details
           ticket={ticket}
           project={project}
+          projects={projects}
           editing={editing}
           onDoneEditing={onDoneEditing}
         />
@@ -901,6 +932,7 @@ export function TicketDrawer({
                   <TicketTabs
                     ticket={ticket}
                     project={project}
+                    projects={projects}
                     tab={tab}
                     onTab={setTab}
                     editing={editing}

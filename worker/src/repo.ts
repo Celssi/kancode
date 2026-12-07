@@ -1,5 +1,9 @@
 import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { errorMessage } from '../../shared/errors.ts';
+import {
+  isValidRepoName,
+  referenceDirName,
+} from '../../shared/referenceRepos.ts';
 import type { Ticket } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
 import { must, sh } from './shell.ts';
@@ -26,6 +30,40 @@ export async function mergeRef(
     throw new Error(`Päähaaran yhdistäminen epäonnistui:\n${merge.output}`);
   }
   return conflicts;
+}
+
+/**
+ * A shallow, read-only copy of a reference repo under `parentDir`, for the
+ * agent to read. The token is used for the clone only: the remote is reset
+ * to the plain URL, so nothing in the copy holds it. Returns the path.
+ * `url` is for tests; by default the repo comes from GitHub.
+ */
+export async function cloneReference(options: {
+  parentDir: string;
+  repoFullName: string;
+  token: string;
+  url?: string;
+}): Promise<string> {
+  const { repoFullName, token } = options;
+  // The name goes into a shell command: only owner/repo characters pass.
+  if (!isValidRepoName(repoFullName)) {
+    throw new Error(`Virheellinen repon nimi: ${repoFullName}`);
+  }
+  const dir = `${options.parentDir}/${referenceDirName(repoFullName)}`;
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(options.parentDir, { recursive: true });
+  const url =
+    options.url ??
+    `https://x-access-token:${token}@github.com/${repoFullName}.git`;
+  await must(
+    `git clone -q --depth 1 --filter=blob:none --no-tags "${url}" "${dir}"`,
+    { secret: token }
+  );
+  await must(
+    `git remote set-url origin "https://github.com/${repoFullName}.git"`,
+    { cwd: dir, secret: token }
+  );
+  return dir;
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   type Run,
   type Ticket,
 } from '../../shared/types.ts';
+import { referencesSection, type ReferenceClone } from './prompt.ts';
 
 /**
  * Whether this run starts with a risk assessment: a fresh implementation,
@@ -28,6 +29,7 @@ export function riskPrompt(input: {
   project: Pick<Project, 'repoFullName' | 'defaultBranch'>;
   context: string;
   images: string[];
+  references?: readonly ReferenceClone[];
 }): string {
   const { ticket, project, context, images } = input;
   const parts = [
@@ -40,6 +42,11 @@ export function riskPrompt(input: {
       `The user attached file(s) to the ticket (images and documents such as PDFs or logs). Open them with the Read tool:\n${images.map(p => `- ${p}`).join('\n')}`
     );
   }
+  const references = referencesSection(
+    input.references ?? [],
+    project.repoFullName
+  );
+  if (references) parts.push(references);
   if (context) parts.push(`Conversation on the ticket:\n\n${context}`);
   parts.push(`Before anything is changed, assess this ticket. Do NOT edit any files yet: read the code, work out how you would implement the ticket, and judge the risk of making that change.
 

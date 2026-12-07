@@ -6,6 +6,7 @@ import { useDraggable } from '@dnd-kit/core';
 import {
   LuCircleAlert,
   LuClock,
+  LuFolderGit2,
   LuGitPullRequest,
   LuImage,
   LuLock,
@@ -152,6 +153,7 @@ function Age({ ticket }: { ticket: Ticket }) {
 function CardBadges({ ticket }: { ticket: Ticket }) {
   const reviewBlocked = ticket.status === 'review' && ticket.review?.blocking;
   const images = ticket.attachments?.length ?? 0;
+  const references = ticket.referenceRepos ?? [];
   return (
     <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
       <StatusBadge ticket={ticket} />
@@ -161,6 +163,16 @@ function CardBadges({ ticket }: { ticket: Ticket }) {
         <Badge size="sm" colorPalette="orange" variant="subtle">
           Katselmointi: korjattavaa
         </Badge>
+      ) : null}
+      {references.length > 0 ? (
+        <HStack
+          gap={1}
+          color="fg.muted"
+          fontSize="xs"
+          title={`Viiterepot: ${references.join(', ')}`}
+        >
+          <LuFolderGit2 /> {references.length}
+        </HStack>
       ) : null}
       {images > 0 ? (
         <HStack gap={1} color="fg.muted" fontSize="xs">

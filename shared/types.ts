@@ -165,6 +165,11 @@ export interface Ticket {
   risk?: TicketRisk | null;
   /** Tickets in the same project that must be done before this one starts. */
   blockedBy?: string[];
+  /**
+   * Other connected repos ("owner/repo") the agent may read for examples.
+   * Changes go to the project's own repo only.
+   */
+  referenceRepos?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -174,11 +179,15 @@ export function newTicket(
   input: Pick<
     Ticket,
     'projectId' | 'title' | 'description' | 'priority' | 'status'
-  >,
+  > &
+    Partial<Pick<Ticket, 'referenceRepos'>>,
   now: number
 ): Omit<Ticket, 'id'> {
+  const { referenceRepos, ...rest } = input;
   return {
-    ...input,
+    ...rest,
+    // Firestore rejects undefined: the field is left out when empty.
+    ...(referenceRepos?.length ? { referenceRepos } : {}),
     order: now,
     branch: null,
     prUrl: null,

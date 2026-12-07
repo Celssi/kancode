@@ -192,6 +192,7 @@ test('hasCardBadges: every badge the card can show counts', () => {
     { risk: { level: 'high' } } as Partial<Ticket>,
     { status: 'review', review: { blocking: true } } as Partial<Ticket>,
     { attachments: [{}] } as Partial<Ticket>,
+    { referenceRepos: ['acme/web'] },
   ];
   for (const patch of withBadge) {
     assert.equal(hasCardBadges(ticket(patch)), true, JSON.stringify(patch));

@@ -36,6 +36,20 @@ export async function installationToken(
   return result.token;
 }
 
+/** A short-lived token that can only read one repository's contents. */
+export async function readOnlyRepoToken(
+  installationId: number,
+  repoFullName: string
+): Promise<string> {
+  const auth = createAppAuth({ ...appCredentials(), installationId });
+  const result = await auth({
+    type: 'installation',
+    repositoryNames: [splitRepo(repoFullName).repo],
+    permissions: { contents: 'read' },
+  });
+  return result.token;
+}
+
 export function splitRepo(fullName: string): { owner: string; repo: string } {
   const [owner, repo] = fullName.split('/');
   if (!owner || !repo) throw new Error(`Bad repository name: ${fullName}`);

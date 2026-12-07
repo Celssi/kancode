@@ -5,6 +5,21 @@ import {
   type Ticket,
 } from '../../shared/types.ts';
 
+/** A reference repo cloned next to the working tree. */
+export interface ReferenceClone {
+  repoFullName: string;
+  path: string;
+}
+
+/** Tells the agent where the reference repos are and that they are read-only. Pure. */
+export function referencesSection(
+  references: readonly ReferenceClone[],
+  mainRepo: string
+): string | null {
+  if (references.length === 0) return null;
+  return `The ticket points to other repositories as references, for example to follow how something is done there. They are cloned read-only (latest default branch, shallow):\n${references.map(r => `- ${r.repoFullName}: ${r.path}`).join('\n')}\nRead them with the Read, Glob and Grep tools for examples, but never edit, commit or run anything in them. Make every change in ${mainRepo} only (your working directory).`;
+}
+
 /** The first prompt for the implementing agent. Pure. */
 export function ticketPrompt(input: {
   ticket: Ticket;
@@ -15,6 +30,7 @@ export function ticketPrompt(input: {
   priorWork: string | null;
   /** The plan this run's own risk assessment made, when it made one. */
   plan?: string | null;
+  references?: readonly ReferenceClone[];
 }): string {
   const { ticket, project, run, setupLog, images, priorWork } = input;
   const parts = [
@@ -27,6 +43,11 @@ export function ticketPrompt(input: {
       `The user attached ${images.length} file(s) to the ticket: screenshots or mockups, and documents such as specs, PDFs or logs. Open each one with the Read tool before planning:\n${images.map(p => `- ${p}`).join('\n')}`
     );
   }
+  const references = referencesSection(
+    input.references ?? [],
+    project.repoFullName
+  );
+  if (references) parts.push(references);
   if (project.testCommands.length > 0) {
     parts.push(
       `These commands must pass before the PR is opened (Kancode runs them after you finish):\n${project.testCommands.map(c => `- \`${c}\``).join('\n')}`

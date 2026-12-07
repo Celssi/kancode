@@ -123,3 +123,29 @@ test('the prompt names the project MCP servers', () => {
   });
   assert.match(prompt, /MCP servers[\s\S]*: docs, db\./);
 });
+
+test('the prompt lists reference repos as read-only', () => {
+  const prompt = ticketPrompt({
+    ticket,
+    project,
+    run: { kind: 'implement', context: '' },
+    setupLog: '',
+    images: [],
+    priorWork: null,
+    references: [
+      { repoFullName: 'acme/api', path: '/workspace/references/acme__api' },
+    ],
+  });
+  assert.match(prompt, /- acme\/api: \/workspace\/references\/acme__api/);
+  assert.match(prompt, /never edit, commit or run anything in them/);
+  assert.match(prompt, /Make every change in acme\/web only/);
+  const without = ticketPrompt({
+    ticket,
+    project,
+    run: { kind: 'implement', context: '' },
+    setupLog: '',
+    images: [],
+    priorWork: null,
+  });
+  assert.doesNotMatch(without, /references/);
+});

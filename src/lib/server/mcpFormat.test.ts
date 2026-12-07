@@ -88,3 +88,13 @@ test('formatDraft and formatDrafts show title, priority and description', () => 
   );
   assert.equal(formatDrafts([]), 'No proposals.');
 });
+
+test('formatTicket lists the reference repos', () => {
+  const text = formatTicket(
+    { ...ticket, referenceRepos: ['acme/web', 'acme/api'] },
+    [],
+    null
+  );
+  assert.match(text, /Reference repos: acme\/web, acme\/api/);
+  assert.doesNotMatch(formatTicket(ticket, [], null), /Reference repos/);
+});

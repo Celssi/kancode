@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { branchName } from './types.ts';
+import { branchName, newTicket } from './types.ts';
 import { combineChecks } from './ci.ts';
 
 test('branchName slugs Finnish titles', () => {
@@ -86,4 +86,23 @@ test('runStillActive: queued always, running until the heartbeat is stale', asyn
     true
   );
   assert.equal(runStillActive({ status: 'failed' }, now), false);
+});
+
+test('newTicket leaves out an empty reference list', () => {
+  const base = {
+    projectId: 'p1',
+    title: 'T',
+    description: '',
+    priority: 'normal' as const,
+    status: 'backlog' as const,
+  };
+  assert.equal('referenceRepos' in newTicket(base, 1), false);
+  assert.equal(
+    'referenceRepos' in newTicket({ ...base, referenceRepos: [] }, 1),
+    false
+  );
+  assert.deepEqual(
+    newTicket({ ...base, referenceRepos: ['acme/web'] }, 1).referenceRepos,
+    ['acme/web']
+  );
 });

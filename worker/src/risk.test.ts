@@ -68,3 +68,15 @@ test('riskPrompt asks for a plan and forbids edits', () => {
   assert.match(prompt, /submit_risk/);
   assert.match(prompt, /Vain yli 2 v vanhat/);
 });
+
+test('riskPrompt lists the reference repos', () => {
+  const prompt = riskPrompt({
+    ticket: { title: 'Haku', description: 'Mallia @acme/api', branch: 'b' },
+    project: { repoFullName: 'acme/web', defaultBranch: 'main' },
+    context: '',
+    images: [],
+    references: [{ repoFullName: 'acme/api', path: '/w/references/acme__api' }],
+  });
+  assert.match(prompt, /- acme\/api: \/w\/references\/acme__api/);
+  assert.match(prompt, /change in acme\/web only/);
+});
