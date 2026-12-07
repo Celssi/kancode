@@ -12,6 +12,7 @@ import {
   type Ticket,
   type TicketComment,
 } from '@shared/types';
+import { isValidRepoName, MAX_REFERENCE_REPOS } from '@shared/referenceRepos';
 import { refineTicket, splitTicket } from '@/lib/server/claude';
 import {
   formatDraft,
@@ -136,10 +137,14 @@ export function kancodeMcpServer(db: Firestore): McpServer {
         title: z.string().min(1).max(300),
         description: z.string().max(20000),
         priority: Priority.optional(),
+        referenceRepos: z
+          .array(z.string().refine(isValidRepoName))
+          .max(MAX_REFERENCE_REPOS)
+          .optional(),
         start: z.boolean().optional(),
       },
     },
-    ({ projectId, title, description, priority, start }) =>
+    ({ projectId, title, description, priority, referenceRepos, start }) =>
       reply(async () => {
         const project = await db.collection('projects').doc(projectId).get();
         if (!project.exists) throw new HttpError(404, 'Projektia ei löydy.');
@@ -151,6 +156,7 @@ export function kancodeMcpServer(db: Firestore): McpServer {
               description,
               priority: priority ?? 'normal',
               status: 'backlog',
+              ...(referenceRepos?.length ? { referenceRepos } : {}),
             },
             Date.now()
           )
@@ -188,23 +194,35 @@ export function kancodeMcpServer(db: Firestore): McpServer {
     'update_ticket',
     {
       description:
-        "Edit a ticket's title, description or priority. Fields left out stay as they are.",
+        "Edit a ticket's title, description, priority or reference repos. Fields left out stay as they are.",
       inputSchema: {
         ticketId: z.string(),
         title: z.string().min(1).max(300).optional(),
         description: z.string().max(20000).optional(),
         priority: Priority.optional(),
+        referenceRepos: z
+          .array(z.string().refine(isValidRepoName))
+          .max(MAX_REFERENCE_REPOS)
+          .optional(),
       },
     },
-    ({ ticketId, title, description, priority }) =>
+    ({ ticketId, title, description, priority, referenceRepos }) =>
       reply(async () => {
         const patch = Object.fromEntries(
-          Object.entries({ title, description, priority }).filter(
-            ([, value]) => value !== undefined
-          )
-        ) as Partial<Pick<Ticket, 'title' | 'description' | 'priority'>>;
+          Object.entries({
+            title,
+            description,
+            priority,
+            referenceRepos,
+          }).filter(([, value]) => value !== undefined)
+        ) as Partial<
+          Pick<Ticket, 'title' | 'description' | 'priority' | 'referenceRepos'>
+        >;
         if (Object.keys(patch).length === 0) {
-          throw new HttpError(400, 'Anna otsikko, kuvaus tai prioriteetti.');
+          throw new HttpError(
+            400,
+            'Anna otsikko, kuvaus, prioriteetti tai viiterepo.'
+          );
         }
         await requireTicket(db, ticketId);
         await transitionTicket(db, ticketId, patch);

@@ -425,6 +425,7 @@ export default function HomePage() {
         <NewTicketDialog
           key={`new:${newTicket.key}:${project.id}`}
           project={project}
+          projects={projectList}
           status={newTicket.status}
           onClose={newTicket.hide}
         />

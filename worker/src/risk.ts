@@ -1,4 +1,8 @@
 import {
+  referenceNote,
+  type ReferenceCheckout,
+} from '../../shared/referenceRepos.ts';
+import {
   DEFAULT_RISK_THRESHOLD,
   type Project,
   type Run,
@@ -28,6 +32,7 @@ export function riskPrompt(input: {
   project: Pick<Project, 'repoFullName' | 'defaultBranch'>;
   context: string;
   images: string[];
+  references?: readonly ReferenceCheckout[];
 }): string {
   const { ticket, project, context, images } = input;
   const parts = [
@@ -35,6 +40,8 @@ export function riskPrompt(input: {
     ticket.description || '(no description)',
     `Repository: ${project.repoFullName} (base branch ${project.defaultBranch}). You are on branch ${ticket.branch}.`,
   ];
+  const references = referenceNote(input.references ?? []);
+  if (references) parts.push(references);
   if (images.length > 0) {
     parts.push(
       `The user attached file(s) to the ticket (images and documents such as PDFs or logs). Open them with the Read tool:\n${images.map(p => `- ${p}`).join('\n')}`

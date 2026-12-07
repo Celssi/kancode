@@ -180,6 +180,8 @@ export interface Ticket {
   risk?: TicketRisk | null;
   /** Tickets in the same project that must be done before this one starts. */
   blockedBy?: string[];
+  /** Other connected repos the agent may read as examples. `owner/repo`. */
+  referenceRepos?: string[];
   /** Set when the PR is merged; tracks the deploy of the merge commit. */
   deploy?: TicketDeploy | null;
   createdAt: number;
@@ -191,11 +193,13 @@ export function newTicket(
   input: Pick<
     Ticket,
     'projectId' | 'title' | 'description' | 'priority' | 'status'
-  >,
+  > & { referenceRepos?: string[] },
   now: number
 ): Omit<Ticket, 'id'> {
+  const { referenceRepos, ...rest } = input;
   return {
-    ...input,
+    ...rest,
+    ...(referenceRepos?.length ? { referenceRepos } : {}),
     order: now,
     branch: null,
     prUrl: null,

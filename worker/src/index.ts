@@ -16,6 +16,11 @@ import {
 } from '../../shared/mcp.ts';
 import { continuationNote } from '../../shared/resume.ts';
 import {
+  isValidRepoName,
+  resolveReferenceRepos,
+  type ReferenceCheckout,
+} from '../../shared/referenceRepos.ts';
+import {
   branchName,
   needsApproval,
   RISK_LABEL,
@@ -43,7 +48,7 @@ import {
   postReview,
   publishPullRequest,
 } from './pullRequest.ts';
-import { RepoSession } from './repo.ts';
+import { cloneReference, RepoSession } from './repo.ts';
 import { reviewLoop } from './reviewLoop.ts';
 import { agentLimits } from './limits.ts';
 import { riskPrompt, shouldAssess } from './risk.ts';
@@ -88,6 +93,51 @@ async function loadImages(ticket: Ticket, log: EventLog): Promise<string[]> {
     log.add('status', `${images.length} liitettä annettu agentille`);
   }
   return images;
+}
+
+/**
+ * Clones the ticket's reference repos next to the working tree. A repo that
+ * fails to clone is logged and left out; the run continues with the rest.
+ */
+async function loadReferences(
+  ticket: Ticket,
+  log: EventLog
+): Promise<ReferenceCheckout[]> {
+  const snap = await db.collection('projects').get();
+  const projects = snap.docs.map(doc => docOf<Project>(doc));
+  const names = resolveReferenceRepos(ticket, projects).filter(isValidRepoName);
+  const byRepo = new Map(
+    projects.map(project => [project.repoFullName.toLowerCase(), project])
+  );
+  const tokens = new Map<number, Promise<string>>();
+  const tokenFor = (installationId: number) => {
+    const pending =
+      tokens.get(installationId) ?? installationToken(installationId);
+    tokens.set(installationId, pending);
+    return pending;
+  };
+  const loaded = await Promise.all(
+    names.map(async repoFullName => {
+      const refProject = byRepo.get(repoFullName.toLowerCase());
+      if (!refProject) return null;
+      try {
+        const dir = await cloneReference({
+          root: `${WORKDIR}/../references`,
+          repoFullName,
+          token: await tokenFor(refProject.installationId),
+        });
+        log.add('status', `Viiterepo ${repoFullName}`);
+        return { repoFullName, dir };
+      } catch (error) {
+        log.add(
+          'error',
+          `Viiterepon ${repoFullName} lataus epäonnistui: ${errorMessage(error).slice(0, 300)}`
+        );
+        return null;
+      }
+    })
+  );
+  return loaded.filter(item => item !== null);
 }
 
 /** Commits already on the branch, plus the previous run's note, for the next attempt. */
@@ -176,12 +226,19 @@ async function assess(
   repo: RepoSession,
   session: AgentSession,
   loaded: { ticket: Ticket; project: Project },
-  images: string[]
+  images: string[],
+  references: ReferenceCheckout[]
 ): Promise<string | null> {
   const { ticket, project } = loaded;
   await ctx.log.phase('planning', 'Arvioidaan riskit');
   const outcome = await session.prompt(
-    riskPrompt({ ticket, project, context: ctx.run.context, images }),
+    riskPrompt({
+      ticket,
+      project,
+      context: ctx.run.context,
+      images,
+      references,
+    }),
     { assess: true }
   );
   // The assessment may not change the tree; drop anything it left behind.
@@ -250,12 +307,14 @@ async function execute(ctx: RunContext) {
       : run;
   // Independent preparation: setup works in the tree, images go next to it,
   // and the prior-work check only reads git history.
-  const [setupLog, images, priorWork, mcpServers] = await Promise.all([
-    runSetup(project.setupCommands, WORKDIR, log),
-    loadImages(ticket, log),
-    isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
-    loadMcpServers(project.id, log),
-  ]);
+  const [setupLog, images, priorWork, mcpServers, references] =
+    await Promise.all([
+      runSetup(project.setupCommands, WORKDIR, log),
+      loadImages(ticket, log),
+      isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
+      loadMcpServers(project.id, log),
+      loadReferences(ticket, log),
+    ]);
 
   await log.phase('planning', 'Agentti aloittaa');
   const session = new AgentSession({
@@ -268,7 +327,7 @@ async function execute(ctx: RunContext) {
   });
   let plan: string | null = null;
   if (shouldAssess(run, project, ticket)) {
-    plan = await assess(ctx, repo, session, loaded, images);
+    plan = await assess(ctx, repo, session, loaded, images, references);
     if (plan === null) return;
   }
   const first = await session.prompt(
@@ -280,6 +339,7 @@ async function execute(ctx: RunContext) {
       images,
       priorWork,
       plan,
+      references,
     })
   );
   if (first.question) {

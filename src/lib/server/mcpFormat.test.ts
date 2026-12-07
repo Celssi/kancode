@@ -72,6 +72,15 @@ test('formatTicket includes risk, the latest run and the conversation', () => {
   assert.match(text, /## Conversation\nagent: Kysymys\?/);
 });
 
+test('formatTicket lists reference repos', () => {
+  const text = formatTicket(
+    { ...ticket, referenceRepos: ['acme/ui', 'acme/api'] },
+    [],
+    null
+  );
+  assert.match(text, /Reference repos: acme\/ui, acme\/api/);
+});
+
 test('formatDraft and formatDrafts show title, priority and description', () => {
   const draft = {
     title: 'Haku',

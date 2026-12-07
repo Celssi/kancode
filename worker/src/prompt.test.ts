@@ -46,6 +46,23 @@ test('fix_ci prompt carries the CI report instead of prior work', () => {
   assert.doesNotMatch(prompt, /PRIOR/);
 });
 
+test('prompt points at reference checkouts and forbids editing them', () => {
+  const prompt = ticketPrompt({
+    ticket,
+    project,
+    run: { kind: 'implement', context: '' },
+    setupLog: '',
+    images: [],
+    priorWork: null,
+    references: [
+      { repoFullName: 'acme/ui', dir: '/workspace/references/acme__ui' },
+    ],
+  });
+  assert.match(prompt, /read-only/);
+  assert.match(prompt, /acme\/ui at `\/workspace\/references\/acme__ui`/);
+  assert.match(prompt, /only in the main repository/);
+});
+
 test('commit messages name the ticket', () => {
   assert.equal(
     commitMessage(ticket, 'implement'),

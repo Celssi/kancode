@@ -67,4 +67,21 @@ test('riskPrompt asks for a plan and forbids edits', () => {
   assert.match(prompt, /Do NOT edit any files/);
   assert.match(prompt, /submit_risk/);
   assert.match(prompt, /Vain yli 2 v vanhat/);
+  assert.doesNotMatch(prompt, /Reference repositories/);
+});
+
+test('riskPrompt names reference checkouts before the assessment', () => {
+  const prompt = riskPrompt({
+    ticket: {
+      title: 'Poista vanhat käyttäjät',
+      description: 'Siivous.',
+      branch: 'kancode/x',
+    },
+    project: { repoFullName: 'acme/web', defaultBranch: 'main' },
+    context: '',
+    images: [],
+    references: [{ repoFullName: 'acme/ui', dir: '/tmp/acme__ui' }],
+  });
+  assert.match(prompt, /acme\/ui at `\/tmp\/acme__ui`/);
+  assert.match(prompt, /Do not edit them/);
 });
