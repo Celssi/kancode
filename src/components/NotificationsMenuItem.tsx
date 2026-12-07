@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { Menu } from '@chakra-ui/react';
 import { LuBell, LuBellOff } from 'react-icons/lu';
 import { showError } from '@/lib/notify';
-import { disablePush, enablePush, pushState, type PushState } from '@/lib/push';
+import { disablePush, enablePush, type PushState } from '@/lib/push';
+import { usePushState } from '@/lib/usePushState';
 import { toaster } from '@/components/ui/toaster-instance';
 
 const LABEL: Record<PushState, string> = {
@@ -16,18 +16,7 @@ const LABEL: Record<PushState, string> = {
 
 /** Turns Web Push notifications on or off for this device. */
 export function NotificationsMenuItem() {
-  const [state, setState] = useState<PushState | null>(null);
-  useEffect(() => {
-    let current = true;
-    void pushState()
-      .catch(() => 'unsupported' as const)
-      .then(value => {
-        if (current) setState(value);
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
+  const [state, setState] = usePushState();
 
   const toggle = async () => {
     try {

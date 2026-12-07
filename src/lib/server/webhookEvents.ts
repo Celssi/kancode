@@ -25,6 +25,7 @@ export const Payload = z.object({
     .object({
       number: z.number(),
       merged: z.boolean().nullable().optional(),
+      merge_commit_sha: z.string().nullable().optional(),
       head: z.object({ ref: z.string() }),
     })
     .optional(),
@@ -63,6 +64,38 @@ export function ciTargets(event: string | null, payload: Payload): CiTarget[] {
       branch: b.name,
       sha: payload.sha,
     }));
+  }
+  return [];
+}
+
+/** A branch that is not one of Kancode's (or no branch given). */
+function outside(branch: string | null | undefined): boolean {
+  return !branch || !isKancodeBranch(branch);
+}
+
+/**
+ * Commits outside Kancode's branches whose checks this event reports
+ * finished: a merge commit's checks are its deploy. Pure.
+ */
+export function deployTargets(
+  event: string | null,
+  payload: Payload
+): string[] {
+  if (payload.action === 'completed') {
+    const suite = payload.check_suite;
+    if (event === 'check_suite' && suite && outside(suite.head_branch)) {
+      return [suite.head_sha];
+    }
+    const run = payload.check_run;
+    if (event === 'check_run' && run && outside(run.check_suite?.head_branch)) {
+      return [run.head_sha];
+    }
+  }
+  if (event === 'status' && payload.state !== 'pending' && payload.sha) {
+    const branches = payload.branches ?? [];
+    if (branches.length === 0 || branches.some(b => outside(b.name))) {
+      return [payload.sha];
+    }
   }
   return [];
 }

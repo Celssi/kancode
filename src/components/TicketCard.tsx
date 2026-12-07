@@ -10,6 +10,7 @@ import {
   LuImage,
   LuLock,
   LuMessageCircleQuestion,
+  LuRocket,
   LuShieldAlert,
 } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
@@ -129,6 +130,25 @@ function PrBadge({ ticket }: { ticket: Ticket }) {
   );
 }
 
+const DEPLOY_BADGE = {
+  pending: { color: 'blue', text: 'Deploy' },
+  success: { color: 'green', text: 'Deployattu' },
+  failure: { color: 'red', text: 'Deploy epäonnistui' },
+} as const;
+
+/** A merged ticket's deploy: running, live or failed. */
+function DeployBadge({ ticket }: { ticket: Ticket }) {
+  const state = ticket.deploy?.state;
+  if (!state || ticket.status !== 'done') return null;
+  const { color, text } = DEPLOY_BADGE[state];
+  return (
+    <Badge size="sm" variant="subtle" colorPalette={color} gap={1}>
+      <LuRocket /> {text}
+      {state === 'pending' ? <Spinner size="xs" /> : null}
+    </Badge>
+  );
+}
+
 /** High and critical risk show on the card while the ticket is open. */
 function RiskBadge({ ticket }: { ticket: Ticket }) {
   const level = ticket.risk?.level;
@@ -156,6 +176,7 @@ function CardBadges({ ticket }: { ticket: Ticket }) {
     <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
       <StatusBadge ticket={ticket} />
       <PrBadge ticket={ticket} />
+      <DeployBadge ticket={ticket} />
       <RiskBadge ticket={ticket} />
       {reviewBlocked ? (
         <Badge size="sm" colorPalette="orange" variant="subtle">

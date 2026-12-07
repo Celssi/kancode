@@ -1,6 +1,7 @@
 import { OAuth2Client } from 'google-auth-library';
 import { docOf } from '@shared/firestore';
-import { evaluateTicketCi } from '@shared/flow';
+import { dueDeploys } from '@shared/deploy';
+import { checkDeploy, evaluateTicketCi } from '@shared/flow';
 import { ciRecheckDue, tickCallerAllowed } from '@shared/tick';
 import type { Ticket } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
@@ -36,7 +37,8 @@ async function callerClaims(request: Request) {
  * Called by Cloud Scheduler every few minutes. Webhooks and finishing runs
  * normally drive the queue; the tick catches what they miss: dead runs
  * (no heartbeat) are failed and queued runs started, PRs whose CI result
- * never arrived are read from GitHub, and expired OAuth tokens are purged.
+ * never arrived are read from GitHub, as are deploys whose result never
+ * arrived, and expired OAuth tokens are purged.
  */
 export const POST = route({ auth: false }, async ({ request }) => {
   const allowed = tickCallerAllowed(await callerClaims(request), {
@@ -65,9 +67,20 @@ export const POST = route({ auth: false }, async ({ request }) => {
   );
   // A recheck may have queued a fix run.
   if (due.length > 0) await dispatch();
+  const deploys = await dueDeploys(db, now).catch(error => {
+    console.error('Listing pending deploys failed', error);
+    return [];
+  });
+  await Promise.all(
+    deploys.map(id =>
+      checkDeploy(db, id).catch(error =>
+        console.error(`Deploy recheck failed for ${id}`, error)
+      )
+    )
+  );
   const purged = await purgeExpired(db).catch(error => {
     console.error('Purging OAuth tokens failed', error);
     return 0;
   });
-  return { rechecked: due.length, purged };
+  return { rechecked: due.length, deploys: deploys.length, purged };
 });

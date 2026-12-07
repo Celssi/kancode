@@ -162,6 +162,7 @@ export function hasCardBadges(ticket: Ticket): boolean {
     return true;
   }
   if (ticket.prNumber) return true;
+  if (ticket.status === 'done' && ticket.deploy) return true;
   const risk = ticket.risk?.level;
   if ((risk === 'high' || risk === 'critical') && ticket.status !== 'done') {
     return true;
@@ -194,6 +195,17 @@ const TIME_ZONE = 'Europe/Helsinki';
 /** Date and time, e.g. 27.11.2026 klo 14.05. */
 export function formatDateTime(ts: number): string {
   return new Date(ts).toLocaleString('fi-FI', { timeZone: TIME_ZONE });
+}
+
+/** A compact date and time without the year, e.g. 27.11. klo 14.05. */
+export function formatShortDateTime(ts: number): string {
+  return new Date(ts).toLocaleString('fi-FI', {
+    timeZone: TIME_ZONE,
+    day: 'numeric',
+    month: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 /** "3 min sitten" style relative time in Finnish. */

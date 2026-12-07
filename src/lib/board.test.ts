@@ -10,6 +10,7 @@ import {
   isFiltering,
   NO_FILTER,
   formatDateTime,
+  formatShortDateTime,
   hasCardBadges,
   isQueued,
   repoLabel,
@@ -112,6 +113,11 @@ test('formatDateTime uses Finnish time regardless of the machine', () => {
   assert.match(formatDateTime(ts), /^28\.11\.2026.*0?0[.:]30/);
 });
 
+test('formatShortDateTime leaves out the year, in Finnish time', () => {
+  const ts = Date.UTC(2026, 10, 27, 22, 30);
+  assert.match(formatShortDateTime(ts), /^28\.11\..*0?0[.:]30$/);
+});
+
 test('filterTickets matches every word, ignoring case and diacritics', () => {
   const list = [
     ticket({
@@ -170,6 +176,13 @@ test('hasCardBadges: a plain ticket has none, so the age sits beside the title',
   assert.equal(hasCardBadges(ticket()), false);
   assert.equal(hasCardBadges(ticket({ status: 'todo' })), false);
   assert.equal(hasCardBadges(ticket({ status: 'done' })), false);
+  const deploy = {
+    state: 'pending',
+    sha: 's',
+    mergedAt: 1,
+    finishedAt: null,
+  } as const;
+  assert.equal(hasCardBadges(ticket({ status: 'done', deploy })), true);
   assert.equal(
     hasCardBadges(ticket({ status: 'review', ciState: 'pending' })),
     false

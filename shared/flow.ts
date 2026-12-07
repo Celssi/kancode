@@ -5,16 +5,19 @@ import { isWaiting, pendingBlockers } from './dependencies.ts';
 import { HttpError, errorMessage } from './errors.ts';
 import { docOf } from './firestore.ts';
 import { installationOctokit, splitRepo } from './github.ts';
-import { notifyTicket } from './notify.ts';
+import { decideDeployState, finishDeploy, startDeploy } from './deploy.ts';
+import { notifyDeploy, notifyTicket } from './notify.ts';
 import {
   MAX_ATTEMPTS,
   runStillActive,
   type Project,
   type Run,
   type CiState,
+  type DeployState,
   type MergePolicy,
   type RunKind,
   type Ticket,
+  type TicketDeploy,
   type TicketRisk,
 } from './types.ts';
 
@@ -235,14 +238,16 @@ export async function mergeTicket(db: Firestore, ticketId: string) {
   const { ticket, project } = loaded;
   const { owner, repo } = splitRepo(project.repoFullName);
   const octokit = installationOctokit(project.installationId);
+  let mergeSha: string;
   try {
-    await octokit.pulls.merge({
+    const { data } = await octokit.pulls.merge({
       owner,
       repo,
       pull_number: prNumber,
       merge_method: 'squash',
       commit_title: `${ticket.title} (#${prNumber})`,
     });
+    mergeSha = data.sha;
   } catch (error) {
     await transitionTicket(
       db,
@@ -258,12 +263,60 @@ export async function mergeTicket(db: Firestore, ticketId: string) {
       // The branch may already be gone (GitHub's auto-delete); the merge stands.
       .catch(() => undefined);
   }
+  await startDeploy(db, ticketId, mergeSha);
   await transitionTicket(
     db,
     ticketId,
     { status: 'done', ciState: 'success' },
     `PR #${prNumber} mergetty.`
   );
+}
+
+const DEPLOY_COMMENT: Record<'success' | 'failure', string> = {
+  success: 'Deploy valmis.',
+  failure: 'Deploy epäonnistui – tarkista päähaaran tarkistukset.',
+};
+
+/**
+ * Reads the checks on a ticket's merge commit and records a finished
+ * deploy once per result, with a comment and a notification. Returns the state it
+ * recorded, or null when nothing changed.
+ */
+export async function checkDeploy(
+  db: Firestore,
+  ticketId: string
+): Promise<DeployState | null> {
+  const loaded = await loadTicket(db, ticketId);
+  const deploy = loaded?.ticket.deploy;
+  // A failed deploy is still read: a re-run of the checks can turn it green.
+  if (!loaded || !deploy || deploy.state === 'success') return null;
+  const { owner, repo } = splitRepo(loaded.project.repoFullName);
+  const { state: ci } = await ciStateFor(
+    installationOctokit(loaded.project.installationId),
+    owner,
+    repo,
+    deploy.sha
+  );
+  const state = decideDeployState(ci);
+  if (!state || state === 'pending') return null;
+
+  const ref = db.collection('tickets').doc(ticketId);
+  const changed = await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    const next = finishDeploy(
+      snap.get('deploy') as TicketDeploy | null | undefined,
+      deploy.sha,
+      state,
+      Date.now()
+    );
+    if (!next) return false;
+    tx.update(ref, { deploy: next });
+    return true;
+  });
+  if (!changed) return null;
+  await addComment(db, ticketId, 'system', DEPLOY_COMMENT[state]);
+  await notifyDeploy(db, ticketId, state);
+  return state;
 }
 
 export type CiAction =
