@@ -7,6 +7,7 @@ import {
   doc,
   documentId,
   limit,
+  limitToLast,
   onSnapshot,
   orderBy,
   query,
@@ -16,6 +17,7 @@ import {
   type Query,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import type { ActiveRun } from '@/lib/queue';
 import {
   APP_SETTINGS_PATH,
   newTicket,
@@ -111,6 +113,18 @@ export function useRecentRuns(since: number | null) {
   );
 }
 
+/** Every queued or running run, oldest first. */
+export function useActiveRuns() {
+  return useCollection<ActiveRun>(
+    query(
+      collection(db, 'runs'),
+      where('status', 'in', ['queued', 'running']),
+      orderBy('startedAt')
+    ),
+    'active-runs'
+  );
+}
+
 /** Tickets by id, from any project (at most 30, Firestore's `in` limit). */
 export function useTicketsById(ids: string[]) {
   const wanted = ids.slice(0, 30);
@@ -150,6 +164,19 @@ export function useRunEvents(runId: string | null) {
       : null,
     `events:${runId}`
   );
+}
+
+/** The run's newest log event, live; null while loading or empty. */
+export function useLatestRunEvent(runId: string): RunEvent | null {
+  const events = useCollection<RunEvent>(
+    query(
+      collection(db, 'runs', runId, 'events'),
+      orderBy('ts'),
+      limitToLast(1)
+    ),
+    `latest-event:${runId}`
+  );
+  return events?.[0] ?? null;
 }
 
 export async function createTicket(input: {
