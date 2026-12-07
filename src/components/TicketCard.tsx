@@ -18,7 +18,7 @@ import { isQueued, RISK_COLOR, RISK_LABEL, timeAgo } from '@/lib/board';
 
 const PRIORITY_STRIPE = {
   high: 'red.solid',
-  normal: 'transparent',
+  normal: 'blue.solid',
   low: 'border.emphasized',
 } as const;
 
