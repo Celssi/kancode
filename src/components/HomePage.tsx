@@ -104,6 +104,25 @@ function useDialog() {
   return { ...state, show, hide };
 }
 
+type NewTicketTarget = 'backlog' | 'todo';
+
+/**
+ * The new ticket dialog: the column it was opened from, and a key that
+ * changes on every open so a draft closed without saving starts over.
+ */
+function useNewTicket() {
+  const [state, setState] = useState<{
+    status: NewTicketTarget | null;
+    key: number;
+  }>({ status: null, key: 0 });
+  const show = useCallback(
+    (status: NewTicketTarget) => setState(s => ({ status, key: s.key + 1 })),
+    []
+  );
+  const hide = useCallback(() => setState(s => ({ ...s, status: null })), []);
+  return { ...state, show, hide };
+}
+
 /** The board's search and priority filter, and the tickets they leave. */
 function useBoardFilter(tickets: Ticket[] | null) {
   const [filter, setFilter] = useState(NO_FILTER);
@@ -302,7 +321,7 @@ export default function HomePage() {
   const projectList = projects ?? NO_PROJECTS;
   const { project, selectProject } = useSelectedProject(projects);
   const { openTicketId, openTicketById } = useTicketInUrl(selectProject);
-  const [newStatus, setNewStatus] = useState<'backlog' | 'todo' | null>(null);
+  const newTicket = useNewTicket();
   const connect = useDialog();
   const settings = useDialog();
   const stats = useDialog();
@@ -340,7 +359,7 @@ export default function HomePage() {
               filter={filter}
               onFilter={setFilter}
               onToggleSearch={toggleSearch}
-              onNewTicket={() => setNewStatus('backlog')}
+              onNewTicket={() => newTicket.show('backlog')}
             />
           ) : null}
           <ColorModeButton />
@@ -376,7 +395,7 @@ export default function HomePage() {
           tickets={shown}
           onConnect={connect.show}
           onOpen={openTicketById}
-          onAdd={setNewStatus}
+          onAdd={newTicket.show}
         />
       </Box>
 
@@ -388,9 +407,10 @@ export default function HomePage() {
       />
       {project ? (
         <NewTicketDialog
+          key={`new:${newTicket.key}:${project.id}`}
           project={project}
-          status={newStatus}
-          onClose={() => setNewStatus(null)}
+          status={newTicket.status}
+          onClose={newTicket.hide}
         />
       ) : null}
       <ConnectRepoDialog
