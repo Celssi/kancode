@@ -39,22 +39,23 @@ export function sh(
   });
 }
 
-/** Like sh(), but throws on a non-zero exit. Redacts the given secret. */
+/** Like sh(), but throws on a non-zero exit. Redacts the given secrets. */
 export async function must(
   command: string,
-  options: { cwd?: string; secret?: string } = {}
+  options: { cwd?: string; secret?: string | readonly string[] } = {}
 ): Promise<string> {
   const result = await sh(command, options);
   if (result.code !== 0) {
-    const text = options.secret
-      ? result.output.replaceAll(options.secret, '***')
-      : result.output;
-    const shown = options.secret
-      ? command.replaceAll(options.secret, '***')
-      : command;
     throw new Error(
-      `\`${shown}\` failed (${result.code}):\n${text.slice(-3000)}`
+      `\`${redact(command, options.secret)}\` failed (${result.code}):\n${redact(result.output, options.secret).slice(-3000)}`
     );
   }
   return result.output;
+}
+
+function redact(text: string, secret?: string | readonly string[]): string {
+  const secrets = typeof secret === 'string' ? [secret] : (secret ?? []);
+  return secrets
+    .filter(item => item.length > 0)
+    .reduce((out, item) => out.replaceAll(item, '***'), text);
 }

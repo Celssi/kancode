@@ -98,8 +98,9 @@ export class RepoSession {
   }
 
   /**
-   * Git options that send the token to GitHub, so fetches from origin work
-   * in the partial clone (including blobs fetched lazily during a merge).
+   * Git options that send the token to GitHub. Origin has no credentials, so
+   * every fetch needs this header, including the blobs a partial clone pulls
+   * in lazily while merging or pushing.
    */
   private get basicAuth(): string {
     return Buffer.from(`x-access-token:${this.token}`).toString('base64');
@@ -145,7 +146,14 @@ export class RepoSession {
   }
 
   async push(): Promise<void> {
-    await this.git(`push "${this.authedUrl}" "HEAD:refs/heads/${this.branch}"`);
+    // Push to origin, not the token URL. A blobless clone is missing blobs
+    // the pack wants, and git fetches them from the promisor remote (origin)
+    // mid-push. The header authenticates that fetch; the token URL does not,
+    // and without it git prompts for a username and the push fails.
+    await must(
+      `git ${this.authArgs} push origin "HEAD:refs/heads/${this.branch}"`,
+      { cwd: this.dir, secret: [this.token, this.basicAuth] }
+    );
   }
 
   /** Drops anything left in the working tree (e.g. by the read-only reviewer). */
