@@ -22,11 +22,13 @@ import {
 } from '../../shared/referenceRepos.ts';
 import { applyLlmEnv, resolveLlmConfig } from '../../shared/llm.ts';
 import {
+  APP_SETTINGS_PATH,
   branchName,
   needsApproval,
   RISK_LABEL,
   type TicketRisk,
   isPullFollowUp,
+  type AppSettings,
   type Project,
   type Run,
   type Ticket,
@@ -317,7 +319,9 @@ async function execute(ctx: RunContext) {
       loadReferences(ticket, log),
     ]);
 
-  const llm = resolveLlmConfig(project, process.env);
+  const appSettings = (await db.doc(APP_SETTINGS_PATH).get()).data() as
+    AppSettings | undefined;
+  const llm = resolveLlmConfig(project, process.env, appSettings);
   applyLlmEnv(llm, process.env);
   log.add('status', `LLM: ${llm.provider} (${llm.model})`);
 
@@ -327,7 +331,7 @@ async function execute(ctx: RunContext) {
     agentNotes: project.agentNotes,
     log,
     totals: ctx.totals,
-    limits: agentLimits(project, process.env),
+    limits: agentLimits(project, process.env, appSettings),
     mcpServers,
   });
   let plan: string | null = null;

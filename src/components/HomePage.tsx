@@ -25,10 +25,9 @@ import {
   LuEllipsisVertical,
   LuGithub,
   LuLogOut,
-  LuPlus,
   LuSettings,
 } from 'react-icons/lu';
-import type { Project, Ticket } from '@shared/types';
+import type { AppSettings, Project, Ticket } from '@shared/types';
 import { useAuth } from '@/context/AuthContext';
 import {
   useAppSettings,
@@ -37,26 +36,29 @@ import {
   useTickets,
 } from '@/lib/firestore';
 import { Board } from '@/components/Board';
-import { TicketDrawer } from '@/components/TicketDrawer';
-import { NewTicketDialog } from '@/components/NewTicketDialog';
-import { ConnectRepoDialog } from '@/components/ConnectRepoDialog';
+import { Dashboard } from '@/components/Dashboard';
+import type { HomeView } from '@/components/ViewToggle';
 import { ProjectSwitcher } from '@/components/ProjectSwitcher';
-import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
-import { ColorModeButton } from '@/components/ui/color-mode';
-import { FilterControls, FilterRow } from '@/components/BoardFilter';
-import { StatsDialog } from '@/components/StatsDialog';
-import { QueueDialog } from '@/components/QueueDialog';
-import { ApiTokensDialog } from '@/components/ApiTokensDialog';
+import { HomePageDialogs } from '@/components/HomePageDialogs';
+import { HomePageHeader } from '@/components/HomePageHeader';
 import { NotificationsMenuItem } from '@/components/NotificationsMenuItem';
-import {
-  countBacklog,
-  filterTickets,
-  NO_FILTER,
-  type TicketFilter,
-} from '@/lib/board';
+import { countBacklog, filterTickets, NO_FILTER } from '@/lib/board';
 
 const PROJECT_KEY = 'kancode-project';
+const VIEW_KEY = 'kancode-view';
 const NO_PROJECTS: Project[] = [];
+
+function useHomeView() {
+  const [view, setView] = useState<HomeView>(() => {
+    if (typeof window === 'undefined') return 'dashboard';
+    return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'dashboard';
+  });
+  const selectView = useCallback((next: HomeView) => {
+    setView(next);
+    localStorage.setItem(VIEW_KEY, next);
+  }, []);
+  return { view, selectView };
+}
 
 /** The chosen project (remembered in localStorage), or the first one. */
 function useSelectedProject(projects: Project[] | null) {
@@ -147,13 +149,13 @@ function useBoardFilter(tickets: Ticket[] | null) {
 
 /** Logo, name and the project switcher. */
 function Brand({
-  projects,
+  projectsForSwitcher,
   project,
   onSelect,
   onConnect,
   onSettings,
 }: {
-  projects: Project[] | null;
+  projectsForSwitcher: Project[] | null;
   project: Project | null;
   onSelect: (id: string) => void;
   onConnect: () => void;
@@ -175,9 +177,9 @@ function Brand({
       <Heading size="md" display={{ base: 'none', lg: 'block' }} me={2}>
         Kancode
       </Heading>
-      {projects && projects.length > 0 ? (
+      {projectsForSwitcher && projectsForSwitcher.length > 0 && project ? (
         <ProjectSwitcher
-          projects={projects}
+          projects={projectsForSwitcher}
           current={project}
           backlogCounts={backlogCounts}
           onSelect={onSelect}
@@ -186,32 +188,6 @@ function Brand({
         />
       ) : null}
     </HStack>
-  );
-}
-
-/** Header controls for the selected project: search, filter, new ticket. */
-function ProjectControls({
-  filter,
-  onFilter,
-  onToggleSearch,
-  onNewTicket,
-}: {
-  filter: TicketFilter;
-  onFilter: (filter: TicketFilter) => void;
-  onToggleSearch: () => void;
-  onNewTicket: () => void;
-}) {
-  return (
-    <>
-      <FilterControls
-        filter={filter}
-        onChange={onFilter}
-        onToggleSearch={onToggleSearch}
-      />
-      <Button size="sm" colorPalette="purple" onClick={onNewTicket}>
-        <LuPlus /> <Box display={{ base: 'none', sm: 'inline' }}>Tiketti</Box>
-      </Button>
-    </>
   );
 }
 
@@ -331,6 +307,52 @@ function NoProjects({ onConnect }: { onConnect: () => void }) {
   );
 }
 
+function HomePageMain({
+  view,
+  projects,
+  projectList,
+  appSettings,
+  board,
+  onConnect,
+  onOpenTicket,
+}: {
+  view: HomeView;
+  projects: Project[] | null;
+  projectList: Project[];
+  appSettings: AppSettings;
+  board: {
+    loading: boolean;
+    tickets: Ticket[];
+    onOpen: (id: string) => void;
+    onAdd: (status: 'backlog' | 'todo') => void;
+  };
+  onConnect: () => void;
+  onOpenTicket: (projectId: string, ticketId: string) => void;
+}) {
+  if (view === 'dashboard') {
+    if (projectList.length === 0 && projects !== null) {
+      return <NoProjects onConnect={onConnect} />;
+    }
+    return (
+      <Dashboard
+        projects={projectList}
+        appSettings={appSettings}
+        onOpenTicket={onOpenTicket}
+      />
+    );
+  }
+  return (
+    <MainContent
+      loading={board.loading}
+      hasProjects={projectList.length > 0}
+      tickets={board.tickets}
+      onConnect={onConnect}
+      onOpen={board.onOpen}
+      onAdd={board.onAdd}
+    />
+  );
+}
+
 export default function HomePage() {
   const { signOut } = useAuth();
   const projects = useProjects();
@@ -344,6 +366,7 @@ export default function HomePage() {
   const queue = useDialog();
   const tokens = useDialog();
   const appSettings = useAppSettings();
+  const { view, selectView } = useHomeView();
 
   const tickets = useTickets(project?.id ?? null);
   const { filter, setFilter, searchOpen, toggleSearch, shown } =
@@ -353,49 +376,46 @@ export default function HomePage() {
     [tickets, openTicketId]
   );
 
+  const openTicketFromProject = useCallback(
+    (projectId: string, ticketId: string) => {
+      selectProject(projectId);
+      openTicketById(ticketId);
+    },
+    [openTicketById, selectProject]
+  );
+
   return (
     <Flex direction="column" h="100dvh" pt="env(safe-area-inset-top)">
-      <HStack
-        as="header"
-        px={{ base: 3, md: 6 }}
-        py={3}
-        gap={3}
-        justify="space-between"
-      >
-        <Brand
-          projects={projects}
-          project={project}
-          onSelect={selectProject}
-          onConnect={connect.show}
-          onSettings={settings.show}
-        />
-        <HStack gap={1}>
-          {project ? (
-            <ProjectControls
-              filter={filter}
-              onFilter={setFilter}
-              onToggleSearch={toggleSearch}
-              onNewTicket={() => newTicket.show('backlog')}
-            />
-          ) : null}
-          <ColorModeButton />
+      <HomePageHeader
+        view={view}
+        onViewChange={selectView}
+        project={view === 'board' ? project : null}
+        filter={filter}
+        onFilter={setFilter}
+        searchOpen={searchOpen}
+        onToggleSearch={toggleSearch}
+        onNewTicket={() => newTicket.show('backlog')}
+        appSettings={appSettings}
+        brand={
+          <Brand
+            project={view === 'board' ? project : null}
+            projectsForSwitcher={projects}
+            onSelect={selectProject}
+            onConnect={connect.show}
+            onSettings={settings.show}
+          />
+        }
+        appMenu={
           <AppMenu
             onConnect={connect.show}
-            onSettings={project ? settings.show : null}
+            onSettings={view === 'board' && project ? settings.show : null}
             onQueue={queue.show}
             onStats={stats.show}
             onTokens={tokens.show}
             onSignOut={() => void signOut()}
           />
-        </HStack>
-      </HStack>
-      {project ? (
-        <FilterRow
-          filter={filter}
-          onChange={setFilter}
-          searchOpen={searchOpen}
-        />
-      ) : null}
+        }
+      />
       {appSettings.budgetReached ? <BudgetBanner /> : null}
 
       <Box
@@ -405,72 +425,36 @@ export default function HomePage() {
         minH={0}
         pb="env(safe-area-inset-bottom)"
       >
-        <MainContent
-          loading={projects === null || (project !== null && tickets === null)}
-          hasProjects={projectList.length > 0}
-          tickets={shown}
+        <HomePageMain
+          view={view}
+          projects={projects}
+          projectList={projectList}
+          appSettings={appSettings}
           onConnect={connect.show}
-          onOpen={openTicketById}
-          onAdd={newTicket.show}
+          onOpenTicket={openTicketFromProject}
+          board={{
+            loading:
+              projects === null || (project !== null && tickets === null),
+            tickets: shown,
+            onOpen: openTicketById,
+            onAdd: newTicket.show,
+          }}
         />
       </Box>
 
-      <TicketDrawer
-        ticket={openTicket}
+      <HomePageDialogs
         project={project}
-        projects={projectList}
-        onClose={() => openTicketById(null)}
-      />
-      {project ? (
-        <NewTicketDialog
-          key={`new:${newTicket.key}:${project.id}`}
-          project={project}
-          projects={projectList}
-          status={newTicket.status}
-          onClose={newTicket.hide}
-        />
-      ) : null}
-      <ConnectRepoDialog
-        key={`connect:${connect.key}`}
-        open={connect.open}
-        connected={projectList.map(p => p.repoFullName)}
-        onClose={connect.hide}
-        onConnected={selectProject}
-      />
-      {stats.key > 0 ? (
-        <StatsDialog
-          key={`stats:${stats.key}`}
-          open={stats.open}
-          onClose={stats.hide}
-          projects={projectList}
-          settings={appSettings}
-        />
-      ) : null}
-      {queue.open ? (
-        <QueueDialog
-          key={`queue:${queue.key}`}
-          open={queue.open}
-          onClose={queue.hide}
-          projects={projectList}
-          budgetReached={Boolean(appSettings.budgetReached)}
-          onOpenTicket={(projectId, ticketId) => {
-            selectProject(projectId);
-            openTicketById(ticketId);
-          }}
-        />
-      ) : null}
-      {tokens.open ? (
-        <ApiTokensDialog
-          key={`tokens:${tokens.key}`}
-          open={tokens.open}
-          onClose={tokens.hide}
-        />
-      ) : null}
-      <ProjectSettingsDialog
-        key={`settings:${settings.key}:${project?.id}`}
-        project={project}
-        open={settings.open}
-        onClose={settings.hide}
+        projectList={projectList}
+        openTicket={openTicket}
+        appSettings={appSettings}
+        newTicket={newTicket}
+        connect={connect}
+        settings={settings}
+        stats={stats}
+        queue={queue}
+        tokens={tokens}
+        selectProject={selectProject}
+        openTicketById={openTicketById}
       />
     </Flex>
   );

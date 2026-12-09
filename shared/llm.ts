@@ -1,4 +1,9 @@
-import type { LlmProvider, Project } from './types.ts';
+import type { AppSettings, LlmProvider, Project } from './types.ts';
+
+export type LlmDefaults = Pick<
+  AppSettings,
+  'defaultAgentModel' | 'defaultAgentLlmProvider'
+>;
 
 export type { LlmProvider } from './types.ts';
 export { LLM_PROVIDERS } from './types.ts';
@@ -35,12 +40,14 @@ export function deploymentRunnerExecutor(env: Env): RunnerExecutor {
   return env.KANCODE_RUNNER_EXECUTOR === 'local' ? 'local' : 'cloud_run';
 }
 
-/** Provider for a project: override, else deployment default. Pure. */
+/** Provider: project, then installation default, then deployment env. Pure. */
 export function projectLlmProvider(
   project: LlmProject | null | undefined,
-  env: Env
+  env: Env,
+  defaults?: LlmDefaults | null
 ): LlmProvider {
-  const override = project?.agentLlmProvider;
+  const override =
+    project?.agentLlmProvider ?? defaults?.defaultAgentLlmProvider;
   if (override) return override;
   return deploymentLlmProvider(env);
 }
@@ -51,11 +58,13 @@ export function projectLlmProvider(
  */
 export function resolveLlmConfig(
   project: LlmProject | null | undefined,
-  env: Env
+  env: Env,
+  defaults?: LlmDefaults | null
 ): ResolvedLlmConfig {
-  const provider = projectLlmProvider(project, env);
+  const provider = projectLlmProvider(project, env, defaults);
   const model =
     project?.agentModel?.trim() ||
+    defaults?.defaultAgentModel?.trim() ||
     env.CLAUDE_MODEL?.trim() ||
     DEFAULT_ANTHROPIC_MODEL;
   const reviewModel = env.CLAUDE_REVIEW_MODEL?.trim() || model;

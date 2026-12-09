@@ -1,4 +1,5 @@
 import {
+  DEFAULT_ANTHROPIC_MODEL,
   deploymentLlmProvider,
   deploymentRunnerExecutor,
   type Env,
@@ -23,6 +24,7 @@ export function deploymentSummary(env: Env = process.env) {
   return {
     runnerExecutor: deploymentRunnerExecutor(env),
     llmProvider: deploymentLlmProvider(env),
+    defaultModel: env.CLAUDE_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL,
   };
 }
 

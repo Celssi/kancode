@@ -121,6 +121,17 @@ export function useRecentRuns(since: number | null) {
   );
 }
 
+/** Tickets that need a human (answer, approval, or failed). */
+export function useAttentionTickets() {
+  return useCollection<Ticket>(
+    query(
+      collection(db, 'tickets'),
+      where('status', 'in', ['needs_input', 'needs_approval', 'failed'])
+    ),
+    'attention-tickets'
+  );
+}
+
 /** Every queued or running run, oldest first. */
 export function useActiveRuns() {
   return useCollection<ActiveRun>(

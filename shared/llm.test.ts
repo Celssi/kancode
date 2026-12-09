@@ -54,6 +54,19 @@ describe('resolveLlmConfig', () => {
     assert.equal(config.model, 'claude-sonnet-5-5');
     assert.equal(config.reviewModel, 'claude-haiku-5-5');
   });
+
+  test('installation defaults between project and env', () => {
+    const config = resolveLlmConfig(
+      { agentModel: null, agentLlmProvider: null },
+      { CLAUDE_MODEL: 'env-model', KANCODE_LLM_PROVIDER: 'anthropic' },
+      {
+        defaultAgentModel: 'claude-haiku-5-5',
+        defaultAgentLlmProvider: 'anthropic',
+      }
+    );
+    assert.equal(config.model, 'claude-haiku-5-5');
+    assert.equal(config.provider, 'anthropic');
+  });
 });
 
 test('projectLlmProvider uses deployment when unset', () => {

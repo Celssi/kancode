@@ -100,7 +100,6 @@ export const AGENT_MODELS = [
 /** Suggested local (Ollama) models in project settings. */
 export const OLLAMA_MODEL_PRESETS = [
   { id: 'qwen4-35b-a3b-ud-iq2-m:latest', label: 'Qwen4 35B UD-IQ2_M' },
-  { id: 'qwen3-coder:30b', label: 'Qwen3 Coder 30B' },
 ] as const;
 
 export type Priority = 'low' | 'normal' | 'high';
@@ -342,6 +341,23 @@ export interface AppSettings {
   monthlyBudgetUsd: number | null;
   /** Set by dispatch: the monthly budget is used and runs are waiting. */
   budgetReached?: boolean;
+  /** Default LLM when a project leaves provider/model empty. */
+  defaultAgentLlmProvider?: LlmProvider | null;
+  defaultAgentModel?: string | null;
 }
+
+/** Presets for the board's default-model picker (`provider:modelId`). */
+export const DEFAULT_LLM_OPTIONS = [
+  ...AGENT_MODELS.map(m => ({
+    provider: 'anthropic' as const,
+    model: m.id,
+    label: m.label,
+  })),
+  ...OLLAMA_MODEL_PRESETS.map(m => ({
+    provider: 'ollama' as const,
+    model: m.id,
+    label: m.label,
+  })),
+] as const;
 
 export const APP_SETTINGS_PATH = 'settings/app';

@@ -4,9 +4,12 @@ import { z } from 'zod';
 import {
   requiresAnthropicApiKey,
   resolveLlmConfig,
+  type LlmDefaults,
   type LlmProject,
   type ResolvedLlmConfig,
 } from '@shared/llm';
+import { APP_SETTINGS_PATH, type AppSettings } from '@shared/types';
+import { adminDb } from '@/lib/server/admin';
 
 export class ClaudeUnavailable extends Error {}
 
@@ -29,11 +32,21 @@ function createAnthropic(config: ResolvedLlmConfig): Anthropic {
   return new Anthropic(options);
 }
 
-function llmForTicket(
+async function loadLlmDefaults(): Promise<LlmDefaults | null> {
+  const snap = await adminDb().doc(APP_SETTINGS_PATH).get();
+  if (!snap.exists) return null;
+  const data = snap.data() as AppSettings;
+  return {
+    defaultAgentModel: data.defaultAgentModel ?? null,
+    defaultAgentLlmProvider: data.defaultAgentLlmProvider ?? null,
+  };
+}
+
+async function llmForTicket(
   project?: LlmProject | null,
   env: Record<string, string | undefined> = process.env
-): ResolvedLlmConfig {
-  return resolveLlmConfig(project ?? null, env);
+): Promise<ResolvedLlmConfig> {
+  return resolveLlmConfig(project ?? null, env, await loadLlmDefaults());
 }
 
 const REFINE_SYSTEM = `Olet kokenut tuoteomistaja ja ohjelmistoarkkitehti. Muotoilet kanban-tiketin niin, että tekoälyagentti voi toteuttaa sen itsenäisesti alusta loppuun.
@@ -63,7 +76,7 @@ export async function splitTicket(input: {
   repo: string;
   project?: LlmProject | null;
 }): Promise<z.infer<typeof Refined>[]> {
-  const llm = llmForTicket(input.project);
+  const llm = await llmForTicket(input.project);
   const client = createAnthropic(llm);
   const response = await client.beta.messages.parse({
     model: llm.model,
@@ -96,7 +109,7 @@ export async function refineTicket(input: {
   repo: string;
   project?: LlmProject | null;
 }): Promise<z.infer<typeof Refined>> {
-  const llm = llmForTicket(input.project);
+  const llm = await llmForTicket(input.project);
   const client = createAnthropic(llm);
   const response = await client.beta.messages.parse({
     model: llm.model,

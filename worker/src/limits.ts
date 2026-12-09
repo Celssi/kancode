@@ -1,4 +1,4 @@
-import { resolveLlmConfig } from '../../shared/llm.ts';
+import { resolveLlmConfig, type LlmDefaults } from '../../shared/llm.ts';
 import type { Project } from '../../shared/types.ts';
 
 export interface AgentLimits {
@@ -35,9 +35,10 @@ export function agentLimits(
     Project,
     'agentModel' | 'agentLlmProvider' | 'maxRunBudgetUsd' | 'maxTurns'
   >,
-  env: Env
+  env: Env,
+  defaults?: LlmDefaults | null
 ): AgentLimits {
-  const llm = resolveLlmConfig(project, env);
+  const llm = resolveLlmConfig(project, env, defaults);
   return {
     model: llm.model,
     reviewModel: llm.reviewModel,
