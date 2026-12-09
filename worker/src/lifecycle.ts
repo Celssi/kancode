@@ -11,6 +11,17 @@ import type { Env } from '../../shared/llm.ts';
 import type { RunTotals } from './session.ts';
 
 const DEFAULT_WIP_CHECKPOINT_MS = 10 * 60 * 1000;
+/** Locally the checkout is kept, so a crash loses less; push less often. */
+const LOCAL_WIP_CHECKPOINT_MS = 20 * 60 * 1000;
+
+/** Interval of the automatic WIP push. Pure. */
+export function wipCheckpointMs(env: Env): number {
+  const raw = env.KANCODE_WIP_CHECKPOINT_MS?.trim();
+  if (raw) return Math.max(60_000, Number.parseInt(raw, 10) || 0);
+  return env.KANCODE_RUNNER_EXECUTOR === 'local'
+    ? LOCAL_WIP_CHECKPOINT_MS
+    : DEFAULT_WIP_CHECKPOINT_MS;
+}
 
 /** Snapshot of the in-flight agent query (stream), not yet added to totals. */
 export interface InFlightMetrics {
@@ -98,10 +109,7 @@ export function startWipCheckpoint(
   ctx: RunContext,
   env: Env = process.env as Env
 ): () => void {
-  const raw = env.KANCODE_WIP_CHECKPOINT_MS?.trim();
-  const intervalMs = raw
-    ? Math.max(60_000, Number.parseInt(raw, 10) || 0)
-    : DEFAULT_WIP_CHECKPOINT_MS;
+  const intervalMs = wipCheckpointMs(env);
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) return () => {};
   const id = setInterval(() => {
     if (!ctx.wip) return;

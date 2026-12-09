@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import {
   agentSdkEffort,
   ollamaAutoRequeueMax,
+  ollamaKeepAlive,
   ollamaPromptAttempts,
+  reviewFixRounds,
+  separateAssessSession,
 } from './ollamaTuning.ts';
 
 test('ollama tuning defaults and overrides', () => {
@@ -22,4 +25,28 @@ test('ollama tuning defaults and overrides', () => {
     }),
     'high'
   );
+});
+
+test('reviewFixRounds is lower on Ollama and never above the default', () => {
+  assert.equal(reviewFixRounds('anthropic', 2, {}), 2);
+  assert.equal(reviewFixRounds('ollama', 2, {}), 1);
+  assert.equal(
+    reviewFixRounds('ollama', 2, { KANCODE_OLLAMA_REVIEW_FIX_ROUNDS: '0' }),
+    0
+  );
+  assert.equal(
+    reviewFixRounds('ollama', 2, { KANCODE_OLLAMA_REVIEW_FIX_ROUNDS: '9' }),
+    2
+  );
+});
+
+test('separateAssessSession and keep-alive defaults', () => {
+  assert.equal(separateAssessSession('anthropic', {}), false);
+  assert.equal(separateAssessSession('ollama', {}), true);
+  assert.equal(
+    separateAssessSession('ollama', { KANCODE_OLLAMA_SEPARATE_ASSESS: '0' }),
+    false
+  );
+  assert.equal(ollamaKeepAlive({}), '-1');
+  assert.equal(ollamaKeepAlive({ KANCODE_OLLAMA_KEEP_ALIVE: '30m' }), '30m');
 });

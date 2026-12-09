@@ -1,4 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   spawn,
@@ -57,6 +64,11 @@ const RUNNER_ENV_FILE_KEYS = [
   'KANCODE_OLLAMA_ASSESS_EFFORT',
   'KANCODE_OLLAMA_REVIEW_EFFORT',
   'KANCODE_WIP_CHECKPOINT_MS',
+  'KANCODE_REUSE_CHECKOUT',
+  'KANCODE_OLLAMA_REVIEW_FIX_ROUNDS',
+  'KANCODE_OLLAMA_SEPARATE_ASSESS',
+  'KANCODE_OLLAMA_KEEP_ALIVE',
+  'KANCODE_RUNNER_LOG_DIR',
 ] as const;
 
 /** Merges `.env.local` LLM/runner keys (Next and long-lived dispatchers omit them). */
@@ -128,6 +140,24 @@ export function createRunnerStarter(
   return cloudFn;
 }
 
+/** Where a local run's stdout and stderr go. Pure. */
+export function runnerLogPath(env: Env, runId: string): string {
+  const dir =
+    env.KANCODE_RUNNER_LOG_DIR?.trim() || join(tmpdir(), 'kancode-logs');
+  return join(dir, `${runId.replace(/[^\w-]/g, '_')}.log`);
+}
+
+/** Opens the run's log file; null (output discarded) if that fails. */
+function openRunnerLog(env: Env, runId: string): number | null {
+  const file = runnerLogPath(env, runId);
+  try {
+    mkdirSync(join(file, '..'), { recursive: true });
+    return openSync(file, 'a');
+  } catch {
+    return null;
+  }
+}
+
 function startLocalRunnerJob(
   runId: string,
   env: Env,
@@ -146,11 +176,16 @@ function startLocalRunnerJob(
   const envFile = merged.KANCODE_ENV_FILE?.trim() || '.env.local';
   nodeArgs.unshift('--env-file', envFile);
 
+  const logFd = openRunnerLog(merged, runId);
   const options: SpawnOptions = {
     cwd: root,
     env: childEnv,
     detached: true,
-    stdio: 'ignore',
+    stdio: logFd === null ? 'ignore' : ['ignore', logFd, logFd],
+  };
+  // The child keeps its own copy of the descriptor.
+  const closeLog = () => {
+    if (logFd !== null) closeSync(logFd);
   };
 
   return new Promise((resolve, reject) => {
@@ -158,9 +193,11 @@ function startLocalRunnerJob(
     try {
       child = spawnFn(process.execPath, nodeArgs, options);
     } catch (error) {
+      closeLog();
       reject(error);
       return;
     }
+    closeLog();
     child.once('error', reject);
     child.once('spawn', () => {
       child.unref();

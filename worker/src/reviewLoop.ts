@@ -6,6 +6,8 @@ import {
   type Ticket,
   type TicketReview,
 } from '../../shared/types.ts';
+import type { Env } from '../../shared/llm.ts';
+import { reviewFixRounds } from '../../shared/ollamaTuning.ts';
 import { verify } from './checks.ts';
 import type { EventLog } from './events.ts';
 import { fixReviewPrompt } from './prompt.ts';
@@ -16,7 +18,8 @@ import type { AgentSession } from './session.ts';
 
 /**
  * A fresh read-only agent reviews the diff; the implementer fixes blocker
- * and major findings, up to MAX_REVIEW_FIX_ROUNDS times. Returns the last
+ * and major findings, up to MAX_REVIEW_FIX_ROUNDS times (fewer on Ollama,
+ * see reviewFixRounds). Returns the last
  * review (null when the reviewer failed) and its markdown.
  */
 export async function reviewLoop(options: {
@@ -27,9 +30,15 @@ export async function reviewLoop(options: {
   log: EventLog;
 }): Promise<{ review: TicketReview | null; reviewText: string }> {
   const { project, ticket, repo, session, log } = options;
+  const provider = session.limits.llm.provider;
+  const fixRounds = reviewFixRounds(
+    provider,
+    MAX_REVIEW_FIX_ROUNDS,
+    process.env as Env
+  );
   let review: TicketReview | null = null;
   let reviewText = '';
-  for (let round = 1; round <= MAX_REVIEW_FIX_ROUNDS + 1; round++) {
+  for (let round = 1; round <= fixRounds + 1; round++) {
     await log.phase('reviewing', `Katselmoidaan muutokset (kierros ${round})`);
     // Each round reviews the previous round's fixes.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
@@ -78,10 +87,17 @@ export async function reviewLoop(options: {
         : '';
       log.add('status', `Katselmointi hyväksyi muutokset${notes}`);
     }
-    if (blocking.length === 0 || round > MAX_REVIEW_FIX_ROUNDS) break;
+    if (blocking.length === 0 || round > fixRounds) break;
 
     await session.prompt(fixReviewPrompt(reviewText));
-    await verify({ project, ticket, repo, session, log });
+    await verify({
+      project,
+      ticket,
+      repo,
+      session,
+      log,
+      failedFirst: provider === 'ollama',
+    });
     await repo.commitAll(
       `Address review: ${ticket.title}\n\nKancode ticket ${ticket.id}`
     );

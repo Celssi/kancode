@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { ChildProcess } from 'node:child_process';
-import { createRunnerStarter } from './jobs.ts';
+import { createRunnerStarter, runnerLogPath } from './jobs.ts';
 
 function fakeChild(pid: number): ChildProcess {
   const handlers: Record<string, Array<() => void>> = {};
@@ -51,4 +51,15 @@ describe('createRunnerStarter', () => {
     assert.ok(spawnedArgs.includes('worker/src/index.ts'));
     assert.equal(spawnedArgs.at(-1), 'worker/src/index.ts');
   });
+});
+
+test('runnerLogPath keeps run ids inside the log dir', () => {
+  assert.equal(
+    runnerLogPath({ KANCODE_RUNNER_LOG_DIR: '/logs' }, 'abc-123'),
+    '/logs/abc-123.log'
+  );
+  assert.equal(
+    runnerLogPath({ KANCODE_RUNNER_LOG_DIR: '/logs' }, '../x'),
+    '/logs/___x.log'
+  );
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isRetryableOllamaError } from './llmRetry.ts';
+import { isRetryableOllamaError, RETRY_NUDGE, retryPlan } from './llmRetry.ts';
 
 test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {
   assert.equal(
@@ -16,4 +16,24 @@ test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {
     ),
     true
   );
+});
+
+test('retryPlan continues the broken conversation, then starts clean', () => {
+  const base = { attempts: 4, prompt: 'fix it', before: 's0', failed: null };
+  assert.deepEqual(retryPlan({ ...base, attempt: 1 }), {
+    resume: 's0',
+    prompt: 'fix it',
+  });
+  assert.deepEqual(retryPlan({ ...base, attempt: 2, failed: 's1' }), {
+    resume: 's1',
+    prompt: RETRY_NUDGE,
+  });
+  assert.deepEqual(retryPlan({ ...base, attempt: 3 }), {
+    resume: 's0',
+    prompt: 'fix it',
+  });
+  assert.deepEqual(retryPlan({ ...base, attempt: 4, failed: 's3' }), {
+    resume: null,
+    prompt: 'fix it',
+  });
 });

@@ -15,3 +15,28 @@ export function isRetryableOllamaError(detail: string): boolean {
 export function formatAgentErrors(errors: string[] | undefined): string {
   return (errors ?? []).join('\n').trim();
 }
+
+/** Sent when a retry continues the conversation that broke off. */
+export const RETRY_NUDGE =
+  'Your previous response broke off because of a malformed tool call or a server error. Continue the task from where you stopped; your file changes so far are still in the working tree. Keep tool call arguments short and valid JSON.';
+
+/**
+ * How retry `attempt` (1-based) of a prompt runs. The first attempt resumes
+ * the session as it was before the prompt. Middle attempts continue the
+ * conversation that broke off, so the agent keeps what it already read.
+ * The last attempt starts clean in case that conversation is what keeps
+ * breaking. Pure.
+ */
+export function retryPlan(options: {
+  attempt: number;
+  attempts: number;
+  prompt: string;
+  before: string | null;
+  failed: string | null;
+}): { resume: string | null; prompt: string } {
+  const { attempt, attempts, prompt, before, failed } = options;
+  if (attempt <= 1) return { resume: before, prompt };
+  if (attempt >= attempts) return { resume: null, prompt };
+  if (failed) return { resume: failed, prompt: RETRY_NUDGE };
+  return { resume: before, prompt };
+}

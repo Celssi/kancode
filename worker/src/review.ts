@@ -38,6 +38,16 @@ Severity:
 
 Finish by calling the kancode submit_review tool exactly once. Write the summary and findings in the same language as the ticket. Approve when there are no blocker or major findings.`;
 
+/** Local runs: the checks already passed and every rerun is slow. */
+export const LOCAL_REVIEWER_NOTE = `Kancode ran the project's checks on this commit right before this review and they passed. Do not run tests, builds, linters or type checks again; review by reading the diff and the code.`;
+
+/** The reviewer's system prompt suffix for the provider. Pure. */
+export function reviewerRules(provider: LlmProvider): string {
+  return provider === 'ollama'
+    ? `${REVIEWER_RULES}\n\n${LOCAL_REVIEWER_NOTE}`
+    : REVIEWER_RULES;
+}
+
 export interface ReviewResult {
   verdict: 'approved' | 'changes_requested';
   summary: string;
@@ -183,7 +193,7 @@ async function reviewChangesOnce(options: {
       systemPrompt: {
         type: 'preset',
         preset: 'claude_code',
-        append: REVIEWER_RULES,
+        append: reviewerRules(options.llmProvider),
       },
       mcpServers: { kancode },
       disallowedTools: ['Edit', 'Write', 'NotebookEdit', 'AskUserQuestion'],

@@ -33,7 +33,8 @@ import {
   resolveReferenceRepos,
   type ReferenceCheckout,
 } from '../../shared/referenceRepos.ts';
-import { applyLlmEnv, resolveLlmConfig } from '../../shared/llm.ts';
+import { applyLlmEnv, resolveLlmConfig, type Env } from '../../shared/llm.ts';
+import { separateAssessSession } from '../../shared/ollamaTuning.ts';
 import { tryRequeueAfterOllamaFlake } from './ollamaRecovery.ts';
 import {
   APP_SETTINGS_PATH,
@@ -52,6 +53,7 @@ import type { LlmProvider } from '../../shared/types.ts';
 import { downloadAttachments } from './attachments.ts';
 import { runSetup, verify } from './checks.ts';
 import { CI_GRACE_MS, RUN_ID, WORKDIR, db } from './config.ts';
+import { checkoutDir, reusesCheckouts } from './localCache.ts';
 import type { EventLog } from './events.ts';
 import {
   createContext,
@@ -139,7 +141,8 @@ async function loadImages(
  */
 async function loadReferences(
   ticket: Ticket,
-  log: EventLog
+  log: EventLog,
+  reuse: boolean
 ): Promise<ReferenceCheckout[]> {
   const snap = await db.collection('projects').get();
   const projects = snap.docs.map(doc => docOf<Project>(doc));
@@ -162,6 +165,7 @@ async function loadReferences(
         const dir = await cloneReference({
           root: `${WORKDIR}/../references`,
           repoFullName,
+          reuse,
           token: await tokenFor(refProject.installationId),
         });
         log.add('status', `Viiterepo ${repoFullName}`);
@@ -424,12 +428,14 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   await ticketRef.update({ branch, updatedAt: Date.now() });
 
   await log.phase('cloning', `Kloonataan ${project.repoFullName}`);
+  const reuse = reusesCheckouts(process.env);
   const repo = await RepoSession.clone({
-    dir: WORKDIR,
+    dir: checkoutDir(WORKDIR, project.repoFullName, reuse),
     branch,
     token: await installationToken(project.installationId),
     repoFullName: project.repoFullName,
     log,
+    ...(reuse ? { reuse: { baseBranch: project.defaultBranch } } : {}),
   });
   ctx.wip = { repo, ticket };
   const baseSha = await repo.headSha();
@@ -448,11 +454,11 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   // and the prior-work check only reads git history.
   const [setupLog, attachmentLoad, priorWork, mcpServers, references] =
     await Promise.all([
-      runSetup(project.setupCommands, WORKDIR, log),
+      runSetup(project.setupCommands, repo.dir, log, { cache: reuse }),
       loadImages(ticket, log, llm.provider),
       isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
       loadMcpServers(project.id, log),
-      loadReferences(ticket, log),
+      loadReferences(ticket, log, reuse),
     ]);
   const images = attachmentLoad.paths;
   const skippedImages = attachmentLoad.skippedImages;
@@ -460,26 +466,36 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   await log.phase('planning', 'Agentti aloittaa');
   const limits = agentLimits(project, process.env, appSettings);
   ctx.limits = limits;
-  const session = new AgentSession({
-    cwd: WORKDIR,
-    agentNotes: project.agentNotes,
-    log,
-    totals: ctx.totals,
-    limits,
-    mcpServers,
-    onTotals: () => syncRunProgress(ctx),
-    onLiveMetrics: metrics => {
-      ctx.inFlight = metrics;
-      syncRunProgress(ctx);
-    },
-  });
+  const newSession = () =>
+    new AgentSession({
+      cwd: repo.dir,
+      agentNotes: project.agentNotes,
+      log,
+      totals: ctx.totals,
+      limits,
+      mcpServers,
+      onTotals: () => syncRunProgress(ctx),
+      onLiveMetrics: metrics => {
+        ctx.inFlight = metrics;
+        syncRunProgress(ctx);
+      },
+    });
+  const session = newSession();
   const chainRiskState = chainRisk(ticket, parent);
   let plan: string | null = null;
   if (shouldAssess(run, project, ticket, parent)) {
+    // On Ollama the implementer starts from the plan alone, so the assessment
+    // transcript does not fill the small context window.
+    const assessSession = separateAssessSession(
+      limits.llm.provider,
+      process.env as Env
+    )
+      ? newSession()
+      : session;
     plan = await assess(
       ctx,
       repo,
-      session,
+      assessSession,
       loaded,
       chain,
       branch,
@@ -530,7 +546,14 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
     'Toteutusvaihe valmis tässä ajossa, tarkistukset seuraavaksi'
   );
 
-  await verify({ project, ticket, repo, session, log });
+  await verify({
+    project,
+    ticket,
+    repo,
+    session,
+    log,
+    failedFirst: limits.llm.provider === 'ollama',
+  });
   await repo.commitAll(commitMessage(ticket, run.kind));
   if ((await repo.headSha()) === baseSha) {
     throw new Error('Agentti ei tehnyt muutoksia.');
@@ -587,12 +610,16 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   log.add('status', `PR #${pull.number}: ${pull.html_url}`);
   await finishRun(ctx, { status: 'succeeded', phase: 'done', summary });
 
+  // The run is done: stop touching the checkout and let the next queued run
+  // start now instead of after the CI grace period.
+  stopWip();
+  await releaseTicket(ctx);
   // Repos without CI merge now; with CI, the webhook takes it from here.
   await sleep(CI_GRACE_MS);
   await evaluateTicketCi(db, ticket.id).catch(error =>
     console.error('CI evaluation failed', error)
   );
-  return stopWip;
+  return noop;
 }
 
 async function main() {

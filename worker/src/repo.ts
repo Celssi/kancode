@@ -5,6 +5,13 @@ import type { Ticket } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
 import { must, sh } from './shell.ts';
 
+function exists(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    () => false
+  );
+}
+
 /**
  * Merges `ref` into the checked-out branch. A clean merge is committed;
  * with conflicts the merge is left in progress, with conflict markers in
@@ -38,9 +45,32 @@ export async function cloneReference(options: {
   root: string;
   repoFullName: string;
   token: string;
+  /** Update an earlier clone in place instead of cloning again. */
+  reuse?: boolean;
 }): Promise<string> {
   const dir = referenceDir(options.root, options.repoFullName);
   const authed = `https://x-access-token:${options.token}@github.com/${options.repoFullName}.git`;
+  if (options.reuse && (await exists(`${dir}/.git`))) {
+    const basic = Buffer.from(`x-access-token:${options.token}`).toString(
+      'base64'
+    );
+    const auth = `-c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${basic}"`;
+    const secret = [options.token, basic];
+    try {
+      await must(`git ${auth} fetch -q --depth 1 origin HEAD`, {
+        cwd: dir,
+        secret,
+      });
+      await must(`git ${auth} reset -q --hard FETCH_HEAD`, {
+        cwd: dir,
+        secret,
+      });
+      await must('git clean -fdq', { cwd: dir });
+      return dir;
+    } catch {
+      // Fall through to a fresh clone.
+    }
+  }
   await mkdir(options.root, { recursive: true });
   await rm(dir, { recursive: true, force: true });
   await must(`git clone --depth 1 --filter=blob:none "${authed}" "${dir}"`, {
@@ -61,6 +91,7 @@ export class RepoSession {
   readonly dir: string;
   readonly branch: string;
   private readonly token: string;
+  private readonly repoFullName: string;
   private readonly authedUrl: string;
   private readonly log: EventLog;
 
@@ -74,19 +105,38 @@ export class RepoSession {
     this.dir = options.dir;
     this.branch = options.branch;
     this.token = options.token;
+    this.repoFullName = options.repoFullName;
     this.authedUrl = `https://x-access-token:${options.token}@github.com/${options.repoFullName}.git`;
     this.log = options.log;
   }
 
-  /** Clones the repository and checks out the ticket branch (new or existing). */
+  /**
+   * Clones the repository and checks out the ticket branch (new or existing).
+   * With `reuse`, an earlier checkout in `dir` is fetched and reset instead,
+   * keeping ignored files such as node_modules; any failure falls back to a
+   * fresh clone.
+   */
   static async clone(options: {
     dir: string;
     branch: string;
     token: string;
     repoFullName: string;
     log: EventLog;
+    reuse?: { baseBranch: string };
   }): Promise<RepoSession> {
     const repo = new RepoSession(options);
+    if (options.reuse && (await exists(`${repo.dir}/.git`))) {
+      try {
+        await repo.refresh(options.reuse.baseBranch);
+        options.log.add('status', 'Käytetään aiempaa checkoutia');
+        return repo;
+      } catch (error) {
+        options.log.add(
+          'status',
+          `Checkoutin päivitys epäonnistui, kloonataan alusta: ${errorMessage(error).slice(0, 300)}`
+        );
+      }
+    }
     await rm(repo.dir, { recursive: true, force: true });
     await mkdir(repo.dir, { recursive: true });
     await must(
@@ -120,14 +170,50 @@ export class RepoSession {
     return repo;
   }
 
+  /**
+   * Brings a kept checkout to the state a fresh clone would have: latest
+   * remote refs, no local changes, the ticket branch checked out from the
+   * remote (or from the base branch when it is new). Ignored files stay.
+   */
+  private async refresh(baseBranch: string): Promise<void> {
+    // A crashed run may have left a token header or a merge behind.
+    await sh('git config --unset-all http.https://github.com/.extraheader', {
+      cwd: this.dir,
+    });
+    await sh('git merge --abort', { cwd: this.dir });
+    await this.git('reset -q --hard');
+    await this.git('clean -fdq');
+    await this.git(
+      `remote set-url origin https://github.com/${this.repoFullName}.git`
+    );
+    await this.gitAuthed('fetch -q --prune origin');
+    const remoteBranch = await sh(
+      `git rev-parse --verify -q "refs/remotes/origin/${this.branch}"`,
+      { cwd: this.dir }
+    );
+    const start = remoteBranch.code === 0 ? this.branch : baseBranch;
+    // Checkout may lazy-fetch blobs from the promisor remote.
+    await this.withGitHubAuth(async () => {
+      await this.git(`checkout -q -B "${this.branch}" "origin/${start}"`);
+    });
+    if (remoteBranch.code === 0) {
+      this.log.add('status', `Jatketaan haaraa ${this.branch}`);
+    }
+  }
+
   git(args: string): Promise<string> {
-    return must(`git ${args}`, { cwd: this.dir, secret: this.token });
+    return must(`git ${args}`, {
+      cwd: this.dir,
+      secret: this.token,
+      login: false,
+    });
   }
 
   gitAuthed(args: string): Promise<string> {
     return must(`git ${this.authArgs} ${args}`, {
       cwd: this.dir,
       secret: [this.token, this.basicAuth],
+      login: false,
     });
   }
 
@@ -170,10 +256,7 @@ export class RepoSession {
 
   /** Whether a merge is waiting for its conflicts to be resolved. */
   async mergeInProgress(): Promise<boolean> {
-    return access(`${this.dir}/.git/MERGE_HEAD`).then(
-      () => true,
-      () => false
-    );
+    return exists(`${this.dir}/.git/MERGE_HEAD`);
   }
 
   async headSha(): Promise<string> {

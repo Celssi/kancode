@@ -7,7 +7,7 @@ import {
 } from '../../shared/ollamaTuning.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
-import { isRetryableOllamaError } from './llmRetry.ts';
+import { isRetryableOllamaError, retryPlan } from './llmRetry.ts';
 import type { AgentLimits } from './limits.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 
@@ -93,12 +93,19 @@ export class AgentSession {
     const sessionBeforePrompt = this.last;
     let outcome: AgentOutcome | null = null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
+      const plan = retryPlan({
+        attempt,
+        attempts,
+        prompt,
+        before: sessionBeforePrompt?.sessionId ?? null,
+        failed: outcome?.sessionId ?? null,
+      });
       outcome = await runAgent({
         cwd: this.cwd,
-        prompt,
+        prompt: plan.prompt,
         appendRules: this.appendRules,
         log: this.log,
-        resume: attempt === 1 ? (sessionBeforePrompt?.sessionId ?? null) : null,
+        resume: plan.resume,
         model: this.limits.model,
         maxBudgetUsd: budget,
         maxTurns: this.limits.maxTurns,

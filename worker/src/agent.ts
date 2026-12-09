@@ -36,6 +36,15 @@ How to work:
 
 When you finish, your final message becomes the pull request description: write it in the same language as the ticket, in markdown, with a short summary of what changed and why, and how it was verified.`;
 
+/** Local runs: Kancode's own verify runs the full suite, so keep runs short. */
+export const LOCAL_AGENT_NOTE = `Kancode runs the project's full checks after you finish and sends you any failures to fix. While working, run only fast, targeted checks for what you changed (a single test file, a type check), not the whole build and test suite.`;
+
+/** The implementer's system prompt suffix for the provider. Pure. */
+export function agentRules(provider: LlmProvider, appendRules: string): string {
+  const local = provider === 'ollama' ? `\n\n${LOCAL_AGENT_NOTE}` : '';
+  return `${AGENT_RULES}${local}\n\n${appendRules}`.trim();
+}
+
 export interface AgentOutcome {
   summary: string;
   question: string | null;
@@ -210,7 +219,7 @@ export async function runAgent(options: {
       systemPrompt: {
         type: 'preset',
         preset: 'claude_code',
-        append: `${AGENT_RULES}\n\n${options.appendRules}`.trim(),
+        append: agentRules(provider, options.appendRules),
       },
       mcpServers: { ...options.mcpServers, kancode },
       disallowedTools: options.assess

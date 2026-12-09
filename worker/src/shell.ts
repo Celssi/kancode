@@ -5,17 +5,23 @@ export interface ShellResult {
   output: string;
 }
 
-/** Runs a shell command, capturing combined output (last 20k chars kept). */
+/**
+ * Runs a shell command, capturing combined output (last 20k chars kept).
+ * A login shell by default, so project commands get the user's PATH (nvm
+ * etc.); `login: false` skips loading the profile, for plain git calls.
+ */
 export function sh(
   command: string,
   options: {
     cwd?: string;
     env?: Record<string, string>;
     timeoutMs?: number;
+    login?: boolean;
   } = {}
 ): Promise<ShellResult> {
   return new Promise(resolve => {
-    const child = spawn('bash', ['-lc', command], {
+    const flag = options.login === false ? '-c' : '-lc';
+    const child = spawn('bash', [flag, command], {
       cwd: options.cwd,
       env: { ...process.env, ...options.env },
     });
@@ -42,7 +48,11 @@ export function sh(
 /** Like sh(), but throws on a non-zero exit. Redacts the given secrets. */
 export async function must(
   command: string,
-  options: { cwd?: string; secret?: string | readonly string[] } = {}
+  options: {
+    cwd?: string;
+    secret?: string | readonly string[];
+    login?: boolean;
+  } = {}
 ): Promise<string> {
   const result = await sh(command, options);
   if (result.code !== 0) {
