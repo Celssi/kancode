@@ -1,6 +1,6 @@
 # Kancode runner: one Cloud Run Job execution per agent run.
 # Build context is the repository root (it needs ../shared).
-FROM node:24-bookworm
+FROM node:26-bookworm
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
