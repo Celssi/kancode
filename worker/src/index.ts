@@ -33,12 +33,16 @@ import {
   type Run,
   type Ticket,
 } from '../../shared/types.ts';
+import { attachmentsForAgent } from '../../shared/attachments.ts';
+import type { LlmProvider } from '../../shared/types.ts';
 import { downloadAttachments } from './attachments.ts';
 import { runSetup, verify } from './checks.ts';
 import { CI_GRACE_MS, RUN_ID, WORKDIR, db } from './config.ts';
 import type { EventLog } from './events.ts';
 import {
   createContext,
+  syncRunProgress,
+  startLiveProgressSync,
   failOnTerminate,
   failRun,
   finishRun,
@@ -84,18 +88,32 @@ async function loadMcpServers(
 }
 
 /** Attachments for the agent; a failed download is logged and skipped. */
-async function loadImages(ticket: Ticket, log: EventLog): Promise<string[]> {
-  const images = await downloadAttachments(
-    ticket,
+async function loadImages(
+  ticket: Ticket,
+  log: EventLog,
+  provider: LlmProvider
+): Promise<{ paths: string[]; skippedImages: number }> {
+  const { attachments, skippedImages } = attachmentsForAgent(
+    ticket.attachments,
+    provider
+  );
+  if (skippedImages > 0) {
+    log.add(
+      'status',
+      `${skippedImages} kuvaa ohitettiin (paikallinen malli ei tue vision-kuvia)`
+    );
+  }
+  const paths = await downloadAttachments(
+    { ...ticket, attachments },
     `${WORKDIR}/../attachments`
   ).catch(error => {
     log.add('error', `Liitteiden lataus epäonnistui: ${errorMessage(error)}`);
     return [] as string[];
   });
-  if (images.length) {
-    log.add('status', `${images.length} liitettä annettu agentille`);
+  if (paths.length) {
+    log.add('status', `${paths.length} liitettä annettu agentille`);
   }
-  return images;
+  return { paths, skippedImages };
 }
 
 /**
@@ -230,6 +248,7 @@ async function assess(
   session: AgentSession,
   loaded: { ticket: Ticket; project: Project },
   images: string[],
+  skippedImages: number,
   references: ReferenceCheckout[]
 ): Promise<string | null> {
   const { ticket, project } = loaded;
@@ -240,6 +259,7 @@ async function assess(
       project,
       context: ctx.run.context,
       images,
+      skippedImages,
       references,
     }),
     { assess: true }
@@ -285,6 +305,21 @@ async function assess(
 /** Clone → setup → agent → checks → review → PR. */
 async function execute(ctx: RunContext) {
   const { run, log, ticketRef } = ctx;
+  const stopLiveProgress = startLiveProgressSync(ctx);
+  try {
+    await executeRun(ctx, run, log, ticketRef);
+  } finally {
+    stopLiveProgress();
+    ctx.inFlight = null;
+  }
+}
+
+async function executeRun(
+  ctx: RunContext,
+  run: RunContext['run'],
+  log: EventLog,
+  ticketRef: RunContext['ticketRef']
+) {
   await ctx.runRef.update({ status: 'running', heartbeatAt: Date.now() });
   const loaded = await loadTicket(db, run.ticketId);
   if (!loaded) throw new Error('Tikettiä tai projektia ei löydy.');
@@ -308,22 +343,24 @@ async function execute(ctx: RunContext) {
     run.kind === 'resolve_conflicts'
       ? { ...run, context: await mergeBaseBranch(repo, project, log) }
       : run;
-  // Independent preparation: setup works in the tree, images go next to it,
-  // and the prior-work check only reads git history.
-  const [setupLog, images, priorWork, mcpServers, references] =
-    await Promise.all([
-      runSetup(project.setupCommands, WORKDIR, log),
-      loadImages(ticket, log),
-      isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
-      loadMcpServers(project.id, log),
-      loadReferences(ticket, log),
-    ]);
-
   const appSettings = (await db.doc(APP_SETTINGS_PATH).get()).data() as
     AppSettings | undefined;
   const llm = resolveLlmConfig(project, process.env, appSettings);
   applyLlmEnv(llm, process.env);
   log.add('status', `LLM: ${llm.provider} (${llm.model})`);
+
+  // Independent preparation: setup works in the tree, images go next to it,
+  // and the prior-work check only reads git history.
+  const [setupLog, attachmentLoad, priorWork, mcpServers, references] =
+    await Promise.all([
+      runSetup(project.setupCommands, WORKDIR, log),
+      loadImages(ticket, log, llm.provider),
+      isPullFollowUp(run.kind) ? null : loadPriorWork(ctx, repo, project),
+      loadMcpServers(project.id, log),
+      loadReferences(ticket, log),
+    ]);
+  const images = attachmentLoad.paths;
+  const skippedImages = attachmentLoad.skippedImages;
 
   await log.phase('planning', 'Agentti aloittaa');
   const session = new AgentSession({
@@ -333,10 +370,23 @@ async function execute(ctx: RunContext) {
     totals: ctx.totals,
     limits: agentLimits(project, process.env, appSettings),
     mcpServers,
+    onTotals: () => syncRunProgress(ctx),
+    onLiveMetrics: metrics => {
+      ctx.inFlight = metrics;
+      syncRunProgress(ctx);
+    },
   });
   let plan: string | null = null;
   if (shouldAssess(run, project, ticket)) {
-    plan = await assess(ctx, repo, session, loaded, images, references);
+    plan = await assess(
+      ctx,
+      repo,
+      session,
+      loaded,
+      images,
+      skippedImages,
+      references
+    );
     if (plan === null) return;
   }
   const first = await session.prompt(
@@ -346,6 +396,7 @@ async function execute(ctx: RunContext) {
       run: work,
       setupLog,
       images,
+      skippedImages,
       priorWork,
       plan,
       references,

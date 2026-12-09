@@ -137,3 +137,28 @@ export function useAttachmentUrl(
     () => null
   );
 }
+
+async function uploadAttachmentsFrom(
+  ticketId: string,
+  files: File[],
+  index: number,
+  failures: number
+): Promise<number> {
+  if (index >= files.length) return failures;
+  const file = files[index];
+  if (!file) return failures;
+  try {
+    await uploadAttachment(ticketId, file);
+    return uploadAttachmentsFrom(ticketId, files, index + 1, failures);
+  } catch {
+    return uploadAttachmentsFrom(ticketId, files, index + 1, failures + 1);
+  }
+}
+
+/** Uploads files in order; returns how many failed. */
+export function uploadAttachmentsSequential(
+  ticketId: string,
+  files: File[]
+): Promise<number> {
+  return uploadAttachmentsFrom(ticketId, files, 0, 0);
+}

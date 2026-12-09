@@ -16,6 +16,8 @@ export function ticketPrompt(input: {
   run: Pick<Run, 'kind' | 'context'>;
   setupLog: string;
   images: string[];
+  /** Image attachments not passed to a local text-only model. */
+  skippedImages?: number;
   priorWork: string | null;
   /** The plan this run's own risk assessment made, when it made one. */
   plan?: string | null;
@@ -29,6 +31,11 @@ export function ticketPrompt(input: {
   ];
   const references = referenceNote(input.references ?? []);
   if (references) parts.push(references);
+  if ((input.skippedImages ?? 0) > 0) {
+    parts.push(
+      `The user attached ${input.skippedImages} image(s) that this local model cannot view. Use the ticket description and any text/PDF attachments; do not use the Read tool on image files.`
+    );
+  }
   if (images.length > 0) {
     parts.push(
       `The user attached ${images.length} file(s) to the ticket: screenshots or mockups, and documents such as specs, PDFs or logs. Open each one with the Read tool before planning:\n${images.map(p => `- ${p}`).join('\n')}`

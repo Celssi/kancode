@@ -8,6 +8,14 @@ import { EventLog } from './events.ts';
 import type { RepoSession } from './repo.ts';
 import type { RunTotals } from './session.ts';
 
+/** Snapshot of the in-flight agent query (stream), not yet added to totals. */
+export interface InFlightMetrics {
+  inputTokens: number;
+  outputTokens: number;
+  turns?: number;
+  costUsd?: number;
+}
+
 /** Everything about the current run that the failure paths need. */
 export interface RunContext {
   run: Run;
@@ -15,6 +23,8 @@ export interface RunContext {
   ticketRef: DocumentReference;
   log: EventLog;
   totals: RunTotals;
+  /** Tokens/cost from the current SDK stream, merged into Firestore until the query ends. */
+  inFlight: InFlightMetrics | null;
   /** Set once the repository is cloned, so unfinished work can be saved. */
   wip: { repo: RepoSession; ticket: Ticket } | null;
 }
@@ -25,9 +35,52 @@ export function createContext(run: Run): RunContext {
     runRef: db.collection('runs').doc(run.id),
     ticketRef: db.collection('tickets').doc(run.ticketId),
     log: new EventLog(db, run.id),
-    totals: { cost: 0, turns: 0 },
+    totals: { cost: 0, turns: 0, inputTokens: 0, outputTokens: 0 },
+    inFlight: null,
     wip: null,
   };
+}
+
+const DEFAULT_LIVE_METRICS_MS = 60_000;
+
+function effectiveMetrics(ctx: RunContext) {
+  const inflight = ctx.inFlight;
+  return {
+    costUsd: inflight?.costUsd ?? ctx.totals.cost,
+    turns: inflight?.turns ?? ctx.totals.turns,
+    inputTokens: ctx.totals.inputTokens + (inflight?.inputTokens ?? 0),
+    outputTokens: ctx.totals.outputTokens + (inflight?.outputTokens ?? 0),
+  };
+}
+
+/** Pushes live cost, turns and token totals to Firestore for the dashboard. */
+export function syncRunProgress(ctx: RunContext) {
+  const live = effectiveMetrics(ctx);
+  const now = Date.now();
+  void ctx.runRef
+    .update({
+      costUsd: live.costUsd,
+      turns: live.turns,
+      inputTokens: live.inputTokens,
+      outputTokens: live.outputTokens,
+      heartbeatAt: now,
+      metricsUpdatedAt: now,
+    })
+    .catch(error => console.error('Run progress sync failed', error));
+}
+
+/** Push current metrics to Firestore on a fixed interval while a run is active. */
+export function startLiveProgressSync(
+  ctx: RunContext,
+  env: NodeJS.ProcessEnv = process.env
+): () => void {
+  const raw = env.KANCODE_LIVE_METRICS_INTERVAL_MS?.trim();
+  const intervalMs = raw
+    ? Math.max(15_000, Number(raw) || 0)
+    : DEFAULT_LIVE_METRICS_MS;
+  syncRunProgress(ctx);
+  const id = setInterval(() => syncRunProgress(ctx), intervalMs);
+  return () => clearInterval(id);
 }
 
 /** Writes the run's final state with its cost and turns. */
@@ -37,6 +90,8 @@ export async function finishRun(ctx: RunContext, patch: Partial<Run>) {
     ...patch,
     costUsd: ctx.totals.cost,
     turns: ctx.totals.turns,
+    inputTokens: ctx.totals.inputTokens,
+    outputTokens: ctx.totals.outputTokens,
     finishedAt: Date.now(),
   });
 }

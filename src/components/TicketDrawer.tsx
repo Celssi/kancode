@@ -416,9 +416,9 @@ function Editor({
           variant="outline"
           onClick={refine}
           loading={refining}
-          loadingText="Claude hioo…"
+          loadingText="AI hioo…"
         >
-          <LuSparkles /> Hio Claudella
+          <LuSparkles /> Hio AI:lla
         </Button>
       </HStack>
       <HStack justify="flex-end" pt={1}>

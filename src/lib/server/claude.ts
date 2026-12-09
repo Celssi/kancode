@@ -10,8 +10,70 @@ import {
 } from '@shared/llm';
 import { APP_SETTINGS_PATH, type AppSettings } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
+import { extractJsonFromText } from '@/lib/server/structuredOutput';
 
 export class ClaudeUnavailable extends Error {}
+
+const JSON_ONLY = `Vastaa vain yhdellä JSON-objektilla. Ei markdownia, ei koodiaideita, ei selitystä ennen tai jälkeen.`;
+
+const REFINE_JSON_SHAPE = `Muoto: {"title":"string","description":"string","priority":"low"|"normal"|"high"}. description on markdown-merkkijono JSONissa.`;
+
+const SPLIT_JSON_SHAPE = `Muoto: {"tickets":[{"title":"string","description":"string","priority":"low"|"normal"|"high"}, ...]} (2–8 kpl). description on markdown-merkkijono JSONissa.`;
+
+function textFromMessage(content: Anthropic.Messages.ContentBlock[]): string {
+  return content
+    .filter((b): b is Anthropic.Messages.TextBlock => b.type === 'text')
+    .map(b => b.text)
+    .join('');
+}
+
+async function parseStructured<T extends z.ZodType>(
+  client: Anthropic,
+  llm: ResolvedLlmConfig,
+  opts: {
+    system: string;
+    userContent: string;
+    schema: T;
+    jsonShape: string;
+    maxTokens: number;
+  }
+): Promise<z.infer<T>> {
+  if (llm.provider === 'ollama') {
+    const response = await client.messages.create({
+      model: llm.model,
+      max_tokens: opts.maxTokens,
+      system: `${opts.system}\n\n${JSON_ONLY}\n${opts.jsonShape}`,
+      messages: [{ role: 'user', content: opts.userContent }],
+    });
+    if (response.stop_reason === 'refusal') {
+      throw new ClaudeUnavailable('refusal');
+    }
+    let parsed: z.infer<T>;
+    try {
+      parsed = opts.schema.parse(
+        extractJsonFromText(textFromMessage(response.content))
+      );
+    } catch {
+      throw new ClaudeUnavailable('Invalid structured output');
+    }
+    return parsed;
+  }
+
+  const response = await client.beta.messages.parse({
+    model: llm.model,
+    max_tokens: opts.maxTokens,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: opts.system,
+    output_config: { effort: 'low', format: betaZodOutputFormat(opts.schema) },
+    messages: [{ role: 'user', content: opts.userContent }],
+  });
+  const parsed = response.parsed_output;
+  if (response.stop_reason === 'refusal' || !parsed) {
+    throw new ClaudeUnavailable('No structured output');
+  }
+  return parsed;
+}
 
 function createAnthropic(config: ResolvedLlmConfig): Anthropic {
   if (requiresAnthropicApiKey(config) && !config.anthropicApiKey) {
@@ -78,24 +140,13 @@ export async function splitTicket(input: {
 }): Promise<z.infer<typeof Refined>[]> {
   const llm = await llmForTicket(input.project);
   const client = createAnthropic(llm);
-  const response = await client.beta.messages.parse({
-    model: llm.model,
-    max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+  const parsed = await parseStructured(client, llm, {
     system: SPLIT_SYSTEM,
-    output_config: { effort: 'low', format: betaZodOutputFormat(Split) },
-    messages: [
-      {
-        role: 'user',
-        content: `Repositorio: ${input.repo}\n\nOtsikko: ${input.title}\n\nKuvaus:\n${input.description || '(tyhjä)'}`,
-      },
-    ],
+    userContent: `Repositorio: ${input.repo}\n\nOtsikko: ${input.title}\n\nKuvaus:\n${input.description || '(tyhjä)'}`,
+    schema: Split,
+    jsonShape: SPLIT_JSON_SHAPE,
+    maxTokens: 16000,
   });
-  const parsed = response.parsed_output;
-  if (response.stop_reason === 'refusal' || !parsed) {
-    throw new ClaudeUnavailable('No split');
-  }
   return parsed.tickets.map(t => ({
     title: t.title.trim(),
     description: t.description.trim(),
@@ -111,24 +162,13 @@ export async function refineTicket(input: {
 }): Promise<z.infer<typeof Refined>> {
   const llm = await llmForTicket(input.project);
   const client = createAnthropic(llm);
-  const response = await client.beta.messages.parse({
-    model: llm.model,
-    max_tokens: 8000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+  const parsed = await parseStructured(client, llm, {
     system: REFINE_SYSTEM,
-    output_config: { effort: 'low', format: betaZodOutputFormat(Refined) },
-    messages: [
-      {
-        role: 'user',
-        content: `Repositorio: ${input.repo}\n\nOtsikko: ${input.title}\n\nKuvaus:\n${input.description || '(tyhjä)'}`,
-      },
-    ],
+    userContent: `Repositorio: ${input.repo}\n\nOtsikko: ${input.title}\n\nKuvaus:\n${input.description || '(tyhjä)'}`,
+    schema: Refined,
+    jsonShape: REFINE_JSON_SHAPE,
+    maxTokens: 8000,
   });
-  const parsed = response.parsed_output;
-  if (response.stop_reason === 'refusal' || !parsed) {
-    throw new ClaudeUnavailable('No refinement');
-  }
   return {
     title: parsed.title.trim(),
     description: parsed.description.trim(),

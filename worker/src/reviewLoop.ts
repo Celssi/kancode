@@ -52,7 +52,12 @@ export async function reviewLoop(options: {
     // The reviewer may not change the tree; drop anything it left behind.
     await repo.discardChanges();
     if (!result) break;
-    session.addCost(result.costUsd, result.turns);
+    session.addCost(
+      result.costUsd,
+      result.turns,
+      result.inputTokens,
+      result.outputTokens
+    );
     const blocking = blockingFindings(result.findings);
     review = {
       verdict: result.verdict,

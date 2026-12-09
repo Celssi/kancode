@@ -285,11 +285,17 @@ export interface Run {
   context: string;
   costUsd: number;
   turns: number;
+  /** Cumulative input-side tokens (incl. cache reads/writes when reported). */
+  inputTokens?: number;
+  /** Cumulative output tokens when the SDK reports modelUsage. */
+  outputTokens?: number;
   summary: string;
   error: string | null;
   executionName: string | null;
   startedAt: number;
   finishedAt: number | null;
+  /** Last push of live cost/token totals (dashboard). */
+  metricsUpdatedAt?: number | null;
 }
 
 export type RunEventType = 'text' | 'tool' | 'result' | 'status' | 'error';

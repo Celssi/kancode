@@ -3,7 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { MAX_ATTACHMENT_BYTES, type TicketAttachment } from '@shared/types';
 import { attachmentType, extensionFor } from '@shared/attachments';
 import { adminDb } from '@/lib/server/admin';
-import { attachmentBucket } from '@/lib/server/attachments';
+import { saveAttachmentBytes } from '@/lib/server/attachments';
 import { route } from '@/lib/server/route';
 import { HttpError } from '@shared/errors';
 
@@ -52,10 +52,24 @@ export const POST = route<{ id: string }>({}, async ({ request, params }) => {
 
   const attachmentId = randomUUID();
   const path = `tickets/${id}/${attachmentId}.${ext}`;
-  await attachmentBucket().file(path).save(bytes, {
-    contentType,
-    resumable: false,
-  });
+  try {
+    await saveAttachmentBytes(path, bytes, contentType);
+  } catch (error) {
+    const reason =
+      typeof error === 'object' &&
+      error !== null &&
+      'errors' in error &&
+      Array.isArray((error as { errors: { message?: string }[] }).errors)
+        ? (error as { errors: { message?: string }[] }).errors[0]?.message
+        : undefined;
+    if (reason?.includes('billing account')) {
+      throw new HttpError(
+        503,
+        'Liitteen tallennus epäonnistui (GCS-laskutus projektissa celssi). Tiketti voidaan silti luoda ilman liitettä.'
+      );
+    }
+    throw error;
+  }
   const attachment: TicketAttachment = {
     id: attachmentId,
     name: name || `liite.${ext}`,

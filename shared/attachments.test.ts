@@ -4,6 +4,7 @@ import {
   attachmentType,
   extensionFor,
   formatSize,
+  attachmentsForAgent,
   isImage,
 } from './attachments.ts';
 
@@ -37,6 +38,18 @@ test('extensions and image detection', () => {
   assert.equal(extensionFor('application/zip'), null);
   assert.equal(isImage('image/gif'), true);
   assert.equal(isImage('application/pdf'), false);
+});
+
+test('attachmentsForAgent drops images for ollama only', () => {
+  const list = [
+    { contentType: 'image/png' },
+    { contentType: 'application/pdf' },
+  ];
+  assert.deepEqual(attachmentsForAgent(list, 'anthropic').attachments, list);
+  const ollama = attachmentsForAgent(list, 'ollama');
+  assert.equal(ollama.skippedImages, 1);
+  assert.equal(ollama.attachments.length, 1);
+  assert.equal(ollama.attachments[0]!.contentType, 'application/pdf');
 });
 
 test('sizes read in Finnish units', () => {

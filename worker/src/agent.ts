@@ -10,6 +10,13 @@ import {
   type RiskAssessment,
   type RunPhase,
 } from '../../shared/types.ts';
+import type { LlmProvider } from '../../shared/types.ts';
+import {
+  tokensFromApiUsage,
+  totalsFromModelUsage,
+  usageFromStreamEvent,
+} from '../../shared/tokenUsage.ts';
+import type { InFlightMetrics } from './lifecycle.ts';
 import type { EventLog } from './events.ts';
 
 export const AGENT_RULES = `You are running inside Kancode, an autonomous software delivery pipeline. You are implementing one kanban ticket in a fresh clone of the repository, on a dedicated branch, with no human watching in real time.
@@ -30,6 +37,8 @@ export interface AgentOutcome {
   question: string | null;
   costUsd: number;
   turns: number;
+  inputTokens: number;
+  outputTokens: number;
   sessionId: string | null;
   isError: boolean;
   /** Set when an assessing run submitted its risk assessment. */
@@ -65,6 +74,9 @@ export async function runAgent(options: {
   assess?: boolean;
   /** The project's own MCP servers, by name. */
   mcpServers?: Record<string, McpServerConfig>;
+  /** Streamed token/cost snapshots for the dashboard between result messages. */
+  onLiveMetrics?: (metrics: InFlightMetrics) => void;
+  llmProvider?: LlmProvider;
 }): Promise<AgentOutcome> {
   const { log } = options;
   let question: string | null = null;
@@ -142,10 +154,17 @@ export async function runAgent(options: {
     question: null,
     costUsd: 0,
     turns: 0,
+    inputTokens: 0,
+    outputTokens: 0,
     sessionId: null,
     isError: false,
     risk: null,
   };
+
+  let mainAssistantFrames = 0;
+  let streamInputTokens = 0;
+  let streamOutputTokens = 0;
+  const captureStreamUsage = options.llmProvider === 'ollama';
 
   const stream = query({
     prompt: options.prompt,
@@ -168,6 +187,7 @@ export async function runAgent(options: {
         ? ['AskUserQuestion', 'Edit', 'Write', 'NotebookEdit']
         : ['AskUserQuestion'],
       ...(options.resume ? { resume: options.resume } : {}),
+      ...(captureStreamUsage ? { includePartialMessages: true } : {}),
     },
   });
 
@@ -178,6 +198,7 @@ export async function runAgent(options: {
       message.type === 'assistant' &&
       message.parent_tool_use_id === null
     ) {
+      mainAssistantFrames += 1;
       for (const block of message.message.content) {
         if (block.type === 'text') log.add('text', block.text);
         if (block.type === 'tool_use') {
@@ -187,9 +208,43 @@ export async function runAgent(options: {
           );
         }
       }
+      const streamUsage = tokensFromApiUsage(message.message.usage);
+      if (streamUsage.inputTokens) streamInputTokens = streamUsage.inputTokens;
+      if (streamUsage.outputTokens) {
+        streamOutputTokens = streamUsage.outputTokens;
+      }
+      options.onLiveMetrics?.({
+        turns: mainAssistantFrames,
+        inputTokens: streamInputTokens || streamUsage.inputTokens,
+        outputTokens: streamOutputTokens || streamUsage.outputTokens,
+      });
+    } else if (message.type === 'stream_event' && captureStreamUsage) {
+      const slice = usageFromStreamEvent(message.event);
+      if (message.event.type === 'message_start' && slice.inputTokens) {
+        streamInputTokens = slice.inputTokens;
+      }
+      if (slice.outputTokens) {
+        streamOutputTokens = slice.outputTokens;
+      }
+      if (slice.inputTokens || slice.outputTokens) {
+        options.onLiveMetrics?.({
+          turns: mainAssistantFrames,
+          inputTokens: streamInputTokens,
+          outputTokens: streamOutputTokens,
+        });
+      }
     } else if (message.type === 'result') {
       outcome.costUsd = message.total_cost_usd;
       outcome.turns = message.num_turns;
+      const tokens = totalsFromModelUsage(message.modelUsage);
+      outcome.inputTokens = tokens.inputTokens;
+      outcome.outputTokens = tokens.outputTokens;
+      options.onLiveMetrics?.({
+        inputTokens: tokens.inputTokens,
+        outputTokens: tokens.outputTokens,
+        turns: message.num_turns,
+        costUsd: message.total_cost_usd,
+      });
       outcome.isError = message.subtype !== 'success' || message.is_error;
       if (message.subtype === 'success') outcome.summary = message.result;
       log.add(

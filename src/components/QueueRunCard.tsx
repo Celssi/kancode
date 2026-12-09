@@ -6,6 +6,7 @@ import { useLatestRunEvent } from '@/lib/firestore';
 import { type QueueEntry } from '@/lib/queue';
 import { PHASE_LABEL, PRIORITY_LABEL, RUN_KIND_LABEL } from '@/lib/board';
 import { formatDuration } from '@/lib/runHistory';
+import { RunLiveMetrics } from '@/components/RunLiveMetrics';
 
 function stateLabel({ run, stale }: QueueEntry): string {
   if (run.status !== 'running') return 'Jonossa';
@@ -79,7 +80,7 @@ export function QueueRunCard({
         <Text color="fg.muted">
           {projectName} · {running ? 'käynnissä' : 'odottanut'}{' '}
           {formatDuration(elapsedMs)}
-          {running && run.costUsd > 0 ? ` · $${run.costUsd.toFixed(2)}` : ''}
+          <RunLiveMetrics run={run} durationMs={elapsedMs} running={running} />
         </Text>
       </HStack>
       {running ? <LatestEvent runId={run.id} /> : null}

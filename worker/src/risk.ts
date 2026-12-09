@@ -32,6 +32,7 @@ export function riskPrompt(input: {
   project: Pick<Project, 'repoFullName' | 'defaultBranch'>;
   context: string;
   images: string[];
+  skippedImages?: number;
   references?: readonly ReferenceCheckout[];
 }): string {
   const { ticket, project, context, images } = input;
@@ -42,6 +43,11 @@ export function riskPrompt(input: {
   ];
   const references = referenceNote(input.references ?? []);
   if (references) parts.push(references);
+  if ((input.skippedImages ?? 0) > 0) {
+    parts.push(
+      `The user attached ${input.skippedImages} image(s) that this local model cannot view. Use the ticket description and any text/PDF attachments; do not use the Read tool on image files.`
+    );
+  }
   if (images.length > 0) {
     parts.push(
       `The user attached file(s) to the ticket (images and documents such as PDFs or logs). Open them with the Read tool:\n${images.map(p => `- ${p}`).join('\n')}`

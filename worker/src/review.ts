@@ -9,6 +9,7 @@ import {
   type ReviewFinding,
   type Ticket,
 } from '../../shared/types.ts';
+import { totalsFromModelUsage } from '../../shared/tokenUsage.ts';
 import type { EventLog } from './events.ts';
 
 const MAX_BUDGET_USD = Number(process.env.MAX_REVIEW_BUDGET_USD || '6');
@@ -35,6 +36,8 @@ export interface ReviewResult {
   findings: ReviewFinding[];
   costUsd: number;
   turns: number;
+  inputTokens: number;
+  outputTokens: number;
 }
 
 const FindingSchema = {
@@ -64,7 +67,10 @@ export async function reviewChanges(options: {
   remainingBudgetUsd: number;
 }): Promise<ReviewResult> {
   const { log } = options;
-  let submitted: Omit<ReviewResult, 'costUsd' | 'turns'> | null = null;
+  let submitted: Omit<
+    ReviewResult,
+    'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'
+  > | null = null;
 
   const kancode = createSdkMcpServer({
     name: 'kancode',
@@ -113,6 +119,8 @@ export async function reviewChanges(options: {
     findings: [],
     costUsd: 0,
     turns: 0,
+    inputTokens: 0,
+    outputTokens: 0,
   };
 
   const stream = query({
@@ -156,10 +164,16 @@ export async function reviewChanges(options: {
     } else if (message.type === 'result') {
       result.costUsd = message.total_cost_usd;
       result.turns = message.num_turns;
+      const tokens = totalsFromModelUsage(message.modelUsage);
+      result.inputTokens = tokens.inputTokens;
+      result.outputTokens = tokens.outputTokens;
     }
   }
 
-  const review = submitted as Omit<ReviewResult, 'costUsd' | 'turns'> | null;
+  const review = submitted as Omit<
+    ReviewResult,
+    'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'
+  > | null;
   if (!review) {
     throw new Error('Katselmoija ei palauttanut tulosta.');
   }

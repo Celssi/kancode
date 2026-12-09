@@ -23,7 +23,10 @@ import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
 import { AppDialog } from '@/components/ui/app-dialog';
-import { attachableFiles, uploadAttachment } from '@/lib/attachments';
+import {
+  attachableFiles,
+  uploadAttachmentsSequential,
+} from '@/lib/attachments';
 import {
   AddFilesButton,
   PasteHint,
@@ -115,20 +118,25 @@ export function NewTicketDialog({
         status: 'backlog',
         ...(repos.length ? { referenceRepos: repos } : {}),
       });
-      for (const image of images) {
-        // Uploaded one by one so the ticket keeps the images in order.
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        await uploadAttachment(id, image.file);
-      }
+      const attachmentFailures = await uploadAttachmentsSequential(
+        id,
+        images.map(image => image.file)
+      );
       if (target === 'todo') await api(`/api/tickets/${id}/start`, {});
       // The parent opens the next dialog with a new key, which starts empty.
       onClose();
-      toaster.success({
-        title:
-          target === 'todo'
-            ? 'Tiketti lisätty agentin jonoon'
-            : 'Tiketti lisätty backlogiin',
-      });
+      const savedTitle =
+        target === 'todo'
+          ? 'Tiketti lisätty agentin jonoon'
+          : 'Tiketti lisätty backlogiin';
+      if (attachmentFailures > 0) {
+        toaster.warning({
+          title: savedTitle,
+          description: `${attachmentFailures} liitettä ei tallentunut. Tiketti on silti luotu.`,
+        });
+      } else {
+        toaster.success({ title: savedTitle });
+      }
     } catch (error) {
       showError('Tallennus epäonnistui', error);
     } finally {
@@ -189,7 +197,7 @@ export function NewTicketDialog({
           onChange={e => set({ title: e.target.value })}
         />
         <Textarea
-          placeholder="Kuvaus (markdown). Kerro tavoite, rajaukset ja miten tuloksen voi todentaa – tai kirjoita pari riviä ja anna Clauden hioa."
+          placeholder="Kuvaus (markdown). Kerro tavoite, rajaukset ja miten tuloksen voi todentaa – tai kirjoita pari riviä ja anna AI:n hioa."
           value={draft.description}
           onChange={e => set({ description: e.target.value })}
           minH="160px"
@@ -217,10 +225,10 @@ export function NewTicketDialog({
               variant="outline"
               onClick={refine}
               loading={refining}
-              loadingText="Claude hioo…"
+              loadingText="AI hioo…"
               disabled={!draft.title.trim()}
             >
-              <LuSparkles /> Hio Claudella
+              <LuSparkles /> Hio AI:lla
             </Button>
           </HStack>
         </HStack>

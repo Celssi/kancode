@@ -5,7 +5,7 @@ import { errorMessage, HttpError, httpStatusOf } from '@shared/errors';
 import { docOf } from '@shared/firestore';
 import { installationOctokit, splitRepo } from '@shared/github';
 import type { Project, Ticket } from '@shared/types';
-import { attachmentBucket } from '@/lib/server/attachments';
+import { deleteAttachmentPrefix } from '@/lib/server/attachments';
 
 /**
  * Stops the ticket's active run: the Cloud Run execution is cancelled and
@@ -106,11 +106,9 @@ export async function deleteTicketCompletely(
     .get();
   await Promise.all([
     ...runs.docs.map(run => db.recursiveDelete(run.ref)),
-    attachmentBucket()
-      .deleteFiles({ prefix: attachmentPrefix(ticketId) })
-      .catch(error =>
-        console.error('Deleting attachments failed', errorMessage(error))
-      ),
+    deleteAttachmentPrefix(attachmentPrefix(ticketId)).catch(error =>
+      console.error('Deleting attachments failed', errorMessage(error))
+    ),
     releaseDependents(db, ticket),
   ]);
   // The ticket with its comments.

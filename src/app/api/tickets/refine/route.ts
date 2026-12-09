@@ -13,7 +13,7 @@ const Body = z.object({
   projectId: z.string().optional(),
 });
 
-/** Claude rewrites a rough ticket into a clear one. */
+/** LLM rewrites a rough ticket into a clear one. */
 export const POST = route<Record<string, never>, z.infer<typeof Body>>(
   { body: Body },
   async ({ body }) => {

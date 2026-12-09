@@ -3,6 +3,7 @@ import { budgetAppliesInUsd } from '../../shared/llm.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
 import type { AgentLimits } from './limits.ts';
+import type { InFlightMetrics } from './lifecycle.ts';
 
 /** Ollama runs do not report USD cost; keep the SDK turn loop unblocked. */
 const LOCAL_BUDGET_USD = 99_999;
@@ -13,6 +14,8 @@ const MIN_BUDGET_USD = 0.25;
 export interface RunTotals {
   cost: number;
   turns: number;
+  inputTokens: number;
+  outputTokens: number;
 }
 
 /**
@@ -27,6 +30,8 @@ export class AgentSession {
   private readonly log: EventLog;
   readonly limits: AgentLimits;
   private readonly mcpServers: Record<string, McpServerConfig>;
+  private readonly onTotals?: () => void;
+  private readonly onLiveMetrics?: (metrics: InFlightMetrics) => void;
 
   constructor(options: {
     cwd: string;
@@ -37,6 +42,8 @@ export class AgentSession {
     limits: AgentLimits;
     /** The project's MCP servers, by name. */
     mcpServers?: Record<string, McpServerConfig>;
+    onTotals?: () => void;
+    onLiveMetrics?: (metrics: InFlightMetrics) => void;
   }) {
     this.cwd = options.cwd;
     this.mcpServers = options.mcpServers ?? {};
@@ -46,6 +53,8 @@ export class AgentSession {
     this.appendRules = options.agentNotes
       ? `Project-specific instructions from the owner:\n${options.agentNotes}`
       : '';
+    this.onTotals = options.onTotals;
+    this.onLiveMetrics = options.onLiveMetrics;
   }
 
   /** The latest outcome; throws before the first prompt. */
@@ -69,6 +78,7 @@ export class AgentSession {
       const limit = this.limits.runBudgetUsd.toFixed(2);
       throw new Error(`Ajon budjetti (${limit} $) on käytetty.`);
     }
+    this.onLiveMetrics?.({ inputTokens: 0, outputTokens: 0 });
     const outcome = await runAgent({
       cwd: this.cwd,
       prompt,
@@ -80,15 +90,26 @@ export class AgentSession {
       maxTurns: this.limits.maxTurns,
       assess: options.assess,
       mcpServers: this.mcpServers,
+      onLiveMetrics: metrics => this.onLiveMetrics?.(metrics),
+      llmProvider: this.limits.llm.provider,
     });
-    this.addCost(outcome.costUsd, outcome.turns);
+    this.addCost(
+      outcome.costUsd,
+      outcome.turns,
+      outcome.inputTokens,
+      outcome.outputTokens
+    );
     this.last = outcome;
+    this.onLiveMetrics?.({ inputTokens: 0, outputTokens: 0 });
     return outcome;
   }
 
   /** Cost of other agents in the run (the reviewer). */
-  addCost(costUsd: number, turns: number) {
+  addCost(costUsd: number, turns: number, inputTokens = 0, outputTokens = 0) {
     this.totals.cost += costUsd;
     this.totals.turns += turns;
+    this.totals.inputTokens += inputTokens;
+    this.totals.outputTokens += outputTokens;
+    this.onTotals?.();
   }
 }

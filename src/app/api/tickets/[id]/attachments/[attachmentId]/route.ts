@@ -1,7 +1,10 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import type { TicketAttachment } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
-import { attachmentBucket } from '@/lib/server/attachments';
+import {
+  deleteAttachmentFile,
+  readAttachmentBytes,
+} from '@/lib/server/attachments';
 import { route } from '@/lib/server/route';
 
 type Params = { id: string; attachmentId: string };
@@ -20,7 +23,7 @@ async function find(id: string, attachmentId: string) {
 export const GET = route<Params>({}, async ({ params }) => {
   const { attachment } = await find(params.id, params.attachmentId);
   if (!attachment) return new Response('Not found', { status: 404 });
-  const [bytes] = await attachmentBucket().file(attachment.path).download();
+  const bytes = await readAttachmentBytes(attachment.path);
   return new Response(new Uint8Array(bytes), {
     headers: {
       'Content-Type': attachment.contentType,
@@ -40,8 +43,6 @@ export const DELETE = route<Params>({}, async ({ params }) => {
     attachments: FieldValue.arrayRemove(attachment),
     updatedAt: Date.now(),
   });
-  await attachmentBucket()
-    .file(attachment.path)
-    .delete({ ignoreNotFound: true });
+  await deleteAttachmentFile(attachment.path);
   return { ok: true };
 });

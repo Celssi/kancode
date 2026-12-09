@@ -85,6 +85,19 @@ export function isImage(type: string): boolean {
   return type in IMAGE_TYPES;
 }
 
+/** Ollama text models cannot consume vision input; keep documents only. */
+export function attachmentsForAgent<T extends { contentType: string }>(
+  attachments: readonly T[] | undefined,
+  provider: 'anthropic' | 'ollama'
+): { attachments: T[]; skippedImages: number } {
+  const all = attachments ?? [];
+  if (provider !== 'ollama') {
+    return { attachments: [...all], skippedImages: 0 };
+  }
+  const kept = all.filter(a => !isImage(a.contentType));
+  return { attachments: kept, skippedImages: all.length - kept.length };
+}
+
 /** "12 kt", "1,4 Mt". Pure. */
 export function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kt`;
