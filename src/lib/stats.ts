@@ -1,5 +1,6 @@
 import type { Run, RunKind } from '@shared/types';
 // Relative, so node --test can run this file without the path alias.
+import { billableRunCostUsd } from '../../shared/runCost.ts';
 import { startOfDay, startOfMonth } from '../../shared/time.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,7 +67,7 @@ export function summarizeRuns(runs: Run[], now: number): RunStats {
   let succeeded = 0;
 
   for (const run of runs) {
-    const cost = run.costUsd ?? 0;
+    const cost = billableRunCostUsd(run);
     if (run.startedAt >= today) spentTodayUsd += cost;
     if (run.startedAt >= month) spentMonthUsd += cost;
     if (run.startedAt < windowStart) continue;

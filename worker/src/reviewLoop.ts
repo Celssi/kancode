@@ -41,6 +41,7 @@ export async function reviewLoop(options: {
       log,
       model: session.limits.reviewModel,
       remainingBudgetUsd: session.remainingBudgetUsd,
+      llmProvider: session.limits.llm.provider,
     }).catch(error => {
       // A failed review does not block the PR; it just goes out unreviewed.
       log.add(

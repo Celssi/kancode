@@ -3,14 +3,12 @@ import { runnerDeploymentEnv, createRunnerStarter } from '../../shared/jobs.ts';
 import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
 import { docOf } from '../../shared/firestore.ts';
 import type { Ticket } from '../../shared/types.ts';
+import { ollamaAutoRequeueMax } from '../../shared/ollamaTuning.ts';
 import { isRetryableOllamaError } from './llmRetry.ts';
 import type { RunContext } from './lifecycle.ts';
 import { finishRun } from './lifecycle.ts';
 import { db } from './config.ts';
 import type { AgentLimits } from './limits.ts';
-
-/** Automatic re-queues after transient Ollama errors (does not use MAX_ATTEMPTS). */
-export const MAX_OLLAMA_AUTO_REQUEUE = 5;
 
 /**
  * Ends this run as failed and queues a fresh implement run when the model
@@ -26,8 +24,10 @@ export async function tryRequeueAfterOllamaFlake(
   }
   const ticketSnap = await ctx.ticketRef.get();
   const ticket = docOf<Ticket>(ticketSnap);
+  const env = runnerDeploymentEnv(process.env);
+  const maxRequeue = ollamaAutoRequeueMax(env);
   const autoRetries = ticket.ollamaAutoRetries ?? 0;
-  if (autoRetries >= MAX_OLLAMA_AUTO_REQUEUE) return false;
+  if (autoRetries >= maxRequeue) return false;
 
   await ctx.wip?.repo.saveWip(ticket, 'Ollama-katkos, uusi yritys jonossa');
 
@@ -43,7 +43,6 @@ export async function tryRequeueAfterOllamaFlake(
     updatedAt: Date.now(),
   });
 
-  const env = runnerDeploymentEnv(process.env);
   const approved =
     ticket.risk?.decision === 'approved' ||
     (ticket.risk != null && ctx.run.riskApproved);
@@ -66,14 +65,14 @@ export async function tryRequeueAfterOllamaFlake(
 
   ctx.log.add(
     'status',
-    `Automaattinen uudelleenyritys ${autoRetries + 1}/${MAX_OLLAMA_AUTO_REQUEUE} (ajo ${runId}).`
+    `Automaattinen uudelleenyritys ${autoRetries + 1}/${maxRequeue} (ajo ${runId}).`
   );
 
   await transitionTicket(
     db,
     ticket.id,
     { status: 'todo' },
-    `Ollama katkaisi ajon; uusi yritys jonossa (${autoRetries + 1}/${MAX_OLLAMA_AUTO_REQUEUE}).`
+    `Ollama katkaisi ajon; uusi yritys jonossa (${autoRetries + 1}/${maxRequeue}).`
   );
 
   await dispatchQueuedRuns(db, createRunnerStarter(env), env);

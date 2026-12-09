@@ -1,13 +1,15 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
-import { budgetAppliesInUsd } from '../../shared/llm.ts';
+import { budgetAppliesInUsd, type Env } from '../../shared/llm.ts';
+import {
+  ollamaPromptAttempts,
+  ollamaRetryBackoffMs,
+} from '../../shared/ollamaTuning.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
 import { isRetryableOllamaError } from './llmRetry.ts';
 import type { AgentLimits } from './limits.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
-
-const OLLAMA_PROMPT_ATTEMPTS = 5;
 
 /** Ollama runs do not report USD cost; keep the SDK turn loop unblocked. */
 const LOCAL_BUDGET_USD = 99_999;
@@ -83,8 +85,11 @@ export class AgentSession {
       throw new Error(`Ajon budjetti (${limit} $) on käytetty.`);
     }
     this.onLiveMetrics?.({ inputTokens: 0, outputTokens: 0 });
+    const env = process.env as Env;
     const attempts =
-      this.limits.llm.provider === 'ollama' ? OLLAMA_PROMPT_ATTEMPTS : 1;
+      this.limits.llm.provider === 'ollama' ? ollamaPromptAttempts(env) : 1;
+    const backoffMs =
+      this.limits.llm.provider === 'ollama' ? ollamaRetryBackoffMs(env) : 2000;
     const sessionBeforePrompt = this.last;
     let outcome: AgentOutcome | null = null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -125,7 +130,7 @@ export class AgentSession {
         'status',
         `Ollama katkaisi työkalukutsun, uusi yritys ${attempt + 1}/${attempts}…`
       );
-      await sleep(2000 * attempt);
+      await sleep(backoffMs * attempt);
     }
     if (outcome?.isError) this.last = outcome;
     this.onLiveMetrics?.({ inputTokens: 0, outputTokens: 0 });
@@ -134,7 +139,8 @@ export class AgentSession {
 
   /** Cost of other agents in the run (the reviewer). */
   addCost(costUsd: number, turns: number, inputTokens = 0, outputTokens = 0) {
-    this.totals.cost += costUsd;
+    const usd = budgetAppliesInUsd(this.limits.llm) ? costUsd : 0;
+    this.totals.cost += usd;
     this.totals.turns += turns;
     this.totals.inputTokens += inputTokens;
     this.totals.outputTokens += outputTokens;

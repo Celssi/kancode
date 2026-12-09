@@ -1,16 +1,24 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   createSdkMcpServer,
   query,
   tool,
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import type { Env } from '../../shared/llm.ts';
+import {
+  agentSdkEffort,
+  ollamaPromptAttempts,
+} from '../../shared/ollamaTuning.ts';
 import {
   blockingFindings,
+  type LlmProvider,
   type ReviewFinding,
   type Ticket,
 } from '../../shared/types.ts';
 import { totalsFromModelUsage } from '../../shared/tokenUsage.ts';
 import type { EventLog } from './events.ts';
+import { formatAgentErrors, isRetryableOllamaError } from './llmRetry.ts';
 
 const MAX_BUDGET_USD = Number(process.env.MAX_REVIEW_BUDGET_USD || '6');
 
@@ -65,6 +73,44 @@ export async function reviewChanges(options: {
   model: string;
   /** What the run may still spend; the review stays within it. */
   remainingBudgetUsd: number;
+  llmProvider?: LlmProvider;
+}): Promise<ReviewResult> {
+  const provider = options.llmProvider ?? 'anthropic';
+  const env = process.env as Env;
+  const attempts =
+    provider === 'ollama' ? Math.min(3, ollamaPromptAttempts(env)) : 1;
+  let lastError: Error | null = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await reviewChangesOnce({ ...options, llmProvider: provider });
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      if (
+        attempt === attempts ||
+        provider !== 'ollama' ||
+        !isRetryableOllamaError(lastError.message)
+      ) {
+        throw lastError;
+      }
+      options.log.add(
+        'status',
+        `Katselmointi katkesi Ollama-virheeseen, uusi yritys ${attempt + 1}/${attempts}…`
+      );
+      await sleep(3000 * attempt);
+    }
+  }
+  throw lastError ?? new Error('Katselmointi epäonnistui.');
+}
+
+async function reviewChangesOnce(options: {
+  cwd: string;
+  ticket: Ticket;
+  baseBranch: string;
+  round: number;
+  log: EventLog;
+  model: string;
+  remainingBudgetUsd: number;
+  llmProvider: LlmProvider;
 }): Promise<ReviewResult> {
   const { log } = options;
   let submitted: Omit<
@@ -128,7 +174,7 @@ export async function reviewChanges(options: {
     options: {
       cwd: options.cwd,
       model: options.model,
-      effort: 'high',
+      effort: agentSdkEffort(options.llmProvider, 'review', process.env as Env),
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
       maxTurns: 80,
@@ -141,6 +187,9 @@ export async function reviewChanges(options: {
       },
       mcpServers: { kancode },
       disallowedTools: ['Edit', 'Write', 'NotebookEdit', 'AskUserQuestion'],
+      ...(options.llmProvider === 'ollama'
+        ? { includePartialMessages: true }
+        : {}),
     },
   });
 
@@ -167,6 +216,12 @@ export async function reviewChanges(options: {
       const tokens = totalsFromModelUsage(message.modelUsage);
       result.inputTokens = tokens.inputTokens;
       result.outputTokens = tokens.outputTokens;
+      if (message.subtype !== 'success') {
+        const errText = formatAgentErrors(
+          'errors' in message ? message.errors : undefined
+        );
+        throw new Error(errText || message.subtype);
+      }
     }
   }
 

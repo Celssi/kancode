@@ -1,5 +1,7 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import { billableRunCostUsd } from './runCost.ts';
 import { startOfMonth } from './time.ts';
+import type { Run } from './types.ts';
 import { APP_SETTINGS_PATH, type AppSettings } from './types.ts';
 
 /** Whether this month's spending has reached the monthly budget. Pure. */
@@ -19,12 +21,12 @@ export async function monthSpend(db: Firestore, now: number): Promise<number> {
   const runs = await db
     .collection('runs')
     .where('startedAt', '>=', startOfMonth(now))
-    .select('costUsd')
+    .select('costUsd', 'runnerExecutor')
     .get();
-  return runs.docs.reduce(
-    (sum, doc) => sum + ((doc.get('costUsd') as number | undefined) ?? 0),
-    0
-  );
+  return runs.docs.reduce((sum, doc) => {
+    const data = doc.data() as Pick<Run, 'costUsd' | 'runnerExecutor'>;
+    return sum + billableRunCostUsd(data);
+  }, 0);
 }
 
 /**

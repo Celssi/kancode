@@ -2,6 +2,7 @@
 
 import { Text } from '@chakra-ui/react';
 import type { Run } from '@shared/types';
+import { formatRunCostLabel } from '@shared/runCost';
 import {
   formatTokPerSec,
   outputTokensPerSecond,
@@ -14,7 +15,7 @@ export function RunLiveMetrics({
   durationMs,
   running,
 }: {
-  run: Pick<Run, 'turns' | 'outputTokens' | 'costUsd'>;
+  run: Pick<Run, 'turns' | 'outputTokens' | 'costUsd' | 'runnerExecutor'>;
   durationMs: number;
   running: boolean;
 }) {
@@ -28,7 +29,8 @@ export function RunLiveMetrics({
     );
   }
   if (tokRate != null) parts.push(formatTokPerSec(tokRate));
-  if (run.costUsd > 0) parts.push(`$${run.costUsd.toFixed(2)}`);
+  const cost = formatRunCostLabel(run);
+  if (cost) parts.push(cost);
   if (parts.length === 0) {
     if (!running) return null;
     return (

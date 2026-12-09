@@ -12,6 +12,7 @@ import {
 } from '@chakra-ui/react';
 import { LuChevronDown, LuChevronRight } from 'react-icons/lu';
 import type { Run } from '@shared/types';
+import { formatRunCostLabel } from '@shared/runCost';
 import { useRunEvents, useRuns } from '@/lib/firestore';
 import { formatDateTime, PHASE_LABEL, RUN_KIND_LABEL } from '@/lib/board';
 import { formatDuration, runDurationMs, runTotals } from '@/lib/runHistory';
@@ -101,6 +102,7 @@ export function RunLog({
 }) {
   const active = run.status === 'running' || run.status === 'queued';
   const duration = runDurationMs(run);
+  const costLabel = formatRunCostLabel(run);
   return (
     <Stack gap={2}>
       <HStack
@@ -128,7 +130,7 @@ export function RunLog({
           {(run.outputTokens ?? 0) > 0
             ? ` · ${run.outputTokens} ulos-tokenia`
             : ''}{' '}
-          · ${run.costUsd.toFixed(2)}
+          {costLabel ? ` · ${costLabel}` : ''}
         </Text>
       </HStack>
       {run.error ? (
@@ -179,8 +181,9 @@ export function RunHistory({ ticketId }: { ticketId: string }) {
     <Stack gap={5}>
       <Text fontSize="xs" color="fg.muted">
         {totals.count}
-        {more ? '+' : ''} ajoa · ${totals.costUsd.toFixed(2)} · {totals.turns}{' '}
-        kierrosta
+        {more ? '+' : ''} ajoa
+        {totals.costUsd > 0 ? ` · $${totals.costUsd.toFixed(2)}` : ''} ·{' '}
+        {totals.turns} kierrosta
         {totals.failed ? ` · ${totals.failed} epäonnistui` : ''}
       </Text>
       {runs.map(run => (

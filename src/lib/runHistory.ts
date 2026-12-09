@@ -1,4 +1,5 @@
 import type { Run } from '@shared/types';
+import { billableRunCostUsd } from '../../shared/runCost.ts';
 
 type RunUsage = Pick<
   Run,
@@ -12,10 +13,12 @@ type RunUsage = Pick<
 >;
 
 /** Totals over a ticket's runs. Pure. */
-export function runTotals(runs: Pick<Run, 'costUsd' | 'turns' | 'status'>[]) {
+export function runTotals(
+  runs: Pick<Run, 'costUsd' | 'turns' | 'status' | 'runnerExecutor'>[]
+) {
   return {
     count: runs.length,
-    costUsd: runs.reduce((sum, run) => sum + (run.costUsd ?? 0), 0),
+    costUsd: runs.reduce((sum, run) => sum + billableRunCostUsd(run), 0),
     turns: runs.reduce((sum, run) => sum + (run.turns ?? 0), 0),
     failed: runs.filter(run => run.status === 'failed').length,
   };

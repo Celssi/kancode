@@ -10,6 +10,8 @@ import {
   type RiskAssessment,
   type RunPhase,
 } from '../../shared/types.ts';
+import { agentSdkEffort } from '../../shared/ollamaTuning.ts';
+import type { Env } from '../../shared/llm.ts';
 import type { LlmProvider } from '../../shared/types.ts';
 import {
   tokensFromApiUsage,
@@ -166,13 +168,19 @@ export async function runAgent(options: {
   let streamInputTokens = 0;
   let streamOutputTokens = 0;
   const captureStreamUsage = options.llmProvider === 'ollama';
+  const provider = options.llmProvider ?? 'anthropic';
+  const effort = agentSdkEffort(
+    provider,
+    options.assess ? 'assess' : 'implement',
+    process.env as Env
+  );
 
   const stream = query({
     prompt: options.prompt,
     options: {
       cwd: options.cwd,
       model: options.model,
-      effort: 'high',
+      effort,
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
       maxTurns: options.maxTurns,

@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { HttpError } from '@shared/errors';
-import { addComment } from '@shared/flow';
+import { addComment, enqueueRun, transitionTicket } from '@shared/flow';
 import { newTicket } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
+import { dispatch } from '@/lib/server/runs';
 import { route } from '@/lib/server/route';
 
 const Body = z.object({
@@ -33,33 +34,46 @@ export const POST = route<{ id: string }, z.infer<typeof Body>>(
 
     const now = Date.now();
     const batch = db.batch();
+    let previousId: string | null = null;
     const refs = body.tickets.map((draft, index) => {
       const ref = db.collection('tickets').doc();
-      batch.set(
-        ref,
-        newTicket(
-          {
-            projectId,
-            title: draft.title,
-            description: `${draft.description}\n\n_Osa tikettiä: ${parentTitle}_`,
-            priority: draft.priority,
-            status: 'backlog',
-          },
-          // Keeps the parts in the proposed order inside the column.
-          now + index
-        )
+      const doc = newTicket(
+        {
+          projectId,
+          title: draft.title,
+          description: `${draft.description}\n\n_Osa tikettiä: ${parentTitle}_`,
+          priority: draft.priority,
+          status: 'todo',
+        },
+        now + index
       );
+      batch.set(ref, previousId ? { ...doc, blockedBy: [previousId] } : doc);
+      previousId = ref.id;
       return ref;
     });
     await batch.commit();
+    await transitionTicket(
+      db,
+      params.id,
+      { status: 'backlog', currentRunId: null },
+      'Pilkottu osiin; ajetaan osat blockedBy-ketjussa.'
+    );
     await addComment(
       db,
       params.id,
       'system',
-      `Pilkottu ${refs.length} tikettiin:\n\n${body.tickets
+      `Pilkottu ${refs.length} tikettiin (ketjutettu, ensimmäinen jonoon):\n\n${body.tickets
         .map(t => `- ${t.title}`)
         .join('\n')}`
     );
-    return { ids: refs.map(ref => ref.id) };
+    const runId = await enqueueRun(
+      db,
+      refs[0]!.id,
+      'implement',
+      {},
+      process.env
+    );
+    await dispatch();
+    return { ids: refs.map(ref => ref.id), queuedRunId: runId };
   }
 );
