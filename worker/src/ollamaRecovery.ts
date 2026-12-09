@@ -1,6 +1,7 @@
 import { enqueueRun, transitionTicket } from '../../shared/flow.ts';
 import { runnerDeploymentEnv, createRunnerStarter } from '../../shared/jobs.ts';
 import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
+import { continuationEnqueueOptions } from '../../shared/continuation.ts';
 import { docOf } from '../../shared/firestore.ts';
 import type { Ticket } from '../../shared/types.ts';
 import { ollamaAutoRequeueMax } from '../../shared/ollamaTuning.ts';
@@ -43,23 +44,28 @@ export async function tryRequeueAfterOllamaFlake(
     updatedAt: Date.now(),
   });
 
-  const approved =
-    ticket.risk?.decision === 'approved' ||
-    (ticket.risk != null && ctx.run.riskApproved);
-  const runId = await enqueueRun(
-    db,
-    ticket.id,
-    ctx.run.kind === 'resume' ? 'resume' : 'implement',
-    {
-      context: [
-        'Edellinen ajo katkesi Ollama-virheeseen. Jatka samaa branchia ja tiketin tavoitetta.',
-        message.slice(0, 800),
-      ].join('\n\n'),
-      countsAttempt: false,
-      ...(approved ? { riskApproved: true } : {}),
-    },
-    env
-  );
+  const context = [
+    'Edellinen ajo katkesi Ollama-virheeseen. Jatka samaa branchia ja tiketin tavoitetta.',
+    message.slice(0, 800),
+  ].join('\n\n');
+  const runId =
+    ctx.run.kind === 'resume'
+      ? await enqueueRun(
+          db,
+          ticket.id,
+          'resume',
+          { restart: false, countsAttempt: false, context },
+          env
+        )
+      : await enqueueRun(
+          db,
+          ticket.id,
+          'implement',
+          continuationEnqueueOptions(ticket, context, {
+            priorRunRiskApproved: ctx.run.riskApproved,
+          }),
+          env
+        );
 
   if (!runId) return false;
 

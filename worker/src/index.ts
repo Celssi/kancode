@@ -44,6 +44,7 @@ import {
   createContext,
   syncRunProgress,
   startLiveProgressSync,
+  startWipCheckpoint,
   failOnTerminate,
   failRun,
   finishRun,
@@ -61,6 +62,8 @@ import { reviewLoop } from './reviewLoop.ts';
 import { agentLimits } from './limits.ts';
 import { riskPrompt, shouldAssess } from './risk.ts';
 import { AgentSession } from './session.ts';
+
+function noop() {}
 
 /**
  * The project's MCP servers for the agent. A broken config is logged and
@@ -333,22 +336,20 @@ async function assessOutcome(
 
 /** Clone → setup → agent → checks → review → PR. */
 async function execute(ctx: RunContext) {
-  const { run, log, ticketRef } = ctx;
   const stopLiveProgress = startLiveProgressSync(ctx);
+  let stopWip: () => void = noop;
   try {
-    await executeRun(ctx, run, log, ticketRef);
+    stopWip = await executeRun(ctx);
   } finally {
+    stopWip();
     stopLiveProgress();
     ctx.inFlight = null;
   }
 }
 
-async function executeRun(
-  ctx: RunContext,
-  run: RunContext['run'],
-  log: EventLog,
-  ticketRef: RunContext['ticketRef']
-) {
+async function executeRun(ctx: RunContext): Promise<() => void> {
+  const { run, log, ticketRef } = ctx;
+  let stopWip: () => void = noop;
   await ctx.runRef.update({ status: 'running', heartbeatAt: Date.now() });
   const loaded = await loadTicket(db, run.ticketId);
   if (!loaded) throw new Error('Tikettiä tai projektia ei löydy.');
@@ -418,10 +419,11 @@ async function executeRun(
       skippedImages,
       references
     );
-    if (plan === null) return;
+    if (plan === null) return stopWip;
   } else if (ticket.risk?.plan) {
     plan = ticket.risk.plan;
   }
+  stopWip = startWipCheckpoint(ctx, process.env);
   const first = await session.prompt(
     ticketPrompt({
       ticket,
@@ -437,7 +439,7 @@ async function executeRun(
   );
   if (first.question) {
     await askUser(ctx, repo, ticket, first.question);
-    return;
+    return stopWip;
   }
   if (first.isError) {
     throw new Error(
@@ -445,6 +447,11 @@ async function executeRun(
         'Agentti pysähtyi ennen kuin työ valmistui (kierros- tai budjettiraja).'
     );
   }
+
+  await repo.saveWip(
+    ticket,
+    'Toteutusvaihe valmis tässä ajossa, tarkistukset seuraavaksi'
+  );
 
   await verify({ project, ticket, repo, session, log });
   await repo.commitAll(commitMessage(ticket, run.kind));
@@ -501,6 +508,7 @@ async function executeRun(
   await evaluateTicketCi(db, ticket.id).catch(error =>
     console.error('CI evaluation failed', error)
   );
+  return stopWip;
 }
 
 async function main() {

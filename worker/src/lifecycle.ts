@@ -7,7 +7,10 @@ import { RUN_ID, db } from './config.ts';
 import { EventLog } from './events.ts';
 import type { RepoSession } from './repo.ts';
 import type { AgentLimits } from './limits.ts';
+import type { Env } from '../../shared/llm.ts';
 import type { RunTotals } from './session.ts';
+
+const DEFAULT_WIP_CHECKPOINT_MS = 10 * 60 * 1000;
 
 /** Snapshot of the in-flight agent query (stream), not yet added to totals. */
 export interface InFlightMetrics {
@@ -84,6 +87,26 @@ export function startLiveProgressSync(
     : DEFAULT_LIVE_METRICS_MS;
   syncRunProgress(ctx);
   const id = setInterval(() => syncRunProgress(ctx), intervalMs);
+  return () => clearInterval(id);
+}
+
+/**
+ * Periodically commits and pushes the working tree so a crash or flake does
+ * not lose uncommitted agent edits (agent normally commits only at the end).
+ */
+export function startWipCheckpoint(
+  ctx: RunContext,
+  env: Env = process.env as Env
+): () => void {
+  const raw = env.KANCODE_WIP_CHECKPOINT_MS?.trim();
+  const intervalMs = raw
+    ? Math.max(60_000, Number.parseInt(raw, 10) || 0)
+    : DEFAULT_WIP_CHECKPOINT_MS;
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) return () => {};
+  const id = setInterval(() => {
+    if (!ctx.wip) return;
+    void ctx.wip.repo.saveWip(ctx.wip.ticket, 'Automaattinen välitallennus');
+  }, intervalMs);
   return () => clearInterval(id);
 }
 

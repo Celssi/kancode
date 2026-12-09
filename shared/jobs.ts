@@ -56,6 +56,7 @@ const RUNNER_ENV_FILE_KEYS = [
   'KANCODE_OLLAMA_IMPLEMENT_EFFORT',
   'KANCODE_OLLAMA_ASSESS_EFFORT',
   'KANCODE_OLLAMA_REVIEW_EFFORT',
+  'KANCODE_WIP_CHECKPOINT_MS',
 ] as const;
 
 /** Merges `.env.local` LLM/runner keys (Next and long-lived dispatchers omit them). */

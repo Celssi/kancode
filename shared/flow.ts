@@ -83,7 +83,11 @@ export async function ticketsById(
  * their blockers are done. Dispatch starts them (the caller, the runner
  * when it finishes, or the tick).
  */
-export async function queueUnblocked(db: Firestore, doneId: string) {
+export async function queueUnblocked(
+  db: Firestore,
+  doneId: string,
+  env: Env = process.env as Env
+) {
   const done = await db.collection('tickets').doc(doneId).get();
   if (!done.exists) return;
   const dependents = await db
@@ -98,9 +102,13 @@ export async function queueUnblocked(db: Firestore, doneId: string) {
     waiting.map(async ticket => {
       const blockers = await ticketsById(db, ticket.blockedBy ?? []);
       if (pendingBlockers(ticket, blockers).length > 0) return;
-      const runId = await enqueueRun(db, ticket.id, 'implement', {
-        restart: true,
-      });
+      const runId = await enqueueRun(
+        db,
+        ticket.id,
+        'implement',
+        { restart: false, countsAttempt: true },
+        env
+      );
       if (runId) {
         await addComment(
           db,
