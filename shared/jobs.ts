@@ -82,7 +82,8 @@ async function runCloudRunJob(runId: string): Promise<string | null> {
  * Cloud Run accepts it; the runner reports progress through Firestore.
  */
 export async function startRunnerJob(runId: string): Promise<string | null> {
-  return createRunnerStarter(process.env)(runId);
+  const env = runnerDeploymentEnv(process.env);
+  return createRunnerStarter(env)(runId);
 }
 
 /** Injectable starter for cloud Run vs a local worker process. */
