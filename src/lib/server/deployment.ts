@@ -2,6 +2,7 @@ import {
   DEFAULT_ANTHROPIC_MODEL,
   deploymentLlmProvider,
   deploymentRunnerExecutor,
+  maxConcurrentRuns,
   type Env,
 } from '@shared/llm';
 
@@ -25,6 +26,7 @@ export function deploymentSummary(env: Env = process.env) {
     runnerExecutor: deploymentRunnerExecutor(env),
     llmProvider: deploymentLlmProvider(env),
     defaultModel: env.CLAUDE_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL,
+    maxConcurrentRuns: maxConcurrentRuns(env),
   };
 }
 

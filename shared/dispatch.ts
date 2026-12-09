@@ -1,11 +1,12 @@
 import { budgetAllowsRuns } from './budget.ts';
 import { errorMessage } from './errors.ts';
 import { transitionTicket } from './flow.ts';
+import { maxConcurrentRuns, type Env } from './llm.ts';
 import { notifyTicket } from './notify.ts';
 import { orderQueue } from './queue.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import { docOf } from './firestore.ts';
-import { MAX_CONCURRENT_RUNS, runStillActive, type Run } from './types.ts';
+import { runStillActive, type Run } from './types.ts';
 
 /** How many queued runs are read to pick the next ones from. */
 const QUEUE_WINDOW = 50;
@@ -17,8 +18,10 @@ const QUEUE_WINDOW = 50;
  */
 export async function dispatchQueuedRuns(
   db: Firestore,
-  startJob: (runId: string) => Promise<string | null>
+  startJob: (runId: string) => Promise<string | null>,
+  env: Env = process.env
 ): Promise<void> {
+  const limit = maxConcurrentRuns(env);
   const now = Date.now();
   const active = await db
     .collection('runs')
@@ -83,7 +86,7 @@ export async function dispatchQueuedRuns(
   ).map(item => item.doc);
 
   for (const doc of next) {
-    if (running >= MAX_CONCURRENT_RUNS) return;
+    if (running >= limit) return;
     // One claim at a time: the running count decides whether the next run
     // may start, so the claims must not overlap.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop

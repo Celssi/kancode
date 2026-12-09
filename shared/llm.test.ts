@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import {
   applyLlmEnv,
   deploymentRunnerExecutor,
+  maxConcurrentRuns,
   llmEnvOverrides,
   projectLlmProvider,
   requiresAnthropicApiKey,
@@ -95,4 +96,24 @@ test('applyLlmEnv mutates target', () => {
   );
   assert.equal(target.ANTHROPIC_AUTH_TOKEN, 'ollama');
   assert.equal(target.ANTHROPIC_BASE_URL, 'http://localhost:11434');
+});
+
+describe('maxConcurrentRuns', () => {
+  test('cloud default is 2', () => {
+    assert.equal(maxConcurrentRuns({}), 2);
+  });
+
+  test('local executor defaults to 1', () => {
+    assert.equal(maxConcurrentRuns({ KANCODE_RUNNER_EXECUTOR: 'local' }), 1);
+  });
+
+  test('env override wins', () => {
+    assert.equal(
+      maxConcurrentRuns({
+        KANCODE_RUNNER_EXECUTOR: 'local',
+        KANCODE_MAX_CONCURRENT_RUNS: '3',
+      }),
+      3
+    );
+  });
 });

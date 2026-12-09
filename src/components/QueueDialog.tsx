@@ -16,6 +16,7 @@ import { LuCircleAlert } from 'react-icons/lu';
 import { MAX_CONCURRENT_RUNS, type Project } from '@shared/types';
 import { useActiveRuns, useTicketsById } from '@/lib/firestore';
 import { buildQueue, type QueueEntry } from '@/lib/queue';
+import { useDeployment } from '@/hooks/useDeployment';
 import { useNow } from '@/hooks/useNow';
 import { QueueRunCard } from '@/components/QueueRunCard';
 import { AppDialog } from '@/components/ui/app-dialog';
@@ -87,6 +88,8 @@ export function QueueDialog({
   onOpenTicket: (projectId: string, ticketId: string) => void;
 }) {
   const now = useNow(TICK_MS);
+  const deployment = useDeployment();
+  const maxSlots = deployment?.maxConcurrentRuns ?? MAX_CONCURRENT_RUNS;
   const runs = useActiveRuns();
   const view = useMemo(
     () => (runs ? buildQueue(runs, now) : null),
@@ -121,7 +124,7 @@ export function QueueDialog({
           <SimpleGrid columns={2} gap={3}>
             <Tile
               label="Käynnissä"
-              value={`${view.running.length} / ${MAX_CONCURRENT_RUNS}`}
+              value={`${view.running.length} / ${maxSlots}`}
             />
             <Tile label="Jonossa" value={String(view.queued.length)} />
           </SimpleGrid>

@@ -1,4 +1,5 @@
 import type { AppSettings, LlmProvider, Project } from './types.ts';
+import { MAX_CONCURRENT_RUNS } from './types.ts';
 
 export type LlmDefaults = Pick<
   AppSettings,
@@ -38,6 +39,17 @@ export function deploymentLlmProvider(env: Env): LlmProvider {
 
 export function deploymentRunnerExecutor(env: Env): RunnerExecutor {
   return env.KANCODE_RUNNER_EXECUTOR === 'local' ? 'local' : 'cloud_run';
+}
+
+/** Parallel agent runs; local profile defaults to 1 (one Ollama). Pure. */
+export function maxConcurrentRuns(env: Env): number {
+  const raw = env.KANCODE_MAX_CONCURRENT_RUNS?.trim();
+  if (raw) {
+    const n = Number.parseInt(raw, 10);
+    if (Number.isFinite(n) && n >= 1) return n;
+  }
+  if (deploymentRunnerExecutor(env) === 'local') return 1;
+  return MAX_CONCURRENT_RUNS;
 }
 
 /** Provider: project, then installation default, then deployment env. Pure. */

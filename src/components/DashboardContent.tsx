@@ -12,7 +12,6 @@ import {
 } from '@chakra-ui/react';
 import { LuCircleAlert } from 'react-icons/lu';
 import {
-  MAX_CONCURRENT_RUNS,
   type AppSettings,
   type LlmProvider,
   type Run,
@@ -37,6 +36,7 @@ export function DashboardContent({
   metricsUpdatedAt,
   liveNow,
   llmProvider,
+  maxConcurrentRuns,
   staleCount,
   attentionSorted,
   finishedRecent,
@@ -52,6 +52,7 @@ export function DashboardContent({
   metricsUpdatedAt: number | null;
   liveNow: number;
   llmProvider: LlmProvider | null;
+  maxConcurrentRuns: number;
   staleCount: number;
   attentionSorted: Ticket[] | null;
   finishedRecent: Run[] | null;
@@ -74,7 +75,7 @@ export function DashboardContent({
       <SimpleGrid columns={{ base: 2, md: 4 }} gap={3}>
         <DashboardTile
           label="Käynnissä"
-          value={`${view.running.length} / ${MAX_CONCURRENT_RUNS}`}
+          value={`${view.running.length} / ${maxConcurrentRuns}`}
           hint={
             staleCount > 0
               ? `${staleCount} ei päivity (tarkista tikitys)`

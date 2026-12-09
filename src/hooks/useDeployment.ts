@@ -8,6 +8,7 @@ export type DeploymentInfo = {
   runnerExecutor: 'cloud_run' | 'local';
   llmProvider: LlmProvider;
   defaultModel: string;
+  maxConcurrentRuns: number;
   ollamaReachable?: boolean;
 };
 

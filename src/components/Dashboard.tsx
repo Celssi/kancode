@@ -57,6 +57,7 @@ export function Dashboard({
           })()}
           liveNow={liveNow}
           llmProvider={deployment?.llmProvider ?? null}
+          maxConcurrentRuns={deployment?.maxConcurrentRuns ?? 2}
           staleCount={data.staleCount}
           attentionSorted={data.attentionSorted}
           finishedRecent={data.finishedRecent}

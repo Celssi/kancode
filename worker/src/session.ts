@@ -1,9 +1,13 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { budgetAppliesInUsd } from '../../shared/llm.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
+import { isRetryableOllamaError } from './llmRetry.ts';
 import type { AgentLimits } from './limits.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
+
+const OLLAMA_PROMPT_ATTEMPTS = 3;
 
 /** Ollama runs do not report USD cost; keep the SDK turn loop unblocked. */
 const LOCAL_BUDGET_USD = 99_999;
@@ -79,29 +83,53 @@ export class AgentSession {
       throw new Error(`Ajon budjetti (${limit} $) on käytetty.`);
     }
     this.onLiveMetrics?.({ inputTokens: 0, outputTokens: 0 });
-    const outcome = await runAgent({
-      cwd: this.cwd,
-      prompt,
-      appendRules: this.appendRules,
-      log: this.log,
-      resume: this.last?.sessionId,
-      model: this.limits.model,
-      maxBudgetUsd: budget,
-      maxTurns: this.limits.maxTurns,
-      assess: options.assess,
-      mcpServers: this.mcpServers,
-      onLiveMetrics: metrics => this.onLiveMetrics?.(metrics),
-      llmProvider: this.limits.llm.provider,
-    });
-    this.addCost(
-      outcome.costUsd,
-      outcome.turns,
-      outcome.inputTokens,
-      outcome.outputTokens
-    );
-    this.last = outcome;
+    const attempts =
+      this.limits.llm.provider === 'ollama' ? OLLAMA_PROMPT_ATTEMPTS : 1;
+    const sessionBeforePrompt = this.last;
+    let outcome: AgentOutcome | null = null;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      outcome = await runAgent({
+        cwd: this.cwd,
+        prompt,
+        appendRules: this.appendRules,
+        log: this.log,
+        resume: attempt === 1 ? (sessionBeforePrompt?.sessionId ?? null) : null,
+        model: this.limits.model,
+        maxBudgetUsd: budget,
+        maxTurns: this.limits.maxTurns,
+        assess: options.assess,
+        mcpServers: this.mcpServers,
+        onLiveMetrics: metrics => this.onLiveMetrics?.(metrics),
+        llmProvider: this.limits.llm.provider,
+      });
+      this.addCost(
+        outcome.costUsd,
+        outcome.turns,
+        outcome.inputTokens,
+        outcome.outputTokens
+      );
+      if (!outcome.isError) {
+        this.last = outcome;
+        break;
+      }
+      const detail = outcome.summary ?? '';
+      if (
+        attempt === attempts ||
+        this.limits.llm.provider !== 'ollama' ||
+        !isRetryableOllamaError(detail)
+      ) {
+        this.last = outcome;
+        break;
+      }
+      this.log.add(
+        'status',
+        `Ollama katkaisi työkalukutsun, uusi yritys ${attempt + 1}/${attempts}…`
+      );
+      await sleep(2000 * attempt);
+    }
+    if (outcome?.isError) this.last = outcome;
     this.onLiveMetrics?.({ inputTokens: 0, outputTokens: 0 });
-    return outcome;
+    return outcome!;
   }
 
   /** Cost of other agents in the run (the reviewer). */

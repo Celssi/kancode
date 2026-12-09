@@ -31,7 +31,7 @@ Pilvessä agenttiajot käynnistyy Cloud Run Job `kancode-runner`. Paikallisesti 
 cd worker && RUN_ID=<runId> WORKDIR=/tmp/kancode-repo node --env-file=../.env.local src/index.ts
 ```
 
-Paikallisella profiililla `costUsd` on käytännössä nolla eikä USD-budjetti rajaa; kierrosraja (`maxTurns`) on päärajoite. Ollama-malli ja työkalut ovat heikompia kuin Claudella. Token-mittarit paikallisesti: pilvessä ne tulevat SDK:n `result.modelUsage`-kentästä; Ollamalla worker lukee saman tiedon Anthropic-yhteensopivan streamin `message_start` / `message_delta` -tapahtumista (`includePartialMessages`), jos Ollama versiosi täyttää ne (uudempi 0.4.x on parempi). Jos tokenit pysyvät tyhjinä, päivitä Ollama tai tarkista että `ANTHROPIC_BASE_URL=http://127.0.0.1:11434`. Tuotanto-URL ei käynnistä Mac-runneria.
+Paikallisella profiililla (`KANCODE_RUNNER_EXECUTOR=local`) ajetaan oletuksena **yksi agentti kerrallaan** (`KANCODE_MAX_CONCURRENT_RUNS` voi ylikirjoittaa). `costUsd` on käytännössä nolla eikä USD-budjetti rajaa; kierrosraja (`maxTurns`) on päärajoite. Ollama-malli ja työkalut ovat heikompia kuin Claudella. Token-mittarit paikallisesti: pilvessä ne tulevat SDK:n `result.modelUsage`-kentästä; Ollamalla worker lukee saman tiedon Anthropic-yhteensopivan streamin `message_start` / `message_delta` -tapahtumista (`includePartialMessages`), jos Ollama versiosi täyttää ne (uudempi 0.4.x on parempi). Jos tokenit pysyvät tyhjinä, päivitä Ollama tai tarkista että `ANTHROPIC_BASE_URL=http://127.0.0.1:11434`. Tuotanto-URL ei käynnistä Mac-runneria.
 
 ## GitHub App
 

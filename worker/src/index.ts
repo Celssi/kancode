@@ -296,6 +296,9 @@ async function assessOutcome(
     return null;
   }
   if (!outcome.risk) {
+    if (outcome.isError && outcome.summary) {
+      throw new Error(outcome.summary.slice(0, 1500));
+    }
     throw new Error('Agentti ei tehnyt riskiarviota.');
   }
   const risk: TicketRisk = {

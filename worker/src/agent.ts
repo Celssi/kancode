@@ -18,6 +18,7 @@ import {
 } from '../../shared/tokenUsage.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 import type { EventLog } from './events.ts';
+import { formatAgentErrors } from './llmRetry.ts';
 
 export const AGENT_RULES = `You are running inside Kancode, an autonomous software delivery pipeline. You are implementing one kanban ticket in a fresh clone of the repository, on a dedicated branch, with no human watching in real time.
 
@@ -245,12 +246,24 @@ export async function runAgent(options: {
         turns: message.num_turns,
         costUsd: message.total_cost_usd,
       });
-      outcome.isError = message.subtype !== 'success' || message.is_error;
-      if (message.subtype === 'success') outcome.summary = message.result;
+      const errText = formatAgentErrors(
+        'errors' in message ? message.errors : undefined
+      );
+      if (message.subtype === 'success') {
+        outcome.summary = message.result;
+        outcome.isError = Boolean(message.is_error);
+        if (outcome.isError && !outcome.summary) outcome.summary = errText;
+      } else {
+        outcome.isError = true;
+        outcome.summary = errText || message.subtype;
+      }
       log.add(
         outcome.isError ? 'error' : 'result',
         outcome.isError
-          ? `Agentti pysähtyi: ${message.subtype}`
+          ? (outcome.summary || `Agentti pysähtyi: ${message.subtype}`).slice(
+              0,
+              500
+            )
           : 'Agentti valmis.'
       );
     }
