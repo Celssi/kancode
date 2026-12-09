@@ -8,6 +8,7 @@ import { installationOctokit, splitRepo } from './github.ts';
 import { enqueueOptionsForSplitPart } from './splitChainContext.ts';
 import { decideDeployState, finishDeploy, startDeploy } from './deploy.ts';
 import { notifyDeploy, notifyTicket } from './notify.ts';
+import { pickEventTicket } from './ticketMatch.ts';
 import { runnerDeploymentEnv } from './jobs.ts';
 import { deploymentRunnerExecutor, type Env } from './llm.ts';
 import {
@@ -573,12 +574,13 @@ export async function checkReviewConflicts(
   );
 }
 
-/** Finds the ticket whose PR has this number in a repository. */
-export async function ticketForPull(
+/** Tickets of the repository's projects that match a field. */
+async function repoTickets(
   db: Firestore,
   repoFullName: string,
-  prNumber: number
-): Promise<string | null> {
+  field: 'prNumber' | 'branch',
+  value: number | string
+): Promise<Ticket[]> {
   const projects = await db
     .collection('projects')
     .where('repoFullName', '==', repoFullName)
@@ -588,33 +590,35 @@ export async function ticketForPull(
       db
         .collection('tickets')
         .where('projectId', '==', project.id)
-        .where('prNumber', '==', prNumber)
-        .limit(1)
+        .where(field, '==', value)
         .get()
     )
   );
-  return matches.flatMap(snap => snap.docs)[0]?.id ?? null;
+  return matches.flatMap(snap => snap.docs.map(doc => docOf<Ticket>(doc)));
 }
 
-/** Finds the open ticket whose PR branch matches a push in a repository. */
+/**
+ * The ticket that owns a PR. A split parent carries its current part's PR
+ * number too; the part is the owner (see pickEventTicket).
+ */
+export async function ticketForPull(
+  db: Firestore,
+  repoFullName: string,
+  prNumber: number
+): Promise<string | null> {
+  const tickets = await repoTickets(db, repoFullName, 'prNumber', prNumber);
+  return pickEventTicket(tickets, prNumber);
+}
+
+/**
+ * The ticket whose PR branch matches an event in a repository. Split parts
+ * share a branch, so this returns null rather than guess between them.
+ */
 export async function ticketForBranch(
   db: Firestore,
   repoFullName: string,
   branch: string
 ): Promise<string | null> {
-  const projects = await db
-    .collection('projects')
-    .where('repoFullName', '==', repoFullName)
-    .get();
-  for (const project of projects.docs) {
-    const tickets = await db
-      .collection('tickets')
-      .where('projectId', '==', project.id)
-      .where('branch', '==', branch)
-      .limit(1)
-      .get();
-    const ticket = tickets.docs[0];
-    if (ticket) return ticket.id;
-  }
-  return null;
+  const tickets = await repoTickets(db, repoFullName, 'branch', branch);
+  return pickEventTicket(tickets);
 }

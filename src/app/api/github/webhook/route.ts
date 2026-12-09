@@ -42,7 +42,11 @@ async function onPullRequestClosed(
   repo: string,
   pr: NonNullable<Payload['pull_request']>
 ) {
-  const ticketId = await ticketForBranch(db, repo, pr.head.ref);
+  // By PR number first: split parts share one branch, so the branch alone
+  // could mark the next part done with the previous part's merge.
+  const ticketId =
+    (await ticketForPull(db, repo, pr.number)) ??
+    (await ticketForBranch(db, repo, pr.head.ref));
   if (!ticketId) return;
   const ticket = await db.collection('tickets').doc(ticketId).get();
   const status = ticket.get('status') as string;
