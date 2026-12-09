@@ -1,0 +1,16 @@
+<!-- Android notification badge: the board glyph in white on transparent.
+     Android paints the badge from its alpha channel only, so the full-colour
+     app icon (opaque square) shows as a white square. Render (black turns
+     transparent, luminance becomes alpha):
+     magick -background black -density 384 assets/brand/notification-badge.svg -resize 96x96 -colorspace gray -alpha copy -fill white -colorize 100 public/icons/badge-96x96.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="64 48 384 384">
+  <g fill="#fff">
+    <rect x="82" y="125" width="99" height="75" rx="16"/>
+    <rect x="82" y="217" width="99" height="55" rx="16"/>
+    <rect x="82" y="290" width="99" height="64" rx="16"/>
+    <rect x="207" y="125" width="97" height="64" rx="16"/>
+    <rect x="207" y="207" width="97" height="85" rx="16"/>
+    <rect x="331" y="125" width="98" height="105" rx="16"/>
+  </g>
+  <path d="M356 177 l20 20 l34 -38" fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

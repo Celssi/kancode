@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kancode-v2026-12-09T16-56-48-432Z';
+const CACHE_NAME = 'kancode-v2026-12-09T16-58-15-151Z';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -113,7 +113,8 @@ self.addEventListener('push', event => {
       body: message.body || '',
       tag: message.tag,
       icon: '/icons/icon-192x192.png',
-      badge: '/icons/icon-96x96.png',
+      // Monochrome: Android uses only the badge's alpha channel.
+      badge: '/icons/badge-96x96.png',
       data: { url: message.url || '/' },
     })
   );
