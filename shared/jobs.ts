@@ -36,6 +36,11 @@ function repoRoot(env: Env): string {
   return env.KANCODE_REPO_ROOT?.trim() || process.cwd();
 }
 
+/** Merges `.env.local` into deployment env (Next and long-lived dispatchers omit it). */
+export function runnerDeploymentEnv(base: Env = process.env): Env {
+  return { ...base, ...readDotEnvFile(repoRoot(base), base) };
+}
+
 /** `.env.local` for local worker spawns (Next dev does not load it into process.env). */
 export function readDotEnvFile(root: string, env: Env): Record<string, string> {
   const name = env.KANCODE_ENV_FILE?.trim() || '.env.local';
@@ -98,9 +103,8 @@ function startLocalRunnerJob(
   env: Env,
   spawnFn: SpawnRunner
 ): Promise<string | null> {
-  const root = repoRoot(env);
-  const fileEnv = readDotEnvFile(root, env);
-  const merged: Env = { ...process.env, ...env, ...fileEnv };
+  const merged = runnerDeploymentEnv(env);
+  const root = repoRoot(merged);
   const llm = resolveLlmConfig(null, merged);
   const childEnv: NodeJS.ProcessEnv = {
     ...merged,
@@ -108,7 +112,7 @@ function startLocalRunnerJob(
     ...llmEnvOverrides(llm, merged),
   };
   const nodeArgs = ['worker/src/index.ts'];
-  const envFile = env.KANCODE_ENV_FILE?.trim() || '.env.local';
+  const envFile = merged.KANCODE_ENV_FILE?.trim() || '.env.local';
   nodeArgs.unshift('--env-file', envFile);
 
   const options: SpawnOptions = {

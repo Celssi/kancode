@@ -1,14 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
-import { createRunnerStarter } from '../../shared/jobs.ts';
+import { createRunnerStarter, runnerDeploymentEnv } from '../../shared/jobs.ts';
 import { db } from './config.ts';
 
 const INTERVAL_MS = Number(process.env.KANCODE_DISPATCH_INTERVAL_MS) || 30_000;
 
-const startRunner = createRunnerStarter(process.env);
-
 async function tick() {
-  await dispatchQueuedRuns(db, startRunner).catch(error =>
+  const env = runnerDeploymentEnv(process.env);
+  await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch(error =>
     console.error('Dispatch failed', error)
   );
 }

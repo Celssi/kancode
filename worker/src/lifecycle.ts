@@ -1,7 +1,7 @@
 import type { DocumentReference } from 'firebase-admin/firestore';
 import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
 import { transitionTicket } from '../../shared/flow.ts';
-import { createRunnerStarter } from '../../shared/jobs.ts';
+import { createRunnerStarter, runnerDeploymentEnv } from '../../shared/jobs.ts';
 import type { Run, Ticket } from '../../shared/types.ts';
 import { RUN_ID, db } from './config.ts';
 import { EventLog } from './events.ts';
@@ -128,7 +128,8 @@ export async function releaseTicket(ctx: RunContext) {
         : undefined
     )
     .catch(error => console.error('Releasing the ticket failed', error));
-  await dispatchQueuedRuns(db, createRunnerStarter(process.env)).catch(error =>
+  const env = runnerDeploymentEnv(process.env);
+  await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch(error =>
     console.error('Dispatch failed', error)
   );
 }

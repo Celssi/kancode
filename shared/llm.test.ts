@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   applyLlmEnv,
+  deploymentLlmProvider,
   deploymentRunnerExecutor,
   maxConcurrentRuns,
   llmEnvOverrides,
@@ -83,6 +84,14 @@ test('deploymentRunnerExecutor', () => {
   assert.equal(
     deploymentRunnerExecutor({ KANCODE_RUNNER_EXECUTOR: 'local' }),
     'local'
+  );
+});
+
+test('deploymentLlmProvider defaults local to ollama', () => {
+  assert.equal(deploymentLlmProvider({}), 'anthropic');
+  assert.equal(
+    deploymentLlmProvider({ KANCODE_RUNNER_EXECUTOR: 'local' }),
+    'ollama'
   );
 });
 

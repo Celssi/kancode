@@ -34,7 +34,11 @@ function parseProvider(raw: string | undefined): LlmProvider | null {
 }
 
 export function deploymentLlmProvider(env: Env): LlmProvider {
-  return parseProvider(env.KANCODE_LLM_PROVIDER) ?? 'anthropic';
+  const explicit = parseProvider(env.KANCODE_LLM_PROVIDER);
+  if (explicit) return explicit;
+  // Local offline dev expects Ollama unless overridden explicitly.
+  if (deploymentRunnerExecutor(env) === 'local') return 'ollama';
+  return 'anthropic';
 }
 
 export function deploymentRunnerExecutor(env: Env): RunnerExecutor {
