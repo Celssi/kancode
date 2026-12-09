@@ -126,8 +126,10 @@ steps:
       - -c
       - |
         set -euo pipefail
-        url=$$(gcloud run services describe $_SERVICE_NAME --region=$_DEPLOY_REGION --format=json \
-          | python3 -c 'import json,sys; print(next(t["url"] for t in json.load(sys.stdin)["status"]["traffic"] if t.get("tag") == "candidate"))')
+        # The candidate tag's URL is the service URL with a tag prefix
+        # (cloud-sdk:slim has no python3 to read the traffic list).
+        base=$$(gcloud run services describe $_SERVICE_NAME --region=$_DEPLOY_REGION --format='value(status.url)')
+        url=$$(echo "$$base" | sed 's#^https://#https://candidate---#')
         for attempt in 1 2 3 4 5; do
           if curl -fsS -o /dev/null --max-time 20 "$$url/"; then
             gcloud run services update-traffic $_SERVICE_NAME --region=$_DEPLOY_REGION --to-latest --quiet
