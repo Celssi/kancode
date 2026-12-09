@@ -1,4 +1,4 @@
-import { resolveLlmConfig, type LlmDefaults } from '../../shared/llm.ts';
+import { resolveLlmConfig, type LlmSettings } from '../../shared/llm.ts';
 import type { Project } from '../../shared/types.ts';
 
 export interface AgentLimits {
@@ -26,19 +26,16 @@ function positive(value: unknown): number | null {
 }
 
 /**
- * The agent's model and limits: the project's settings, then the runner's
- * environment, then built-in defaults. A review model set in the
- * environment wins over the project's model. Pure.
+ * The agent's model (installation settings, see resolveLlmConfig) and
+ * limits: the project's settings, then the runner's environment, then
+ * built-in defaults. Pure.
  */
 export function agentLimits(
-  project: Pick<
-    Project,
-    'agentModel' | 'agentLlmProvider' | 'maxRunBudgetUsd' | 'maxTurns'
-  >,
+  project: Pick<Project, 'maxRunBudgetUsd' | 'maxTurns'>,
   env: Env,
-  defaults?: LlmDefaults | null
+  settings?: LlmSettings | null
 ): AgentLimits {
-  const llm = resolveLlmConfig(project, env, defaults);
+  const llm = resolveLlmConfig(env, settings);
   return {
     model: llm.model,
     reviewModel: llm.reviewModel,

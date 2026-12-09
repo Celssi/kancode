@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { Box, Button, HStack } from '@chakra-ui/react';
 import { LuPlus } from 'react-icons/lu';
 import type { AppSettings, Project } from '@shared/types';
-import { DefaultModelSelect } from '@/components/DefaultModelSelect';
 import { FilterControls, FilterRow } from '@/components/BoardFilter';
+import { RunnerTargetToggle } from '@/components/RunnerTargetToggle';
 import { ColorModeButton } from '@/components/ui/color-mode';
 import { ViewToggle, type HomeView } from '@/components/ViewToggle';
 import { type TicketFilter } from '@/lib/board';
@@ -81,7 +81,7 @@ export function HomePageHeader({
               onNewTicket={onNewTicket}
             />
           ) : null}
-          <DefaultModelSelect settings={appSettings} />
+          <RunnerTargetToggle settings={appSettings} />
           <ColorModeButton />
           {appMenu}
         </HStack>

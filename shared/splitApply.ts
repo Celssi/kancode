@@ -118,23 +118,17 @@ export async function createSplitChain(
   const firstPart = parts[0];
   if (!first || !firstPart) return { partIds, queuedRunId: null };
   const deploymentEnv = runnerDeploymentEnv(env);
-  const runId = await enqueueRun(
-    db,
-    first.id,
-    'implement',
-    {
-      riskApproved: true,
-      countsAttempt: false,
-      context: splitChainImplementContext(
-        parent,
-        firstPart,
-        1,
-        parts.length,
-        options.note
-      ),
-    },
-    env
-  );
+  const runId = await enqueueRun(db, first.id, 'implement', {
+    riskApproved: true,
+    countsAttempt: false,
+    context: splitChainImplementContext(
+      parent,
+      firstPart,
+      1,
+      parts.length,
+      options.note
+    ),
+  });
   await dispatchQueuedRuns(
     db,
     createRunnerStarter(deploymentEnv),

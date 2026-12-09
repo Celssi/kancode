@@ -9,9 +9,9 @@ import { enqueueOptionsForSplitPart } from './splitChainContext.ts';
 import { decideDeployState, finishDeploy, startDeploy } from './deploy.ts';
 import { notifyDeploy, notifyTicket } from './notify.ts';
 import { pickEventTicket } from './ticketMatch.ts';
-import { runnerDeploymentEnv } from './jobs.ts';
-import { deploymentRunnerExecutor, type Env } from './llm.ts';
+import { runTargetFor } from './llm.ts';
 import {
+  APP_SETTINGS_PATH,
   MAX_ATTEMPTS,
   runStillActive,
   type Project,
@@ -23,6 +23,7 @@ import {
   type Ticket,
   type TicketDeploy,
   type TicketRisk,
+  type AppSettings,
 } from './types.ts';
 
 type CommentAuthor = 'user' | 'agent' | 'system';
@@ -85,11 +86,7 @@ export async function ticketsById(
  * their blockers are done. Dispatch starts them (the caller, the runner
  * when it finishes, or the tick).
  */
-export async function queueUnblocked(
-  db: Firestore,
-  doneId: string,
-  env: Env = process.env as Env
-) {
+export async function queueUnblocked(db: Firestore, doneId: string) {
   const done = await db.collection('tickets').doc(doneId).get();
   if (!done.exists) return;
   const dependents = await db
@@ -112,13 +109,11 @@ export async function queueUnblocked(
       const splitExtras = project
         ? await enqueueOptionsForSplitPart(db, ticket, project)
         : {};
-      const runId = await enqueueRun(
-        db,
-        ticket.id,
-        'implement',
-        { restart: false, countsAttempt: true, ...splitExtras },
-        env
-      );
+      const runId = await enqueueRun(db, ticket.id, 'implement', {
+        restart: false,
+        countsAttempt: true,
+        ...splitExtras,
+      });
       if (runId) {
         await addComment(
           db,
@@ -142,6 +137,7 @@ export function nextAttempts(
 
 /**
  * Queues a new agent run for a ticket and moves the ticket to In progress.
+ * The run goes where the board's Lokaali / Pilvi toggle points right now.
  * Returns null when the ticket already has an active run.
  */
 export async function enqueueRun(
@@ -160,8 +156,7 @@ export async function enqueueRun(
     countsAttempt?: boolean;
     /** The owner approved the risk assessment; the runner skips it. */
     riskApproved?: boolean;
-  } = {},
-  env: Env = process.env as Env
+  } = {}
 ): Promise<string | null> {
   const {
     context = '',
@@ -171,9 +166,13 @@ export async function enqueueRun(
   } = options;
   const ticketRef = db.collection('tickets').doc(ticketId);
   const runRef = db.collection('runs').doc();
+  const settingsRef = db.doc(APP_SETTINGS_PATH);
   return db.runTransaction(async tx => {
     const now = Date.now();
-    const snap = await tx.get(ticketRef);
+    const [snap, settingsSnap] = await Promise.all([
+      tx.get(ticketRef),
+      tx.get(settingsRef),
+    ]);
     if (!snap.exists) throw new HttpError(404, 'Tikettiä ei löydy.');
     const ticket = docOf<Ticket>(snap);
     if (ticket.currentRunId) {
@@ -193,14 +192,14 @@ export async function enqueueRun(
         });
       }
     }
-    const deploymentEnv = runnerDeploymentEnv(env);
+    const settings = settingsSnap.data() as AppSettings | undefined;
     const run: Omit<Run, 'id'> = {
       ticketId,
       projectId: ticket.projectId,
       kind,
       priority: ticket.priority ?? 'normal',
       ...(riskApproved ? { riskApproved: true } : {}),
-      runnerExecutor: deploymentRunnerExecutor(deploymentEnv),
+      runnerExecutor: runTargetFor(settings),
       status: 'queued',
       phase: 'starting',
       context,

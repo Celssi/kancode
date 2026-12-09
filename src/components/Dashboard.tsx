@@ -4,6 +4,7 @@ import { Box, Center, Spinner } from '@chakra-ui/react';
 import type { AppSettings, Project } from '@shared/types';
 import { useNow } from '@/hooks/useNow';
 import { useDashboardData } from '@/hooks/useDashboardData';
+import { runTargetFor } from '@shared/llm';
 import { useDeployment } from '@/hooks/useDeployment';
 import { DashboardContent } from '@/components/DashboardContent';
 import { summarizeActiveRuns } from '@/lib/runHistory';
@@ -56,7 +57,9 @@ export function Dashboard({
             return ts > 0 ? ts : null;
           })()}
           liveNow={liveNow}
-          llmProvider={deployment?.llmProvider ?? null}
+          llmProvider={
+            runTargetFor(appSettings) === 'local' ? 'ollama' : 'anthropic'
+          }
           maxConcurrentRuns={deployment?.maxConcurrentRuns ?? 2}
           staleCount={data.staleCount}
           attentionSorted={data.attentionSorted}

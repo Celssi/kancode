@@ -75,10 +75,6 @@ export interface Project {
   mergePolicy: MergePolicy;
   /** Extra instructions for the agent in this repo. */
   agentNotes: string;
-  /** Model for the agent; null or missing = the runner's default. */
-  agentModel?: string | null;
-  /** LLM backend; null = deployment default (KANCODE_LLM_PROVIDER). */
-  agentLlmProvider?: LlmProvider | null;
   /** Spending limit for one run, reviews included; null = default. */
   maxRunBudgetUsd?: number | null;
   /** Turn limit for one agent conversation; null = default. */
@@ -90,16 +86,11 @@ export interface Project {
   createdAt: number;
 }
 
-/** Models offered in the project settings. */
+/** Cloud (Claude) models offered in the settings. */
 export const AGENT_MODELS = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5' },
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
-] as const;
-
-/** Suggested local (Ollama) models in project settings. */
-export const OLLAMA_MODEL_PRESETS = [
-  { id: 'qwen4-35b-a3b-ud-iq2-m:latest', label: 'Qwen4 35B UD-IQ2_M' },
 ] as const;
 
 export type Priority = 'low' | 'normal' | 'high';
@@ -366,23 +357,23 @@ export interface AppSettings {
   monthlyBudgetUsd: number | null;
   /** Set by dispatch: the monthly budget is used and runs are waiting. */
   budgetReached?: boolean;
-  /** Default LLM when a project leaves provider/model empty. */
-  defaultAgentLlmProvider?: LlmProvider | null;
-  defaultAgentModel?: string | null;
+  /** Where new and queued runs go (Lokaali / Pilvi); missing = cloud. */
+  runnerTarget?: 'cloud_run' | 'local';
+  /** Claude model for cloud runs; null = Opus. */
+  cloudModel?: string | null;
+  /** Ollama model for local runs; null = the runner's CLAUDE_MODEL. */
+  localModel?: string | null;
 }
 
-/** Presets for the board's default-model picker (`provider:modelId`). */
-export const DEFAULT_LLM_OPTIONS = [
-  ...AGENT_MODELS.map(m => ({
-    provider: 'anthropic' as const,
-    model: m.id,
-    label: m.label,
-  })),
-  ...OLLAMA_MODEL_PRESETS.map(m => ({
-    provider: 'ollama' as const,
-    model: m.id,
-    label: m.label,
-  })),
-] as const;
-
 export const APP_SETTINGS_PATH = 'settings/app';
+
+/** `runners/local`: written by the local dispatcher on every tick. */
+export interface LocalRunnerStatus {
+  heartbeatAt: number;
+  /** The runner's CLAUDE_MODEL: what an empty local model setting means. */
+  defaultModel: string | null;
+  /** Models installed in the local Ollama. */
+  models: string[];
+}
+
+export const LOCAL_RUNNER_PATH = 'runners/local';

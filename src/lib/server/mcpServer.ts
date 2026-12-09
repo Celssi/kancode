@@ -186,10 +186,6 @@ export function kancodeMcpServer(db: Firestore): McpServer {
           title,
           description,
           repo: data.repoFullName,
-          project: {
-            agentModel: data.agentModel,
-            agentLlmProvider: data.agentLlmProvider,
-          },
         });
         return formatDraft(refined);
       })
@@ -266,10 +262,6 @@ export function kancodeMcpServer(db: Firestore): McpServer {
           title: ticket.title,
           description: ticket.description,
           repo: project.repoFullName,
-          project: {
-            agentModel: project.agentModel,
-            agentLlmProvider: project.agentLlmProvider,
-          },
         });
         return formatDrafts(drafts);
       })

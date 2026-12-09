@@ -50,21 +50,18 @@ export async function tryRequeueAfterOllamaFlake(
   ].join('\n\n');
   const runId =
     ctx.run.kind === 'resume'
-      ? await enqueueRun(
-          db,
-          ticket.id,
-          'resume',
-          { restart: false, countsAttempt: false, context },
-          env
-        )
+      ? await enqueueRun(db, ticket.id, 'resume', {
+          restart: false,
+          countsAttempt: false,
+          context,
+        })
       : await enqueueRun(
           db,
           ticket.id,
           'implement',
           continuationEnqueueOptions(ticket, context, {
             priorRunRiskApproved: ctx.run.riskApproved,
-          }),
-          env
+          })
         );
 
   if (!runId) return false;

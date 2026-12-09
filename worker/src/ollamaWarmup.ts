@@ -2,6 +2,7 @@ import {
   deploymentLlmProvider,
   resolveLlmConfig,
   type Env,
+  type LlmSettings,
 } from '../../shared/llm.ts';
 import {
   MIN_OLLAMA_CONTEXT,
@@ -38,9 +39,9 @@ export function loadedContextLength(ps: unknown, model: string): number | null {
 export function createOllamaWarmer(env: Env) {
   let warnedContext = false;
   let unsupported = false;
-  return async function warm(): Promise<void> {
+  return async function warm(settings?: LlmSettings | null): Promise<void> {
     if (unsupported || deploymentLlmProvider(env) !== 'ollama') return;
-    const llm = resolveLlmConfig(null, env);
+    const llm = resolveLlmConfig(env, settings);
     const base = (llm.anthropicBaseUrl ?? '').replace(/\/+$/, '');
     if (!base) return;
     try {

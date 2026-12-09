@@ -20,8 +20,10 @@ import { db } from '@/lib/firebase';
 import type { ActiveRun } from '@/lib/queue';
 import {
   APP_SETTINGS_PATH,
+  LOCAL_RUNNER_PATH,
   newTicket,
   type AppSettings,
+  type LocalRunnerStatus,
   type Project,
   type Run,
   type RunEvent,
@@ -194,6 +196,22 @@ export function useAppSettings(): AppSettings {
   return settings;
 }
 
+/** `runners/local`, live; null until the local dispatcher has written it. */
+export function useLocalRunner(): LocalRunnerStatus | null {
+  const [status, setStatus] = useState<LocalRunnerStatus | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, LOCAL_RUNNER_PATH),
+        snap =>
+          setStatus((snap.data() as LocalRunnerStatus | undefined) ?? null),
+        error => console.error('Listening local runner failed', error)
+      ),
+    []
+  );
+  return status;
+}
+
 export function useRunEvents(runId: string | null) {
   return useCollection<RunEvent>(
     runId
@@ -258,8 +276,6 @@ export async function updateProject(
       | 'testCommands'
       | 'mergePolicy'
       | 'agentNotes'
-      | 'agentModel'
-      | 'agentLlmProvider'
       | 'maxRunBudgetUsd'
       | 'maxTurns'
       | 'riskThreshold'

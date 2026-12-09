@@ -7,21 +7,22 @@ import {
   dispatchClaimsRun,
   maxConcurrentRuns,
   llmEnvOverrides,
-  projectLlmProvider,
+  localRunnerOnline,
   requiresAnthropicApiKey,
   resolveLlmConfig,
+  runTargetFor,
 } from './llm.ts';
 
 describe('resolveLlmConfig', () => {
-  test('defaults to anthropic cloud', () => {
-    const config = resolveLlmConfig(null, {});
+  test('defaults to anthropic cloud with Opus', () => {
+    const config = resolveLlmConfig({});
     assert.equal(config.provider, 'anthropic');
     assert.equal(config.model, 'claude-opus-5-5');
     assert.equal(requiresAnthropicApiKey(config), true);
   });
 
   test('ollama deployment env', () => {
-    const config = resolveLlmConfig(null, {
+    const config = resolveLlmConfig({
       KANCODE_LLM_PROVIDER: 'ollama',
       CLAUDE_MODEL: 'qwen4:latest',
       ANTHROPIC_BASE_URL: 'http://127.0.0.1:11434',
@@ -38,46 +39,43 @@ describe('resolveLlmConfig', () => {
     });
   });
 
-  test('project overrides provider and model', () => {
+  test('cloud model setting picks the Claude model', () => {
     const config = resolveLlmConfig(
-      {
-        agentLlmProvider: 'ollama',
-        agentModel: 'custom-model',
-      },
-      { KANCODE_LLM_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk' }
+      { CLAUDE_MODEL: 'ignored-in-cloud' },
+      { cloudModel: 'claude-sonnet-5-5', localModel: 'qwen:latest' }
     );
-    assert.equal(config.provider, 'ollama');
-    assert.equal(config.model, 'custom-model');
+    assert.equal(config.provider, 'anthropic');
+    assert.equal(config.model, 'claude-sonnet-5-5');
+  });
+
+  test('local model setting wins over the runner env', () => {
+    const settings = { cloudModel: 'claude-haiku-5-5', localModel: 'qwen:x' };
+    const local = { KANCODE_RUNNER_EXECUTOR: 'local', CLAUDE_MODEL: 'env' };
+    assert.equal(resolveLlmConfig(local, settings).model, 'qwen:x');
+    assert.equal(resolveLlmConfig(local, { localModel: null }).model, 'env');
   });
 
   test('review model from env', () => {
     const config = resolveLlmConfig(
-      { agentModel: 'claude-sonnet-5-5', agentLlmProvider: null },
-      { CLAUDE_REVIEW_MODEL: 'claude-haiku-5-5' }
+      { CLAUDE_REVIEW_MODEL: 'claude-haiku-5-5' },
+      { cloudModel: 'claude-sonnet-5-5' }
     );
     assert.equal(config.model, 'claude-sonnet-5-5');
     assert.equal(config.reviewModel, 'claude-haiku-5-5');
   });
-
-  test('installation defaults between project and env', () => {
-    const config = resolveLlmConfig(
-      { agentModel: null, agentLlmProvider: null },
-      { CLAUDE_MODEL: 'env-model', KANCODE_LLM_PROVIDER: 'anthropic' },
-      {
-        defaultAgentModel: 'claude-haiku-5-5',
-        defaultAgentLlmProvider: 'anthropic',
-      }
-    );
-    assert.equal(config.model, 'claude-haiku-5-5');
-    assert.equal(config.provider, 'anthropic');
-  });
 });
 
-test('projectLlmProvider uses deployment when unset', () => {
-  assert.equal(
-    projectLlmProvider({}, { KANCODE_LLM_PROVIDER: 'ollama' }),
-    'ollama'
-  );
+test('runTargetFor defaults to cloud', () => {
+  assert.equal(runTargetFor(null), 'cloud_run');
+  assert.equal(runTargetFor({}), 'cloud_run');
+  assert.equal(runTargetFor({ runnerTarget: 'local' }), 'local');
+});
+
+test('localRunnerOnline needs a fresh heartbeat', () => {
+  const now = 1_000_000;
+  assert.equal(localRunnerOnline(null, now), false);
+  assert.equal(localRunnerOnline({ heartbeatAt: now - 10_000 }, now), true);
+  assert.equal(localRunnerOnline({ heartbeatAt: now - 61_000 }, now), false);
 });
 
 test('deploymentRunnerExecutor', () => {
@@ -110,7 +108,7 @@ test('dispatchClaimsRun separates local and cloud queue', () => {
 test('applyLlmEnv mutates target', () => {
   const target: Record<string, string | undefined> = {};
   applyLlmEnv(
-    resolveLlmConfig(null, {
+    resolveLlmConfig({
       KANCODE_LLM_PROVIDER: 'ollama',
       ANTHROPIC_BASE_URL: 'http://localhost:11434',
     }),

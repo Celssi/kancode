@@ -195,7 +195,7 @@ function startLocalRunnerJob(
 ): Promise<string | null> {
   const merged = runnerDeploymentEnv(env);
   const root = repoRoot(merged);
-  const llm = resolveLlmConfig(null, merged);
+  const llm = resolveLlmConfig(merged);
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
     ...merged,

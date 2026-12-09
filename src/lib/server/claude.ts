@@ -4,8 +4,7 @@ import { z } from 'zod';
 import {
   requiresAnthropicApiKey,
   resolveLlmConfig,
-  type LlmDefaults,
-  type LlmProject,
+  type LlmSettings,
   type ResolvedLlmConfig,
 } from '@shared/llm';
 import { APP_SETTINGS_PATH, type AppSettings } from '@shared/types';
@@ -94,21 +93,19 @@ function createAnthropic(config: ResolvedLlmConfig): Anthropic {
   return new Anthropic(options);
 }
 
-async function loadLlmDefaults(): Promise<LlmDefaults | null> {
+async function loadLlmSettings(): Promise<LlmSettings | null> {
   const snap = await adminDb().doc(APP_SETTINGS_PATH).get();
   if (!snap.exists) return null;
   const data = snap.data() as AppSettings;
-  return {
-    defaultAgentModel: data.defaultAgentModel ?? null,
-    defaultAgentLlmProvider: data.defaultAgentLlmProvider ?? null,
-  };
+  return { cloudModel: data.cloudModel, localModel: data.localModel };
 }
 
-async function llmForTicket(
-  project?: LlmProject | null,
-  env: Record<string, string | undefined> = process.env
-): Promise<ResolvedLlmConfig> {
-  return resolveLlmConfig(project ?? null, env, await loadLlmDefaults());
+/**
+ * This web instance's own backend with the model from the settings. It does
+ * not follow the Lokaali / Pilvi toggle: the cloud web cannot reach Ollama.
+ */
+async function llmForTicket(): Promise<ResolvedLlmConfig> {
+  return resolveLlmConfig(process.env, await loadLlmSettings());
 }
 
 const REFINE_SYSTEM = `Olet kokenut tuoteomistaja ja ohjelmistoarkkitehti. Muotoilet kanban-tiketin niin, että tekoälyagentti voi toteuttaa sen itsenäisesti alusta loppuun.
@@ -136,9 +133,8 @@ export async function splitTicket(input: {
   title: string;
   description: string;
   repo: string;
-  project?: LlmProject | null;
 }): Promise<z.infer<typeof Refined>[]> {
-  const llm = await llmForTicket(input.project);
+  const llm = await llmForTicket();
   const client = createAnthropic(llm);
   const parsed = await parseStructured(client, llm, {
     system: SPLIT_SYSTEM,
@@ -158,9 +154,8 @@ export async function refineTicket(input: {
   title: string;
   description: string;
   repo: string;
-  project?: LlmProject | null;
 }): Promise<z.infer<typeof Refined>> {
-  const llm = await llmForTicket(input.project);
+  const llm = await llmForTicket();
   const client = createAnthropic(llm);
   const parsed = await parseStructured(client, llm, {
     system: REFINE_SYSTEM,

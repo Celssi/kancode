@@ -84,13 +84,7 @@ export const POST = route<{ id: string }, z.infer<typeof Body>>(
         .map(t => `- ${t.title}`)
         .join('\n')}`
     );
-    const runId = await enqueueRun(
-      db,
-      refs[0]!.id,
-      'implement',
-      {},
-      process.env
-    );
+    const runId = await enqueueRun(db, refs[0]!.id, 'implement');
     await dispatch();
     return { ids: refs.map(ref => ref.id), queuedRunId: runId };
   }

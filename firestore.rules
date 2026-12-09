@@ -59,6 +59,11 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    // Written by the local dispatcher: heartbeat and its Ollama models.
+    match /runners/{runnerId} {
+      allow read: if signedIn();
+    }
+
     // API keys (hashed): only the server reads or writes them.
     match /apiTokens/{tokenId} {
       allow read, write: if false;

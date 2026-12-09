@@ -1,10 +1,8 @@
-import type { AppSettings, LlmProvider, Project } from './types.ts';
+import type { AppSettings, LlmProvider, LocalRunnerStatus } from './types.ts';
 import { MAX_CONCURRENT_RUNS } from './types.ts';
 
-export type LlmDefaults = Pick<
-  AppSettings,
-  'defaultAgentModel' | 'defaultAgentLlmProvider'
->;
+/** The installation's model choices, one per backend. */
+export type LlmSettings = Pick<AppSettings, 'cloudModel' | 'localModel'>;
 
 export type { LlmProvider } from './types.ts';
 export { LLM_PROVIDERS } from './types.ts';
@@ -25,8 +23,6 @@ export interface ResolvedLlmConfig {
   anthropicApiKey: string;
   anthropicAuthToken: string | undefined;
 }
-
-export type LlmProject = Pick<Project, 'agentModel' | 'agentLlmProvider'>;
 
 function parseProvider(raw: string | undefined): LlmProvider | null {
   if (raw === 'anthropic' || raw === 'ollama') return raw;
@@ -70,33 +66,42 @@ export function maxConcurrentRuns(env: Env): number {
   return MAX_CONCURRENT_RUNS;
 }
 
-/** Provider: project, then installation default, then deployment env. Pure. */
-export function projectLlmProvider(
-  project: LlmProject | null | undefined,
-  env: Env,
-  defaults?: LlmDefaults | null
-): LlmProvider {
-  const override =
-    project?.agentLlmProvider ?? defaults?.defaultAgentLlmProvider;
-  if (override) return override;
-  return deploymentLlmProvider(env);
+/** Where new runs go: the board's Lokaali / Pilvi toggle. Pure. */
+export function runTargetFor(
+  settings: Pick<AppSettings, 'runnerTarget'> | null | undefined
+): RunnerExecutor {
+  return settings?.runnerTarget === 'local' ? 'local' : 'cloud_run';
+}
+
+/** The local dispatcher writes a heartbeat every tick (10 s by default). */
+export const LOCAL_RUNNER_ONLINE_MS = 60_000;
+
+/** True while the local dispatcher's heartbeat is fresh. Pure. */
+export function localRunnerOnline(
+  status: Pick<LocalRunnerStatus, 'heartbeatAt'> | null | undefined,
+  now: number
+): boolean {
+  if (!status || typeof status.heartbeatAt !== 'number') return false;
+  return now - status.heartbeatAt < LOCAL_RUNNER_ONLINE_MS;
 }
 
 /**
- * Resolved LLM settings for agent runs and server-side Claude calls.
- * reviewModel follows CLAUDE_REVIEW_MODEL when set, else implementation model.
+ * Resolved LLM settings for agent runs and server-side Claude calls. The
+ * deployment decides the backend; the installation settings pick its model:
+ * Claude (cloud) defaults to Opus, Ollama (local) to the runner's
+ * CLAUDE_MODEL. reviewModel follows CLAUDE_REVIEW_MODEL when set. Pure.
  */
 export function resolveLlmConfig(
-  project: LlmProject | null | undefined,
   env: Env,
-  defaults?: LlmDefaults | null
+  settings?: LlmSettings | null
 ): ResolvedLlmConfig {
-  const provider = projectLlmProvider(project, env, defaults);
+  const provider = deploymentLlmProvider(env);
   const model =
-    project?.agentModel?.trim() ||
-    defaults?.defaultAgentModel?.trim() ||
-    env.CLAUDE_MODEL?.trim() ||
-    DEFAULT_ANTHROPIC_MODEL;
+    provider === 'ollama'
+      ? settings?.localModel?.trim() ||
+        env.CLAUDE_MODEL?.trim() ||
+        DEFAULT_ANTHROPIC_MODEL
+      : settings?.cloudModel?.trim() || DEFAULT_ANTHROPIC_MODEL;
   const reviewModel = env.CLAUDE_REVIEW_MODEL?.trim() || model;
 
   if (provider === 'ollama') {

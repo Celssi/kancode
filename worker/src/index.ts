@@ -440,7 +440,7 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
       : run;
   const appSettings = (await db.doc(APP_SETTINGS_PATH).get()).data() as
     AppSettings | undefined;
-  const llm = resolveLlmConfig(project, process.env, appSettings);
+  const llm = resolveLlmConfig(process.env, appSettings);
   applyLlmEnv(llm, process.env);
   log.add('status', `LLM: ${llm.provider} (${llm.model})`);
 

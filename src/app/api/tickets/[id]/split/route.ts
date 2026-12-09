@@ -15,10 +15,6 @@ export const POST = route<{ id: string }>({}, async ({ params }) => {
       title: ticket.title,
       description: ticket.description,
       repo: project.repoFullName,
-      project: {
-        agentModel: project.agentModel,
-        agentLlmProvider: project.agentLlmProvider,
-      },
     });
     return { tickets };
   } catch (error) {

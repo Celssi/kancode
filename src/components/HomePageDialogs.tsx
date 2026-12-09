@@ -3,6 +3,7 @@
 import type { AppSettings, Project, Ticket } from '@shared/types';
 import { ApiTokensDialog } from '@/components/ApiTokensDialog';
 import { ConnectRepoDialog } from '@/components/ConnectRepoDialog';
+import { ModelSettingsDialog } from '@/components/ModelSettingsDialog';
 import { NewTicketDialog } from '@/components/NewTicketDialog';
 import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { QueueDialog } from '@/components/QueueDialog';
@@ -22,6 +23,7 @@ export function HomePageDialogs({
   stats,
   queue,
   tokens,
+  models,
   selectProject,
   openTicketById,
 }: {
@@ -39,6 +41,7 @@ export function HomePageDialogs({
   stats: DialogState;
   queue: DialogState;
   tokens: DialogState;
+  models: DialogState;
   selectProject: (id: string) => void;
   openTicketById: (id: string | null) => void;
 }) {
@@ -96,6 +99,14 @@ export function HomePageDialogs({
           key={`tokens:${tokens.key}`}
           open={tokens.open}
           onClose={tokens.hide}
+        />
+      ) : null}
+      {models.open ? (
+        <ModelSettingsDialog
+          key={`models:${models.key}`}
+          open={models.open}
+          onClose={models.hide}
+          settings={appSettings}
         />
       ) : null}
       <ProjectSettingsDialog

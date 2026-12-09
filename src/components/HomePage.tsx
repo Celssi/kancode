@@ -20,6 +20,7 @@ import {
 } from '@chakra-ui/react';
 import {
   LuChartColumn,
+  LuCpu,
   LuKeyRound,
   LuListOrdered,
   LuEllipsisVertical,
@@ -234,6 +235,7 @@ function AppMenu({
   onQueue,
   onStats,
   onTokens,
+  onModels,
   onSignOut,
 }: {
   onConnect: () => void;
@@ -242,6 +244,7 @@ function AppMenu({
   onQueue: () => void;
   onStats: () => void;
   onTokens: () => void;
+  onModels: () => void;
   onSignOut: () => void;
 }) {
   return (
@@ -262,6 +265,9 @@ function AppMenu({
                 <LuSettings /> Projektin asetukset
               </Menu.Item>
             ) : null}
+            <Menu.Item value="models" onClick={onModels}>
+              <LuCpu /> Mallit
+            </Menu.Item>
             <Menu.Item value="queue" onClick={onQueue}>
               <LuListOrdered /> Jono
             </Menu.Item>
@@ -378,6 +384,7 @@ export default function HomePage() {
   const stats = useDialog();
   const queue = useDialog();
   const tokens = useDialog();
+  const models = useDialog();
   const appSettings = useAppSettings();
   const { view, selectView } = useHomeView();
 
@@ -433,6 +440,7 @@ export default function HomePage() {
             onQueue={queue.show}
             onStats={stats.show}
             onTokens={tokens.show}
+            onModels={models.show}
             onSignOut={() => void signOut()}
           />
         }
@@ -475,6 +483,7 @@ export default function HomePage() {
         stats={stats}
         queue={queue}
         tokens={tokens}
+        models={models}
         selectProject={selectProject}
         openTicketById={openTicketById}
       />

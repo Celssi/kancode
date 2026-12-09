@@ -13,6 +13,7 @@ test('agentLimits falls back from project to environment to defaults', () => {
   const fromEnv = agentLimits(
     {},
     {
+      KANCODE_RUNNER_EXECUTOR: 'local',
       CLAUDE_MODEL: 'env-model',
       MAX_RUN_BUDGET_USD: '8',
       MAX_RUN_TURNS: '90',
@@ -24,8 +25,9 @@ test('agentLimits falls back from project to environment to defaults', () => {
   assert.equal(fromEnv.maxTurns, 90);
 
   const fromProject = agentLimits(
-    { agentModel: 'claude-sonnet-5-5', maxRunBudgetUsd: 3, maxTurns: 40 },
-    { CLAUDE_MODEL: 'env-model', CLAUDE_REVIEW_MODEL: 'reviewer' }
+    { maxRunBudgetUsd: 3, maxTurns: 40 },
+    { CLAUDE_REVIEW_MODEL: 'reviewer' },
+    { cloudModel: 'claude-sonnet-5-5' }
   );
   assert.equal(fromProject.model, 'claude-sonnet-5-5');
   assert.equal(fromProject.reviewModel, 'reviewer');
@@ -35,17 +37,18 @@ test('agentLimits falls back from project to environment to defaults', () => {
 
 test('agentLimits ignores zero, negative and broken numbers', () => {
   const limits = agentLimits(
-    { agentModel: null, maxRunBudgetUsd: 0, maxTurns: -5 },
+    { maxRunBudgetUsd: 0, maxTurns: -5 },
     { MAX_RUN_BUDGET_USD: 'abc' }
   );
   assert.equal(limits.runBudgetUsd, 20);
   assert.equal(limits.maxTurns, 250);
 });
 
-test('ollama provider from project', () => {
+test('local runner uses the local model setting', () => {
   const limits = agentLimits(
-    { agentLlmProvider: 'ollama', agentModel: 'qwen:latest' },
-    { KANCODE_LLM_PROVIDER: 'anthropic' }
+    {},
+    { KANCODE_RUNNER_EXECUTOR: 'local', CLAUDE_MODEL: 'env' },
+    { localModel: 'qwen:latest' }
   );
   assert.equal(limits.llm.provider, 'ollama');
   assert.equal(limits.model, 'qwen:latest');
