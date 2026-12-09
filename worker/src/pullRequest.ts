@@ -1,5 +1,6 @@
 import { errorMessage } from '../../shared/errors.ts';
-import { installationOctokit, splitRepo } from '../../shared/github.ts';
+import { splitRepo } from '../../shared/github.ts';
+import { repoOctokit } from './githubAccess.ts';
 import {
   isPullFollowUp,
   type Project,
@@ -9,7 +10,7 @@ import {
 import { APP_URL } from './config.ts';
 import type { EventLog } from './events.ts';
 
-type Octokit = ReturnType<typeof installationOctokit>;
+type Octokit = Awaited<ReturnType<typeof repoOctokit>>;
 export interface PullRef {
   number: number;
   html_url: string;
@@ -74,7 +75,7 @@ export async function publishPullRequest(options: {
   const { project, ticket, branch } = options;
   const title = options.prTitle?.trim() || ticket.title;
   const { owner, repo } = splitRepo(project.repoFullName);
-  const octokit = installationOctokit(project.installationId);
+  const octokit = await repoOctokit();
   const body = `${options.summary || ticket.title}\n\n---\nKancode-tiketti: ${APP_URL}/?ticket=${ticket.id}`;
 
   let pull = await openPull(octokit, owner, repo, branch, ticket.prNumber);
@@ -118,8 +119,15 @@ export async function postPullComment(
   log: EventLog
 ): Promise<void> {
   const { owner, repo } = splitRepo(project.repoFullName);
-  await installationOctokit(project.installationId)
-    .issues.createComment({ owner, repo, issue_number: pullNumber, body })
+  await repoOctokit()
+    .then(octokit =>
+      octokit.issues.createComment({
+        owner,
+        repo,
+        issue_number: pullNumber,
+        body,
+      })
+    )
     .catch(error =>
       log.add(
         'error',
@@ -136,14 +144,16 @@ export async function postReview(
   log: EventLog
 ): Promise<void> {
   const { owner, repo } = splitRepo(project.repoFullName);
-  await installationOctokit(project.installationId)
-    .pulls.createReview({
-      owner,
-      repo,
-      pull_number: pullNumber,
-      event: 'COMMENT',
-      body: reviewText,
-    })
+  await repoOctokit()
+    .then(octokit =>
+      octokit.pulls.createReview({
+        owner,
+        repo,
+        pull_number: pullNumber,
+        event: 'COMMENT',
+        body: reviewText,
+      })
+    )
     .catch(error =>
       log.add(
         'error',

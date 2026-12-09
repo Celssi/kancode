@@ -1,5 +1,6 @@
 import { createAppAuth } from '@octokit/auth-app';
 import { Octokit } from '@octokit/rest';
+import type { TokenGrant, TokenRequest } from './runnerAuth.ts';
 
 /** GitHub App credentials, read from the environment. */
 export function appCredentials() {
@@ -27,13 +28,25 @@ export function installationOctokit(installationId: number): Octokit {
   });
 }
 
-/** A short-lived token for git over HTTPS in one installation. */
-export async function installationToken(
-  installationId: number
-): Promise<string> {
-  const auth = createAppAuth({ ...appCredentials(), installationId });
-  const result = await auth({ type: 'installation' });
-  return result.token;
+/**
+ * A one-hour installation token limited to some repositories of one
+ * installation and to the given permissions. Only the web app calls this;
+ * the runner gets these through `/api/runner/token`.
+ */
+export async function scopedInstallationToken(
+  request: TokenRequest
+): Promise<TokenGrant> {
+  const { data } = await appOctokit().apps.createInstallationAccessToken({
+    installation_id: request.installationId,
+    repositories: request.repositories.map(name => splitRepo(name).repo),
+    permissions: request.permissions,
+  });
+  return { token: data.token, expiresAt: Date.parse(data.expires_at) };
+}
+
+/** Octokit authenticated with a token the runner was handed. */
+export function tokenOctokit(token: string): Octokit {
+  return new Octokit({ auth: token });
 }
 
 export function splitRepo(fullName: string): { owner: string; repo: string } {

@@ -309,6 +309,8 @@ export interface Run {
   executionName: string | null;
   /** Set at enqueue; only that deployment's dispatcher may claim the run. */
   runnerExecutor?: 'cloud_run' | 'local';
+  /** sha256 of the execution's secret for GitHub tokens (`runnerAuth.ts`). */
+  runnerSecretHash?: string | null;
   startedAt: number;
   finishedAt: number | null;
   /** Last push of live cost/token totals (dashboard). */
