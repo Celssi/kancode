@@ -24,7 +24,7 @@ Paikallinen palvelin käyttää Firestorea, Cloud Storagea ja application defaul
 | LLM               | `KANCODE_LLM_PROVIDER=anthropic`             | `ollama` (+ Ollama ≥0.40)      |
 | Firebase / GitHub | pilvi                                        | sama pilvi (ei emulaattoreita) |
 
-Pilvessä agenttiajot käynnistyy Cloud Run Job `kancode-runner`. Paikallisesti sama UI ja Firestore, mutta runner on koneellasi ja LLM on Ollama (Claude Agent SDK ohjataan `ANTHROPIC_BASE_URL`-osoitteeseen). Aseta `.env.local` kuten `.env.example` kommentit. Käynnistä dev ja halutessasi taustalle `npm run runner:local` (kuuntelee jonoa; tiketin käynnistys dispatchaa myös suoraan).
+Pilvessä agenttiajot käynnistyy Cloud Run Job `kancode-runner`. Paikallisesti sama UI ja Firestore, mutta runner on koneellasi ja LLM on Ollama (Claude Agent SDK ohjataan `ANTHROPIC_BASE_URL`-osoitteeseen). Aseta `.env.local` kuten `.env.example` kommentit. Käynnistä dev ja halutessasi taustalle `npm run runner:local`, tai molemmat yhdellä komennolla `npm run dev:local` (runner kuuntelee jonoa; tiketin käynnistys dispatchaa myös suoraan).
 
 ```bash
 # Yksi ajo käsin (debug)

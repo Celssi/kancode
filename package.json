@@ -21,7 +21,8 @@
     "sync-firestore-rules": "node scripts/sync-firestore-rules.js",
     "update-cache": "node scripts/update-cache-version.js kancode",
     "generate:pwa": "python3 scripts/generate-icons.py",
-    "prepare": "[ ! -f scripts/install-git-hooks.js ] || node scripts/install-git-hooks.js"
+    "prepare": "[ ! -f scripts/install-git-hooks.js ] || node scripts/install-git-hooks.js",
+    "dev:local": "concurrently -k -n web,runner -c blue,magenta \"npm:dev\" \"npm:runner:local\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -56,6 +57,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "concurrently": "^10.1.0",
     "oxlint": "^1.93.0",
     "prettier": "^3.9.10",
     "react-doctor": "0.9.23"
