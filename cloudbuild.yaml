@@ -14,8 +14,18 @@ steps:
         npm ci --no-audit --no-fund
         (cd worker && npm ci --no-audit --no-fund)
         npm run check
+        # The committed rules must allow the same emails as the deployed app.
+        # (Cloud Build sources have no .git, so compare against a copy.)
+        cp firestore.rules /tmp/firestore.rules.committed
+        node scripts/sync-firestore-rules.js
+        cmp -s firestore.rules /tmp/firestore.rules.committed || {
+          echo 'firestore.rules ei vastaa KANCODE_ALLOWED_EMAILS-salaisuutta: aja npm run sync-firestore-rules ja deployaa säännöt.'
+          exit 1
+        }
     id: Check
     waitFor: ['-']
+    secretEnv:
+      - NEXT_PUBLIC_ALLOWED_EMAILS
   - name: gcr.io/cloud-builders/docker
     entrypoint: bash
     args:
@@ -82,6 +92,9 @@ steps:
       - '--task-timeout=3600s'
       - '--cpu=4'
       - '--memory=8Gi'
+      # Least privilege (scripts/setup-service-accounts.sh): the agent can
+      # reach this account's token through the metadata server.
+      - '--service-account=kancode-runner@$_AR_PROJECT_ID.iam.gserviceaccount.com'
       - '--quiet'
       - '--set-env-vars=FIREBASE_PROJECT_ID=kancode-celssi,RUNNER_PROJECT_ID=$_AR_PROJECT_ID,RUNNER_REGION=$_DEPLOY_REGION,RUNNER_JOB=$_JOB_NAME,APP_URL=https://kancode.celssi.fi'
       - '--set-secrets=ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest,GITHUB_APP_ID=KANCODE_GITHUB_APP_ID:latest,GITHUB_APP_PRIVATE_KEY=KANCODE_GITHUB_APP_PRIVATE_KEY:latest,VAPID_PUBLIC_KEY=KANCODE_VAPID_PUBLIC_KEY:latest,VAPID_PRIVATE_KEY=KANCODE_VAPID_PRIVATE_KEY:latest'
@@ -98,11 +111,34 @@ steps:
       - '--region=$_DEPLOY_REGION'
       - '--port=3000'
       - '--allow-unauthenticated'
+      - '--service-account=kancode-web@$_AR_PROJECT_ID.iam.gserviceaccount.com'
+      # The new revision gets traffic only after the smoke test below.
+      - '--no-traffic'
+      - '--tag=candidate'
       - '--quiet'
       - '--set-env-vars=RUNNER_PROJECT_ID=$_AR_PROJECT_ID,RUNNER_REGION=$_DEPLOY_REGION,RUNNER_JOB=$_JOB_NAME,APP_URL=https://kancode.celssi.fi'
       - '--set-secrets=NEXT_PUBLIC_FIREBASE_API_KEY=KANCODE_FIREBASE_API_KEY:latest,NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=KANCODE_FIREBASE_AUTH_DOMAIN:latest,NEXT_PUBLIC_FIREBASE_PROJECT_ID=KANCODE_FIREBASE_PROJECT_ID:latest,NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=KANCODE_FIREBASE_STORAGE_BUCKET:latest,NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=KANCODE_FIREBASE_MESSAGING_SENDER_ID:latest,NEXT_PUBLIC_FIREBASE_APP_ID=KANCODE_FIREBASE_APP_ID:latest,NEXT_PUBLIC_ALLOWED_EMAILS=KANCODE_ALLOWED_EMAILS:latest,ANTHROPIC_API_KEY=AUTO_DM_ANTHROPIC_API_KEY:latest,GITHUB_APP_ID=KANCODE_GITHUB_APP_ID:latest,GITHUB_APP_PRIVATE_KEY=KANCODE_GITHUB_APP_PRIVATE_KEY:latest,GITHUB_APP_SLUG=KANCODE_GITHUB_APP_SLUG:latest,GITHUB_WEBHOOK_SECRET=KANCODE_GITHUB_WEBHOOK_SECRET:latest,VAPID_PUBLIC_KEY=KANCODE_VAPID_PUBLIC_KEY:latest,VAPID_PRIVATE_KEY=KANCODE_VAPID_PRIVATE_KEY:latest'
     id: DeployWeb
     waitFor: ['PushWeb', 'DeployRunner']
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        url=$$(gcloud run services describe $_SERVICE_NAME --region=$_DEPLOY_REGION --format=json \
+          | python3 -c 'import json,sys; print(next(t["url"] for t in json.load(sys.stdin)["status"]["traffic"] if t.get("tag") == "candidate"))')
+        for attempt in 1 2 3 4 5; do
+          if curl -fsS -o /dev/null --max-time 20 "$$url/"; then
+            gcloud run services update-traffic $_SERVICE_NAME --region=$_DEPLOY_REGION --to-latest --quiet
+            exit 0
+          fi
+          sleep 10
+        done
+        echo "Smoke test failed: $$url/ did not answer 200. Traffic stays on the previous revision."
+        exit 1
+    id: PromoteWeb
+    waitFor: ['DeployWeb']
 images:
   - $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_SERVICE_NAME:$COMMIT_SHA
   - $_AR_HOSTNAME/$_AR_PROJECT_ID/$_AR_REPOSITORY/$_REPO_NAME/$_JOB_NAME:$COMMIT_SHA

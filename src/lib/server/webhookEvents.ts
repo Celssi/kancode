@@ -5,17 +5,25 @@ import { z } from 'zod';
  * they say. Pure, so it is tested without GitHub.
  */
 
+/** The PRs a check belongs to (only PRs inside the same repository). */
+const PullRefs = z.array(z.object({ number: z.number() })).optional();
+
 /** The fields Kancode reads from GitHub's webhook payloads. */
 export const Payload = z.object({
   action: z.string().optional(),
   repository: z.object({ full_name: z.string() }).optional(),
   check_suite: z
-    .object({ head_branch: z.string().nullable(), head_sha: z.string() })
+    .object({
+      head_branch: z.string().nullable(),
+      head_sha: z.string(),
+      pull_requests: PullRefs,
+    })
     .optional(),
   check_run: z
     .object({
       head_sha: z.string(),
       check_suite: z.object({ head_branch: z.string().nullable() }).optional(),
+      pull_requests: PullRefs,
     })
     .optional(),
   branches: z.array(z.object({ name: z.string() })).optional(),
@@ -45,6 +53,18 @@ export type Payload = z.infer<typeof Payload>;
 export interface CiTarget {
   branch: string;
   sha?: string;
+  /** The PRs the check ran for, when GitHub names them. */
+  prNumbers?: number[];
+}
+
+/** PR numbers of a check, or nothing when GitHub gave none. Pure. */
+function withPulls(
+  target: CiTarget,
+  pulls: { number: number }[] | undefined
+): CiTarget {
+  return pulls?.length
+    ? { ...target, prNumbers: pulls.map(pull => pull.number) }
+    : target;
 }
 
 /** Branches whose CI result this event reports. */
@@ -52,11 +72,21 @@ export function ciTargets(event: string | null, payload: Payload): CiTarget[] {
   if (payload.action === 'completed') {
     if (event === 'check_suite' && payload.check_suite?.head_branch) {
       const suite = payload.check_suite;
-      return [{ branch: suite.head_branch ?? '', sha: suite.head_sha }];
+      return [
+        withPulls(
+          { branch: suite.head_branch ?? '', sha: suite.head_sha },
+          suite.pull_requests
+        ),
+      ];
     }
     const branch = payload.check_run?.check_suite?.head_branch;
     if (event === 'check_run' && branch) {
-      return [{ branch, sha: payload.check_run?.head_sha }];
+      return [
+        withPulls(
+          { branch, sha: payload.check_run?.head_sha },
+          payload.check_run?.pull_requests
+        ),
+      ];
     }
   }
   if (event === 'status' && payload.state !== 'pending') {

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { agentEnv } from './childEnv.ts';
 
 export interface ShellResult {
   code: number;
@@ -9,6 +10,8 @@ export interface ShellResult {
  * Runs a shell command, capturing combined output (last 20k chars kept).
  * A login shell by default, so project commands get the user's PATH (nvm
  * etc.); `login: false` skips loading the profile, for plain git calls.
+ * Project commands are untrusted, so the runner's secrets stay out of the
+ * environment (git gets its token in the command, not the environment).
  */
 export function sh(
   command: string,
@@ -23,7 +26,7 @@ export function sh(
     const flag = options.login === false ? '-c' : '-lc';
     const child = spawn('bash', [flag, command], {
       cwd: options.cwd,
-      env: { ...process.env, ...options.env },
+      env: { ...agentEnv(process.env), ...options.env },
     });
     let output = '';
     const append = (chunk: Buffer) => {

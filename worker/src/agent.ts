@@ -21,6 +21,7 @@ import {
 } from '../../shared/tokenUsage.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 import type { EventLog } from './events.ts';
+import { agentEnv } from './childEnv.ts';
 import { formatAgentErrors } from './llmRetry.ts';
 
 export const AGENT_RULES = `You are running inside Kancode, an autonomous software delivery pipeline. You are implementing one kanban ticket in a fresh clone of the repository, on a dedicated branch, with no human watching in real time.
@@ -213,6 +214,8 @@ export async function runAgent(options: {
       effort,
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
+      // The agent runs untrusted input with every tool allowed.
+      env: agentEnv(process.env),
       maxTurns: options.maxTurns,
       maxBudgetUsd: options.maxBudgetUsd,
       settingSources: ['project'],

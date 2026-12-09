@@ -42,6 +42,31 @@ test('a check run reports through its suite branch', () => {
   );
 });
 
+test('a check names its PRs, so split parts sharing a branch are told apart', () => {
+  assert.deepEqual(
+    ciTargets('check_suite', {
+      action: 'completed',
+      check_suite: {
+        head_branch: 'kancode/split',
+        head_sha: 'abc',
+        pull_requests: [{ number: 12 }],
+      },
+    }),
+    [{ branch: 'kancode/split', sha: 'abc', prNumbers: [12] }]
+  );
+  assert.deepEqual(
+    ciTargets('check_run', {
+      action: 'completed',
+      check_run: {
+        head_sha: 's',
+        check_suite: { head_branch: 'kancode/split' },
+        pull_requests: [],
+      },
+    }),
+    [{ branch: 'kancode/split', sha: 's' }]
+  );
+});
+
 test('commit statuses report every branch, but not while pending', () => {
   const payload: Payload = {
     state: 'success',

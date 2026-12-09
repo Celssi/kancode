@@ -29,9 +29,11 @@ import {
   isKancodeBranch,
   parsePayload,
   pushedBaseBranch,
+  type CiTarget,
   type FeedbackEvent,
   type Payload,
 } from '@/lib/server/webhookEvents';
+import { claimDelivery, releaseDelivery } from '@/lib/server/webhookDeliveries';
 
 /**
  * A PR closed on GitHub: merged → Done (and its deploy is watched),
@@ -116,6 +118,24 @@ async function onReviewFeedback(
   );
 }
 
+/**
+ * The ticket a CI result belongs to. By PR number first: split parts share
+ * one branch, so the branch alone cannot tell them apart.
+ */
+async function ticketForTarget(
+  db: Firestore,
+  repo: string,
+  target: CiTarget
+): Promise<string | null> {
+  const byPull = await Promise.all(
+    (target.prNumbers ?? []).map(number => ticketForPull(db, repo, number))
+  );
+  return (
+    byPull.find(id => id !== null) ??
+    (await ticketForBranch(db, repo, target.branch))
+  );
+}
+
 async function verifySignature(request: Request, body: string) {
   const secret = process.env.GITHUB_WEBHOOK_SECRET ?? '';
   const signature = request.headers.get('x-hub-signature-256') ?? '';
@@ -149,7 +169,24 @@ export const POST = route({ auth: false }, async ({ request }) => {
   if (!repo) return new Response('ok');
   const event = request.headers.get('x-github-event');
   const db = adminDb();
+  const deliveryId = request.headers.get('x-github-delivery');
+  if (deliveryId && !(await claimDelivery(db, deliveryId))) {
+    return new Response('duplicate');
+  }
+  try {
+    return await handleEvent(db, repo, event, payload);
+  } catch (error) {
+    if (deliveryId) await releaseDelivery(db, deliveryId).catch(() => {});
+    throw error;
+  }
+});
 
+async function handleEvent(
+  db: Firestore,
+  repo: string,
+  event: string | null,
+  payload: Payload
+): Promise<Response> {
   const feedback = feedbackEvent(event, payload);
   if (feedback) {
     await onReviewFeedback(db, repo, feedback);
@@ -188,7 +225,7 @@ export const POST = route({ auth: false }, async ({ request }) => {
     // One ticket at a time: an evaluation can merge a PR or start a fix
     // run, and two of them must not race on the same ticket.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const ticketId = await ticketForBranch(db, repo, target.branch);
+    const ticketId = await ticketForTarget(db, repo, target);
     if (!ticketId) continue;
     try {
       await evaluateTicketCi(db, ticketId, {
@@ -202,4 +239,4 @@ export const POST = route({ auth: false }, async ({ request }) => {
   }
   await dispatch();
   return new Response('ok');
-});
+}

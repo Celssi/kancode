@@ -1,0 +1,19 @@
+# Weekly dependency updates. Minor and patch updates come grouped in one PR
+# per ecosystem; majors come one by one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/', '/worker']
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directories: ['/', '/worker']
+    schedule:
+      interval: weekly

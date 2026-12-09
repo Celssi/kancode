@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { ciStateFor, failureReport, hasWorkflows } from './ci.ts';
 import { isWaiting, pendingBlockers } from './dependencies.ts';
-import { HttpError, errorMessage } from './errors.ts';
+import { HttpError, errorMessage, httpStatusOf } from './errors.ts';
 import { docOf } from './firestore.ts';
 import { installationOctokit, splitRepo } from './github.ts';
 import { enqueueOptionsForSplitPart } from './splitChainContext.ts';
@@ -253,8 +253,16 @@ export async function loadTicket(db: Firestore, ticketId: string) {
   return { ticket, project: docOf<Project>(projectSnap) };
 }
 
-/** Squash-merges the ticket's PR and moves it to Done. */
-export async function mergeTicket(db: Firestore, ticketId: string) {
+/**
+ * Squash-merges the ticket's PR and moves it to Done. With `headSha` the
+ * merge only goes through while that commit is still the PR's head: a
+ * commit pushed after CI was read waits for its own checks.
+ */
+export async function mergeTicket(
+  db: Firestore,
+  ticketId: string,
+  headSha?: string
+) {
   const loaded = await loadTicket(db, ticketId);
   const prNumber = loaded?.ticket.prNumber;
   if (!loaded || !prNumber) return;
@@ -269,9 +277,18 @@ export async function mergeTicket(db: Firestore, ticketId: string) {
       pull_number: prNumber,
       merge_method: 'squash',
       commit_title: `${ticket.title} (#${prNumber})`,
+      ...(headSha ? { sha: headSha } : {}),
     });
     mergeSha = data.sha;
   } catch (error) {
+    if (headSha && httpStatusOf(error) === 409) {
+      // The head moved after CI was read; its own checks decide next.
+      await db
+        .collection('tickets')
+        .doc(ticketId)
+        .update({ ciState: 'pending', updatedAt: Date.now() });
+      return;
+    }
     await transitionTicket(
       db,
       ticketId,
@@ -475,7 +492,7 @@ export async function evaluateTicketCi(
 
   switch (action) {
     case 'merge':
-      await mergeTicket(db, ticketId);
+      await mergeTicket(db, ticketId, pr.head.sha);
       return;
     case 'hold_for_review':
       await addComment(

@@ -7,6 +7,7 @@ import type { Ticket } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
 import { purgeExpired } from '@/lib/server/oauthStore';
 import { route } from '@/lib/server/route';
+import { purgeDeliveries } from '@/lib/server/webhookDeliveries';
 import { dispatch } from '@/lib/server/runs';
 
 const APP_URL = process.env.APP_URL || 'https://kancode.celssi.fi';
@@ -38,7 +39,7 @@ async function callerClaims(request: Request) {
  * normally drive the queue; the tick catches what they miss: dead runs
  * (no heartbeat) are failed and queued runs started, PRs whose CI result
  * never arrived are read from GitHub, as are deploys whose result never
- * arrived, and expired OAuth tokens are purged.
+ * arrived, and expired OAuth tokens and webhook delivery ids are purged.
  */
 export const POST = route({ auth: false }, async ({ request }) => {
   const allowed = tickCallerAllowed(await callerClaims(request), {
@@ -78,9 +79,19 @@ export const POST = route({ auth: false }, async ({ request }) => {
       )
     )
   );
-  const purged = await purgeExpired(db).catch(error => {
-    console.error('Purging OAuth tokens failed', error);
-    return 0;
-  });
-  return { rechecked: due.length, deploys: deploys.length, purged };
+  const [purged, deliveries] = await Promise.all([
+    purgeExpired(db).catch(error => {
+      console.error('Purging OAuth tokens failed', error);
+      return 0;
+    }),
+    purgeDeliveries(db).catch(error => {
+      console.error('Purging webhook deliveries failed', error);
+      return 0;
+    }),
+  ]);
+  return {
+    rechecked: due.length,
+    deploys: deploys.length,
+    purged: purged + deliveries,
+  };
 });

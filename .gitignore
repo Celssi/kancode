@@ -23,3 +23,6 @@ next-env.d.ts
 # Firebase CLI
 firebase-debug.log
 firestore-debug.log
+
+# Claude Code worktrees of other sessions
+.claude/worktrees/
