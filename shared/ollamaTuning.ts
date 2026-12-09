@@ -1,7 +1,8 @@
 import type { LlmProvider } from './types.ts';
 import type { Env } from './llm.ts';
 
-export type SdkEffort = 'low' | 'medium' | 'high';
+/** Claude Agent SDK effort; Qwen/Ollama templates may only accept `xhigh`. */
+export type SdkEffort = 'low' | 'medium' | 'high' | 'xhigh';
 
 const DEFAULT_PROMPT_ATTEMPTS = 8;
 const DEFAULT_AUTO_REQUEUE_MAX = 8;
@@ -14,9 +15,14 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 }
 
 function parseEffort(raw: string | undefined, fallback: SdkEffort): SdkEffort {
-  if (raw === 'low' || raw === 'medium' || raw === 'high') return raw;
+  if (raw === 'low' || raw === 'medium' || raw === 'high' || raw === 'xhigh') {
+    return raw;
+  }
   return fallback;
 }
+
+/** Default effort for local Ollama (Qwen UD-IQ2 rejects medium/low on many builds). */
+const DEFAULT_OLLAMA_EFFORT: SdkEffort = 'xhigh';
 
 /** In-run prompt retries when llama-server flakes on tool JSON. */
 export function ollamaPromptAttempts(env: Env): number {
@@ -49,9 +55,9 @@ export function agentSdkEffort(
 ): SdkEffort {
   if (provider !== 'ollama') return 'high';
   const defaults: Record<typeof role, SdkEffort> = {
-    implement: 'medium',
-    assess: 'medium',
-    review: 'low',
+    implement: DEFAULT_OLLAMA_EFFORT,
+    assess: DEFAULT_OLLAMA_EFFORT,
+    review: DEFAULT_OLLAMA_EFFORT,
   };
   const envKey =
     role === 'implement'

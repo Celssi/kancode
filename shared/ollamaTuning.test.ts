@@ -14,10 +14,12 @@ test('ollama tuning defaults and overrides', () => {
   );
   assert.equal(ollamaAutoRequeueMax({}), 8);
   assert.equal(agentSdkEffort('anthropic', 'implement', {}), 'high');
-  assert.equal(agentSdkEffort('ollama', 'implement', {}), 'medium');
-  assert.equal(agentSdkEffort('ollama', 'review', {}), 'low');
+  assert.equal(agentSdkEffort('ollama', 'implement', {}), 'xhigh');
+  assert.equal(agentSdkEffort('ollama', 'review', {}), 'xhigh');
   assert.equal(
-    agentSdkEffort('ollama', 'assess', { KANCODE_OLLAMA_ASSESS_EFFORT: 'low' }),
-    'low'
+    agentSdkEffort('ollama', 'assess', {
+      KANCODE_OLLAMA_ASSESS_EFFORT: 'high',
+    }),
+    'high'
   );
 });
