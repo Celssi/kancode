@@ -17,6 +17,7 @@
     "doctor": "react-doctor . --yes --blocking warning --no-telemetry",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run typecheck:worker && npm test && npm run doctor",
     "check:full": "npm run check && npm run build",
+    "runner:local": "node --env-file=.env.local worker/src/dispatchLoop.ts",
     "sync-firestore-rules": "node scripts/sync-firestore-rules.js",
     "update-cache": "node scripts/update-cache-version.js kancode",
     "generate:pwa": "python3 scripts/generate-icons.py",

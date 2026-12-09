@@ -20,6 +20,7 @@ import {
   resolveReferenceRepos,
   type ReferenceCheckout,
 } from '../../shared/referenceRepos.ts';
+import { applyLlmEnv, resolveLlmConfig } from '../../shared/llm.ts';
 import {
   branchName,
   needsApproval,
@@ -315,6 +316,10 @@ async function execute(ctx: RunContext) {
       loadMcpServers(project.id, log),
       loadReferences(ticket, log),
     ]);
+
+  const llm = resolveLlmConfig(project, process.env);
+  applyLlmEnv(llm, process.env);
+  log.add('status', `LLM: ${llm.provider} (${llm.model})`);
 
   await log.phase('planning', 'Agentti aloittaa');
   const session = new AgentSession({

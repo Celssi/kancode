@@ -91,6 +91,7 @@ export function NewTicketDialog({
         title: draft.title,
         description: draft.description,
         repo: project.repoFullName,
+        projectId: project.id,
       });
       setBeforeRefine(draft);
       setDraft(result);

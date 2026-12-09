@@ -1,10 +1,40 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
-
-const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+import {
+  requiresAnthropicApiKey,
+  resolveLlmConfig,
+  type LlmProject,
+  type ResolvedLlmConfig,
+} from '@shared/llm';
 
 export class ClaudeUnavailable extends Error {}
+
+function createAnthropic(config: ResolvedLlmConfig): Anthropic {
+  if (requiresAnthropicApiKey(config) && !config.anthropicApiKey) {
+    throw new ClaudeUnavailable('ANTHROPIC_API_KEY puuttuu');
+  }
+  const options: ConstructorParameters<typeof Anthropic>[0] = {
+    apiKey: config.anthropicApiKey || 'ollama',
+  };
+  if (config.anthropicBaseUrl) {
+    options.baseURL = config.anthropicBaseUrl;
+  }
+  if (config.anthropicAuthToken) {
+    options.defaultHeaders = {
+      'x-api-key': config.anthropicApiKey || 'ollama',
+      Authorization: `Bearer ${config.anthropicAuthToken}`,
+    };
+  }
+  return new Anthropic(options);
+}
+
+function llmForTicket(
+  project?: LlmProject | null,
+  env: Record<string, string | undefined> = process.env
+): ResolvedLlmConfig {
+  return resolveLlmConfig(project ?? null, env);
+}
 
 const REFINE_SYSTEM = `Olet kokenut tuoteomistaja ja ohjelmistoarkkitehti. Muotoilet kanban-tiketin niin, että tekoälyagentti voi toteuttaa sen itsenäisesti alusta loppuun.
 Säilytä käyttäjän tarkoitus. Älä keksi vaatimuksia, joita käyttäjä ei ole pyytänyt; jos jokin on epäselvää, kirjaa se avoimeksi kysymykseksi.
@@ -31,9 +61,12 @@ export async function splitTicket(input: {
   title: string;
   description: string;
   repo: string;
+  project?: LlmProject | null;
 }): Promise<z.infer<typeof Refined>[]> {
-  const response = await new Anthropic().beta.messages.parse({
-    model: MODEL,
+  const llm = llmForTicket(input.project);
+  const client = createAnthropic(llm);
+  const response = await client.beta.messages.parse({
+    model: llm.model,
     max_tokens: 16000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
@@ -61,9 +94,12 @@ export async function refineTicket(input: {
   title: string;
   description: string;
   repo: string;
+  project?: LlmProject | null;
 }): Promise<z.infer<typeof Refined>> {
-  const response = await new Anthropic().beta.messages.parse({
-    model: MODEL,
+  const llm = llmForTicket(input.project);
+  const client = createAnthropic(llm);
+  const response = await client.beta.messages.parse({
+    model: llm.model,
     max_tokens: 8000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',

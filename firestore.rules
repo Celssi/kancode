@@ -32,7 +32,10 @@ service cloud.firestore {
           || request.resource.data.riskThreshold in ['off', 'low', 'medium', 'high', 'critical'])
         && (!('agentModel' in request.resource.data)
           || request.resource.data.agentModel == null
-          || request.resource.data.agentModel is string);
+          || request.resource.data.agentModel is string)
+        && (!('agentLlmProvider' in request.resource.data)
+          || request.resource.data.agentLlmProvider == null
+          || request.resource.data.agentLlmProvider in ['anthropic', 'ollama']);
     }
 
     // MCP server config holds API keys: only the server reads or writes it.

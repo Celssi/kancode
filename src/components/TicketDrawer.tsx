@@ -336,6 +336,7 @@ function Editor({
         title: draft.title || ticket.title,
         description: draft.description,
         repo,
+        projectId: ticket.projectId,
       });
       setBeforeRefine(draft);
       setDraft(result);

@@ -181,10 +181,15 @@ export function kancodeMcpServer(db: Firestore): McpServer {
       reply(async () => {
         const project = await db.collection('projects').doc(projectId).get();
         if (!project.exists) throw new HttpError(404, 'Projektia ei löydy.');
+        const data = project.data() as Project;
         const refined = await refineTicket({
           title,
           description,
-          repo: project.get('repoFullName') as string,
+          repo: data.repoFullName,
+          project: {
+            agentModel: data.agentModel,
+            agentLlmProvider: data.agentLlmProvider,
+          },
         });
         return formatDraft(refined);
       })
@@ -261,6 +266,10 @@ export function kancodeMcpServer(db: Firestore): McpServer {
           title: ticket.title,
           description: ticket.description,
           repo: project.repoFullName,
+          project: {
+            agentModel: project.agentModel,
+            agentLlmProvider: project.agentLlmProvider,
+          },
         });
         return formatDrafts(drafts);
       })

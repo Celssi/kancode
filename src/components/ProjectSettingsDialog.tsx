@@ -13,6 +13,8 @@ import {
 import {
   AGENT_MODELS,
   DEFAULT_RISK_THRESHOLD,
+  OLLAMA_MODEL_PRESETS,
+  type LlmProvider,
   type MergePolicy,
   type Project,
   type RiskThreshold,
@@ -38,6 +40,7 @@ function limit(text: string): number | null {
 }
 
 interface AgentSettings {
+  llm: '' | LlmProvider;
   model: string;
   budget: string;
   turns: string;
@@ -76,23 +79,84 @@ function AgentFields({
         </Field.HelperText>
       </Field.Root>
       <Field.Root>
-        <Field.Label>Malli</Field.Label>
+        <Field.Label>LLM</Field.Label>
         <NativeSelect.Root>
           <NativeSelect.Field
-            value={value.model}
-            onChange={e => onChange({ ...value, model: e.target.value })}
+            value={value.llm}
+            onChange={e =>
+              onChange({
+                ...value,
+                llm: e.target.value as AgentSettings['llm'],
+              })
+            }
           >
-            <option value="">Oletus</option>
-            {AGENT_MODELS.map(m => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
+            <option value="">Oletus (ympäristö)</option>
+            <option value="anthropic">Pilvi (Claude)</option>
+            <option value="ollama">Paikallinen (Ollama)</option>
           </NativeSelect.Field>
           <NativeSelect.Indicator />
         </NativeSelect.Root>
         <Field.HelperText>
-          Edullisempi malli riittää usein pieniin tiketteihin.
+          Paikallinen vaatii Ollaman ja{' '}
+          <code>KANCODE_RUNNER_EXECUTOR=local</code> kehitysympäristössä.
+        </Field.HelperText>
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>Malli</Field.Label>
+        {value.llm === 'ollama' ? (
+          <>
+            <NativeSelect.Root>
+              <NativeSelect.Field
+                value={
+                  OLLAMA_MODEL_PRESETS.some(p => p.id === value.model)
+                    ? value.model
+                    : ''
+                }
+                onChange={e =>
+                  onChange({
+                    ...value,
+                    model: e.target.value,
+                  })
+                }
+              >
+                <option value="">Kirjoita tai valitse alta</option>
+                {OLLAMA_MODEL_PRESETS.map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+            <Input
+              mt={2}
+              fontFamily="mono"
+              fontSize="sm"
+              placeholder="qwen4-35b-a3b-ud-iq2-m:latest"
+              value={value.model}
+              onChange={e => onChange({ ...value, model: e.target.value })}
+            />
+          </>
+        ) : (
+          <NativeSelect.Root>
+            <NativeSelect.Field
+              value={value.model}
+              onChange={e => onChange({ ...value, model: e.target.value })}
+            >
+              <option value="">Oletus</option>
+              {AGENT_MODELS.map(m => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </NativeSelect.Field>
+            <NativeSelect.Indicator />
+          </NativeSelect.Root>
+        )}
+        <Field.HelperText>
+          {value.llm === 'ollama'
+            ? 'Ollama-mallin nimi täsmälleen kuten ollama list -s näyttää.'
+            : 'Edullisempi malli riittää usein pieniin tiketteihin.'}
         </Field.HelperText>
       </Field.Root>
       <HStack gap={3} align="start">
@@ -144,6 +208,7 @@ export function ProjectSettingsDialog({
     project?.mergePolicy ?? 'auto'
   );
   const [agent, setAgent] = useState<AgentSettings>(() => ({
+    llm: project?.agentLlmProvider ?? '',
     model: project?.agentModel ?? '',
     budget: project?.maxRunBudgetUsd ? String(project.maxRunBudgetUsd) : '',
     turns: project?.maxTurns ? String(project.maxTurns) : '',
@@ -161,6 +226,7 @@ export function ProjectSettingsDialog({
       agentNotes: notes,
       mergePolicy,
       agentModel: agent.model || null,
+      agentLlmProvider: agent.llm || null,
       maxRunBudgetUsd: limit(agent.budget),
       maxTurns: turns === null ? null : Math.round(turns),
       riskThreshold: agent.risk,

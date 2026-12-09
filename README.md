@@ -14,13 +14,24 @@ cp .env.example .env.local   # täytä arvot
 npm run dev
 ```
 
-Paikallinen palvelin käyttää Firestorea, Cloud Storagea ja Cloud Run Jobia application default -tunnuksilla. ADC-tilillä pitää olla oikeudet projekteihin `kancode-celssi` (Firestore) ja `celssi` (bucket `kancode-attachments`, job `kancode-runner`), muuten API-reitit palauttavat PERMISSION_DENIED.
+Paikallinen palvelin käyttää Firestorea, Cloud Storagea ja application default -tunnuksilla. ADC-tilillä pitää olla oikeudet projekteihin `kancode-celssi` (Firestore) ja `celssi` (bucket `kancode-attachments`; Cloud Run Job vain pilviprofiilissa), muuten API-reitit palauttavat PERMISSION_DENIED.
 
-Runnerin voi ajaa paikallisesti yhdelle ajolle:
+### Pilvi vs paikallinen dev
+
+|                   | Tuotanto / pilvi                             | Paikallinen dev                |
+| ----------------- | -------------------------------------------- | ------------------------------ |
+| Runner            | `KANCODE_RUNNER_EXECUTOR=cloud_run` (oletus) | `local`                        |
+| LLM               | `KANCODE_LLM_PROVIDER=anthropic`             | `ollama` (+ Ollama ≥0.40)      |
+| Firebase / GitHub | pilvi                                        | sama pilvi (ei emulaattoreita) |
+
+Pilvessä agenttiajot käynnistyy Cloud Run Job `kancode-runner`. Paikallisesti sama UI ja Firestore, mutta runner on koneellasi ja LLM on Ollama (Claude Agent SDK ohjataan `ANTHROPIC_BASE_URL`-osoitteeseen). Aseta `.env.local` kuten `.env.example` kommentit. Käynnistä dev ja halutessasi taustalle `npm run runner:local` (pollaa jonoa; tiketin käynnistys dispatchaa myös suoraan).
 
 ```bash
+# Yksi ajo käsin (debug)
 cd worker && RUN_ID=<runId> WORKDIR=/tmp/kancode-repo node --env-file=../.env.local src/index.ts
 ```
+
+Paikallisella profiililla `costUsd` on käytännössä nolla eikä USD-budjetti rajaa; kierrosraja (`maxTurns`) on päärajoite. Ollama-malli ja työkalut ovat heikompia kuin Claudella. Tuotanto-URL ei käynnistä Mac-runneria.
 
 ## GitHub App
 

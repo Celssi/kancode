@@ -1,7 +1,11 @@
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
+import { budgetAppliesInUsd } from '../../shared/llm.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
 import type { AgentLimits } from './limits.ts';
+
+/** Ollama runs do not report USD cost; keep the SDK turn loop unblocked. */
+const LOCAL_BUDGET_USD = 99_999;
 
 /** Below this, a new conversation could not do anything useful. */
 const MIN_BUDGET_USD = 0.25;
@@ -52,6 +56,7 @@ export class AgentSession {
 
   /** What the run may still spend, reviews included. */
   get remainingBudgetUsd(): number {
+    if (!budgetAppliesInUsd(this.limits.llm)) return LOCAL_BUDGET_USD;
     return Math.max(0, this.limits.runBudgetUsd - this.totals.cost);
   }
 
@@ -60,7 +65,7 @@ export class AgentSession {
     options: { assess?: boolean } = {}
   ): Promise<AgentOutcome> {
     const budget = this.remainingBudgetUsd;
-    if (budget < MIN_BUDGET_USD) {
+    if (budgetAppliesInUsd(this.limits.llm) && budget < MIN_BUDGET_USD) {
       const limit = this.limits.runBudgetUsd.toFixed(2);
       throw new Error(`Ajon budjetti (${limit} $) on käytetty.`);
     }

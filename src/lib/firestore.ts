@@ -228,6 +228,7 @@ export async function updateProject(
       | 'mergePolicy'
       | 'agentNotes'
       | 'agentModel'
+      | 'agentLlmProvider'
       | 'maxRunBudgetUsd'
       | 'maxTurns'
       | 'riskThreshold'

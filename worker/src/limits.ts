@@ -1,3 +1,4 @@
+import { resolveLlmConfig } from '../../shared/llm.ts';
 import type { Project } from '../../shared/types.ts';
 
 export interface AgentLimits {
@@ -5,6 +6,8 @@ export interface AgentLimits {
   model: string;
   /** Model of the reviewer. */
   reviewModel: string;
+  /** Resolved LLM backend for this run. */
+  llm: ReturnType<typeof resolveLlmConfig>;
   /** Spending limit for the whole run, reviews included. */
   runBudgetUsd: number;
   /** Turn limit for each agent conversation. */
@@ -13,7 +16,6 @@ export interface AgentLimits {
 
 type Env = Record<string, string | undefined>;
 
-const DEFAULT_MODEL = 'claude-opus-5-5';
 const DEFAULT_RUN_BUDGET_USD = 20;
 const DEFAULT_MAX_TURNS = 250;
 
@@ -29,13 +31,17 @@ function positive(value: unknown): number | null {
  * environment wins over the project's model. Pure.
  */
 export function agentLimits(
-  project: Pick<Project, 'agentModel' | 'maxRunBudgetUsd' | 'maxTurns'>,
+  project: Pick<
+    Project,
+    'agentModel' | 'agentLlmProvider' | 'maxRunBudgetUsd' | 'maxTurns'
+  >,
   env: Env
 ): AgentLimits {
-  const model = project.agentModel || env.CLAUDE_MODEL || DEFAULT_MODEL;
+  const llm = resolveLlmConfig(project, env);
   return {
-    model,
-    reviewModel: env.CLAUDE_REVIEW_MODEL || model,
+    model: llm.model,
+    reviewModel: llm.reviewModel,
+    llm,
     runBudgetUsd:
       positive(project.maxRunBudgetUsd) ??
       positive(env.MAX_RUN_BUDGET_USD) ??

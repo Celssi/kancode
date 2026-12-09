@@ -3,6 +3,9 @@
  * (no enums), so the runner can execute it with Node's type stripping.
  */
 
+export const LLM_PROVIDERS = ['anthropic', 'ollama'] as const;
+export type LlmProvider = (typeof LLM_PROVIDERS)[number];
+
 export const TICKET_STATUSES = [
   'backlog',
   'todo',
@@ -74,6 +77,8 @@ export interface Project {
   agentNotes: string;
   /** Model for the agent; null or missing = the runner's default. */
   agentModel?: string | null;
+  /** LLM backend; null = deployment default (KANCODE_LLM_PROVIDER). */
+  agentLlmProvider?: LlmProvider | null;
   /** Spending limit for one run, reviews included; null = default. */
   maxRunBudgetUsd?: number | null;
   /** Turn limit for one agent conversation; null = default. */
@@ -90,6 +95,12 @@ export const AGENT_MODELS = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5' },
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+] as const;
+
+/** Suggested local (Ollama) models in project settings. */
+export const OLLAMA_MODEL_PRESETS = [
+  { id: 'qwen4-35b-a3b-ud-iq2-m:latest', label: 'Qwen4 35B UD-IQ2_M' },
+  { id: 'qwen3-coder:30b', label: 'Qwen3 Coder 30B' },
 ] as const;
 
 export type Priority = 'low' | 'normal' | 'high';
