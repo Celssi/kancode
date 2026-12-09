@@ -7,7 +7,7 @@ import { isRetryableOllamaError } from './llmRetry.ts';
 import type { AgentLimits } from './limits.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 
-const OLLAMA_PROMPT_ATTEMPTS = 3;
+const OLLAMA_PROMPT_ATTEMPTS = 5;
 
 /** Ollama runs do not report USD cost; keep the SDK turn loop unblocked. */
 const LOCAL_BUDGET_USD = 99_999;

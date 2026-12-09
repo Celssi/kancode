@@ -6,7 +6,9 @@ export function isRetryableOllamaError(detail: string): boolean {
     /unexpected end of JSON/i.test(detail) ||
     /llama-server returned/i.test(detail) ||
     /API Error:\s*500/i.test(detail) ||
-    /error_during_execution/i.test(detail)
+    /error_during_execution/i.test(detail) ||
+    /output token maximum/i.test(detail) ||
+    /exceeded the \d+ output token/i.test(detail)
   );
 }
 

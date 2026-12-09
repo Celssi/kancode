@@ -185,7 +185,7 @@ export async function runAgent(options: {
       },
       mcpServers: { ...options.mcpServers, kancode },
       disallowedTools: options.assess
-        ? ['AskUserQuestion', 'Edit', 'Write', 'NotebookEdit']
+        ? ['AskUserQuestion', 'Edit', 'Write', 'NotebookEdit', 'Bash']
         : ['AskUserQuestion'],
       ...(options.resume ? { resume: options.resume } : {}),
       ...(captureStreamUsage ? { includePartialMessages: true } : {}),

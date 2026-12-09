@@ -201,7 +201,7 @@ export async function enqueueRun(
       currentRunId: runRef.id,
       attempts: nextAttempts(ticket.attempts ?? 0, { restart, countsAttempt }),
       // A fresh start is assessed again: the ticket may have changed.
-      ...(restart ? { ciState: 'none', risk: null } : {}),
+      ...(restart ? { ciState: 'none', risk: null, ollamaAutoRetries: 0 } : {}),
       updatedAt: now,
     });
     return runRef.id;

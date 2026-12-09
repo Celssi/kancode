@@ -10,4 +10,10 @@ test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {
     true
   );
   assert.equal(isRetryableOllamaError('budget exceeded'), false);
+  assert.equal(
+    isRetryableOllamaError(
+      "Claude's response exceeded the 65536 output token maximum"
+    ),
+    true
+  );
 });

@@ -21,6 +21,7 @@ import {
   type ReferenceCheckout,
 } from '../../shared/referenceRepos.ts';
 import { applyLlmEnv, resolveLlmConfig } from '../../shared/llm.ts';
+import { tryRequeueAfterOllamaFlake } from './ollamaRecovery.ts';
 import {
   APP_SETTINGS_PATH,
   branchName,
@@ -391,12 +392,14 @@ async function executeRun(
   const skippedImages = attachmentLoad.skippedImages;
 
   await log.phase('planning', 'Agentti aloittaa');
+  const limits = agentLimits(project, process.env, appSettings);
+  ctx.limits = limits;
   const session = new AgentSession({
     cwd: WORKDIR,
     agentNotes: project.agentNotes,
     log,
     totals: ctx.totals,
-    limits: agentLimits(project, process.env, appSettings),
+    limits,
     mcpServers,
     onTotals: () => syncRunProgress(ctx),
     onLiveMetrics: metrics => {
@@ -434,9 +437,10 @@ async function executeRun(
     await askUser(ctx, repo, ticket, first.question);
     return;
   }
-  if (first.isError && !first.summary) {
+  if (first.isError) {
     throw new Error(
-      'Agentti pysähtyi ennen kuin työ valmistui (kierros- tai budjettiraja).'
+      first.summary?.slice(0, 1500) ||
+        'Agentti pysähtyi ennen kuin työ valmistui (kierros- tai budjettiraja).'
     );
   }
 
@@ -507,11 +511,16 @@ async function main() {
     await execute(ctx);
   } catch (error) {
     const message = errorMessage(error);
-    await failRun(ctx, {
-      error: message,
-      why: 'ajo epäonnistui',
-      comment: `Agenttiajo epäonnistui:\n\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``,
-    });
+    const requeued =
+      ctx.limits &&
+      (await tryRequeueAfterOllamaFlake(ctx, message, ctx.limits));
+    if (!requeued) {
+      await failRun(ctx, {
+        error: message,
+        why: 'ajo epäonnistui',
+        comment: `Agenttiajo epäonnistui:\n\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``,
+      });
+    }
   } finally {
     await ctx.log.flush();
     await releaseTicket(ctx);

@@ -6,6 +6,7 @@ import type { Run, Ticket } from '../../shared/types.ts';
 import { RUN_ID, db } from './config.ts';
 import { EventLog } from './events.ts';
 import type { RepoSession } from './repo.ts';
+import type { AgentLimits } from './limits.ts';
 import type { RunTotals } from './session.ts';
 
 /** Snapshot of the in-flight agent query (stream), not yet added to totals. */
@@ -27,6 +28,8 @@ export interface RunContext {
   inFlight: InFlightMetrics | null;
   /** Set once the repository is cloned, so unfinished work can be saved. */
   wip: { repo: RepoSession; ticket: Ticket } | null;
+  /** Set once the project is loaded; used for Ollama recovery. */
+  limits: AgentLimits | null;
 }
 
 export function createContext(run: Run): RunContext {
@@ -38,6 +41,7 @@ export function createContext(run: Run): RunContext {
     totals: { cost: 0, turns: 0, inputTokens: 0, outputTokens: 0 },
     inFlight: null,
     wip: null,
+    limits: null,
   };
 }
 

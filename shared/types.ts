@@ -181,6 +181,8 @@ export interface Ticket {
   ciState: CiState;
   /** Runs started for this ticket, fix-CI runs included. */
   attempts: number;
+  /** Automatic re-queues after transient Ollama errors (reset on manual restart). */
+  ollamaAutoRetries?: number;
   currentRunId: string | null;
   /** Images attached by the user (screenshots, mockups). */
   attachments?: TicketAttachment[];
