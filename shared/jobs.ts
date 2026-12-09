@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   spawn,
   type ChildProcess,
@@ -32,6 +34,30 @@ export interface RunnerStarterDeps {
 
 function repoRoot(env: Env): string {
   return env.KANCODE_REPO_ROOT?.trim() || process.cwd();
+}
+
+/** `.env.local` for local worker spawns (Next dev does not load it into process.env). */
+export function readDotEnvFile(root: string, env: Env): Record<string, string> {
+  const name = env.KANCODE_ENV_FILE?.trim() || '.env.local';
+  const path = join(root, name);
+  if (!existsSync(path)) return {};
+  const out: Record<string, string> = {};
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let value = trimmed.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    out[key] = value;
+  }
+  return out;
 }
 
 async function runCloudRunJob(runId: string): Promise<string | null> {
@@ -73,12 +99,13 @@ function startLocalRunnerJob(
   spawnFn: SpawnRunner
 ): Promise<string | null> {
   const root = repoRoot(env);
-  const llm = resolveLlmConfig(null, env);
+  const fileEnv = readDotEnvFile(root, env);
+  const merged: Env = { ...process.env, ...env, ...fileEnv };
+  const llm = resolveLlmConfig(null, merged);
   const childEnv: NodeJS.ProcessEnv = {
-    ...process.env,
-    ...env,
+    ...merged,
     RUN_ID: runId,
-    ...llmEnvOverrides(llm, env),
+    ...llmEnvOverrides(llm, merged),
   };
   const nodeArgs = ['worker/src/index.ts'];
   const envFile = env.KANCODE_ENV_FILE?.trim() || '.env.local';

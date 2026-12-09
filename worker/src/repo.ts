@@ -104,9 +104,12 @@ export class RepoSession {
       { cwd: repo.dir }
     );
     if (remoteBranch.code === 0) {
-      // Blobless checkout may lazy-fetch blobs from origin; auth header required.
-      await repo.gitAuthed(`fetch -q origin "${repo.branch}:${repo.branch}"`);
-      await repo.gitAuthed(`checkout "${repo.branch}"`);
+      // Checkout may lazy-fetch blobs; repo-level extraheader applies to subprocesses too.
+      await repo.withGitHubAuth(async () => {
+        await repo.git(`remote set-url origin "${repo.authedUrl}"`);
+        await repo.git(`fetch -q origin "${repo.branch}:${repo.branch}"`);
+        await repo.git(`checkout "${repo.branch}"`);
+      });
       options.log.add('status', `Jatketaan haaraa ${repo.branch}`);
     } else {
       await repo.git(`checkout -b "${repo.branch}"`);
@@ -126,6 +129,18 @@ export class RepoSession {
       cwd: this.dir,
       secret: [this.token, this.basicAuth],
     });
+  }
+
+  private async withGitHubAuth(run: () => Promise<void>): Promise<void> {
+    const header = `AUTHORIZATION: basic ${this.basicAuth}`;
+    await this.git(`config http.https://github.com/.extraheader "${header}"`);
+    try {
+      await run();
+    } finally {
+      await sh('git config --unset http.https://github.com/.extraheader', {
+        cwd: this.dir,
+      });
+    }
   }
 
   /**
