@@ -13,6 +13,8 @@ const DENIED = new Set([
   'GITHUB_WEBHOOK_SECRET',
   'GOOGLE_APPLICATION_CREDENTIALS',
   'FIREBASE_SERVICE_ACCOUNT',
+  // The run's own key to the web app's token endpoint.
+  'KANCODE_RUNNER_SECRET',
 ]);
 
 /** Anything that looks like a secret, whatever its name. */

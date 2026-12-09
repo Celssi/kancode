@@ -9,6 +9,7 @@ test('agentEnv drops runner secrets', () => {
     GITHUB_APP_ID: '1',
     GITHUB_APP_PRIVATE_KEY: 'key',
     GITHUB_WEBHOOK_SECRET: 'hook',
+    KANCODE_RUNNER_SECRET: 'run',
     VAPID_PUBLIC_KEY: 'pub',
     VAPID_PRIVATE_KEY: 'priv',
     OTHER_SECRET: 'x',

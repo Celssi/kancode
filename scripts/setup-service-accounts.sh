@@ -60,10 +60,15 @@ for name in KANCODE_FIREBASE_API_KEY KANCODE_FIREBASE_AUTH_DOMAIN \
   KANCODE_VAPID_PRIVATE_KEY; do
   secret "$name" "$WEB"
 done
-for name in AUTO_DM_ANTHROPIC_API_KEY KANCODE_GITHUB_APP_ID \
-  KANCODE_GITHUB_APP_PRIVATE_KEY KANCODE_VAPID_PUBLIC_KEY \
+# The runner has no GitHub App key: it gets scoped tokens from the web app.
+for name in AUTO_DM_ANTHROPIC_API_KEY KANCODE_VAPID_PUBLIC_KEY \
   KANCODE_VAPID_PRIVATE_KEY; do
   secret "$name" "$RUNNER"
+done
+for name in KANCODE_GITHUB_APP_ID KANCODE_GITHUB_APP_PRIVATE_KEY; do
+  gcloud secrets remove-iam-policy-binding "$name" --project "$PROJECT" \
+    --member "serviceAccount:$RUNNER" \
+    --role roles/secretmanager.secretAccessor --quiet >/dev/null 2>&1 || true
 done
 
 echo "Valmis: $WEB ja $RUNNER. Seuraava deploy ottaa ne käyttöön."
