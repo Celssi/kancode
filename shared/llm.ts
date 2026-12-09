@@ -45,6 +45,20 @@ export function deploymentRunnerExecutor(env: Env): RunnerExecutor {
   return env.KANCODE_RUNNER_EXECUTOR === 'local' ? 'local' : 'cloud_run';
 }
 
+/** Runs without a tag are treated as cloud (legacy queue rows). */
+export function runExecutorFor(
+  run: Pick<{ runnerExecutor?: RunnerExecutor }, 'runnerExecutor'>
+): RunnerExecutor {
+  return run.runnerExecutor ?? 'cloud_run';
+}
+
+export function dispatchClaimsRun(
+  run: Pick<{ runnerExecutor?: RunnerExecutor }, 'runnerExecutor'>,
+  env: Env
+): boolean {
+  return runExecutorFor(run) === deploymentRunnerExecutor(env);
+}
+
 /** Parallel agent runs; local profile defaults to 1 (one Ollama). Pure. */
 export function maxConcurrentRuns(env: Env): number {
   const raw = env.KANCODE_MAX_CONCURRENT_RUNS?.trim();

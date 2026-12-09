@@ -7,6 +7,8 @@ import { docOf } from './firestore.ts';
 import { installationOctokit, splitRepo } from './github.ts';
 import { decideDeployState, finishDeploy, startDeploy } from './deploy.ts';
 import { notifyDeploy, notifyTicket } from './notify.ts';
+import { runnerDeploymentEnv } from './jobs.ts';
+import { deploymentRunnerExecutor, type Env } from './llm.ts';
 import {
   MAX_ATTEMPTS,
   runStillActive,
@@ -140,7 +142,8 @@ export async function enqueueRun(
     countsAttempt?: boolean;
     /** The owner approved the risk assessment; the runner skips it. */
     riskApproved?: boolean;
-  } = {}
+  } = {},
+  env: Env = process.env as Env
 ): Promise<string | null> {
   const {
     context = '',
@@ -172,12 +175,14 @@ export async function enqueueRun(
         });
       }
     }
+    const deploymentEnv = runnerDeploymentEnv(env);
     const run: Omit<Run, 'id'> = {
       ticketId,
       projectId: ticket.projectId,
       kind,
       priority: ticket.priority ?? 'normal',
       ...(riskApproved ? { riskApproved: true } : {}),
+      runnerExecutor: deploymentRunnerExecutor(deploymentEnv),
       status: 'queued',
       phase: 'starting',
       context,

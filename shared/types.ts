@@ -297,6 +297,8 @@ export interface Run {
   summary: string;
   error: string | null;
   executionName: string | null;
+  /** Set at enqueue; only that deployment's dispatcher may claim the run. */
+  runnerExecutor?: 'cloud_run' | 'local';
   startedAt: number;
   finishedAt: number | null;
   /** Last push of live cost/token totals (dashboard). */

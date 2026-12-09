@@ -4,6 +4,7 @@ import {
   applyLlmEnv,
   deploymentLlmProvider,
   deploymentRunnerExecutor,
+  dispatchClaimsRun,
   maxConcurrentRuns,
   llmEnvOverrides,
   projectLlmProvider,
@@ -93,6 +94,17 @@ test('deploymentLlmProvider defaults local to ollama', () => {
     deploymentLlmProvider({ KANCODE_RUNNER_EXECUTOR: 'local' }),
     'ollama'
   );
+});
+
+test('dispatchClaimsRun separates local and cloud queue', () => {
+  const local = { KANCODE_RUNNER_EXECUTOR: 'local' } as const;
+  assert.equal(dispatchClaimsRun({ runnerExecutor: 'local' }, local), true);
+  assert.equal(
+    dispatchClaimsRun({ runnerExecutor: 'cloud_run' }, local),
+    false
+  );
+  assert.equal(dispatchClaimsRun({}, local), false);
+  assert.equal(dispatchClaimsRun({ runnerExecutor: 'cloud_run' }, {}), true);
 });
 
 test('applyLlmEnv mutates target', () => {

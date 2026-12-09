@@ -1,7 +1,7 @@
 import { budgetAllowsRuns } from './budget.ts';
 import { errorMessage } from './errors.ts';
 import { transitionTicket } from './flow.ts';
-import { maxConcurrentRuns, type Env } from './llm.ts';
+import { dispatchClaimsRun, maxConcurrentRuns, type Env } from './llm.ts';
 import { notifyTicket } from './notify.ts';
 import { orderQueue } from './queue.ts';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -27,9 +27,12 @@ export async function dispatchQueuedRuns(
     .collection('runs')
     .where('status', '==', 'running')
     .get();
+  const activeMine = active.docs.filter(doc =>
+    dispatchClaimsRun(docOf<Run>(doc), env)
+  );
   // Runs whose runner stopped reporting are failed; each in its own
   // transaction, so they can be closed at the same time.
-  const stale = active.docs.filter(doc => {
+  const stale = activeMine.filter(doc => {
     const run = doc.data() as Run;
     return !runStillActive(
       {
@@ -70,7 +73,7 @@ export async function dispatchQueuedRuns(
       );
     })
   );
-  let running = active.docs.length - stale.length;
+  let running = activeMine.length - stale.length;
 
   const queued = await db
     .collection('runs')
@@ -82,7 +85,9 @@ export async function dispatchQueuedRuns(
   // budget is raised or the month changes. Running runs finish.
   if (queued.empty || !(await budgetAllowsRuns(db, now))) return;
   const next = orderQueue(
-    queued.docs.map(doc => ({ ...docOf<Run>(doc), doc }))
+    queued.docs
+      .map(doc => ({ ...docOf<Run>(doc), doc }))
+      .filter(item => dispatchClaimsRun(item, env))
   ).map(item => item.doc);
 
   for (const doc of next) {
