@@ -36,9 +36,31 @@ function repoRoot(env: Env): string {
   return env.KANCODE_REPO_ROOT?.trim() || process.cwd();
 }
 
-/** Merges `.env.local` into deployment env (Next and long-lived dispatchers omit it). */
+/** Keys safe to merge from `.env.local` (single-line); skips multiline secrets like PEMs. */
+const RUNNER_ENV_FILE_KEYS = [
+  'KANCODE_LLM_PROVIDER',
+  'KANCODE_RUNNER_EXECUTOR',
+  'KANCODE_MAX_CONCURRENT_RUNS',
+  'KANCODE_REPO_ROOT',
+  'KANCODE_ENV_FILE',
+  'KANCODE_DISPATCH_INTERVAL_MS',
+  'CLAUDE_MODEL',
+  'CLAUDE_REVIEW_MODEL',
+  'CLAUDE_CODE_MAX_OUTPUT_TOKENS',
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_API_KEY',
+] as const;
+
+/** Merges `.env.local` LLM/runner keys (Next and long-lived dispatchers omit them). */
 export function runnerDeploymentEnv(base: Env = process.env): Env {
-  return { ...base, ...readDotEnvFile(repoRoot(base), base) };
+  const fileEnv = readDotEnvFile(repoRoot(base), base);
+  const picked: Record<string, string> = {};
+  for (const key of RUNNER_ENV_FILE_KEYS) {
+    const value = fileEnv[key];
+    if (value !== undefined) picked[key] = value;
+  }
+  return { ...base, ...picked };
 }
 
 /** `.env.local` for local worker spawns (Next dev does not load it into process.env). */
