@@ -34,6 +34,17 @@ test('shouldAssess: fresh implementations, unless approved or off', () => {
   ] as const) {
     assert.equal(shouldAssess({ kind }, on, none), false);
   }
+  const risk: TicketRisk = {
+    level: 'low',
+    summary: 'ok',
+    factors: [],
+    plan: 'do it',
+    assessedAt: 1,
+    runId: 'r',
+    decision: null,
+    decidedAt: null,
+  };
+  assert.equal(shouldAssess({ kind: 'implement' }, on, { risk }), false);
 });
 
 test('shouldAssess: a resume re-assesses only if no assessment was made', () => {

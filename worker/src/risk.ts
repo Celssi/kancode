@@ -22,7 +22,7 @@ export function shouldAssess(
 ): boolean {
   if ((project.riskThreshold ?? DEFAULT_RISK_THRESHOLD) === 'off') return false;
   if (run.riskApproved) return false;
-  if (run.kind === 'implement') return true;
+  if (run.kind === 'implement') return !ticket.risk;
   return run.kind === 'resume' && !ticket.risk;
 }
 

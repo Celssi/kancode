@@ -44,6 +44,9 @@ export async function tryRequeueAfterOllamaFlake(
   });
 
   const env = runnerDeploymentEnv(process.env);
+  const approved =
+    ticket.risk?.decision === 'approved' ||
+    (ticket.risk != null && ctx.run.riskApproved);
   const runId = await enqueueRun(
     db,
     ticket.id,
@@ -54,6 +57,7 @@ export async function tryRequeueAfterOllamaFlake(
         message.slice(0, 800),
       ].join('\n\n'),
       countsAttempt: false,
+      ...(approved ? { riskApproved: true } : {}),
     },
     env
   );

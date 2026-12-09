@@ -419,6 +419,8 @@ async function executeRun(
       references
     );
     if (plan === null) return;
+  } else if (ticket.risk?.plan) {
+    plan = ticket.risk.plan;
   }
   const first = await session.prompt(
     ticketPrompt({
