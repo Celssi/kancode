@@ -130,6 +130,7 @@ function startLocalRunnerJob(
   const root = repoRoot(merged);
   const llm = resolveLlmConfig(null, merged);
   const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
     ...merged,
     RUN_ID: runId,
     ...llmEnvOverrides(llm, merged),
