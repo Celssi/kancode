@@ -83,31 +83,42 @@ export async function cloneReference(options: {
   return dir;
 }
 
+/** Gives a valid GitHub token; called before every authenticated git call. */
+export type TokenSource = () => Promise<string>;
+
 /**
  * The ticket's clone of the repository. The agent works without the token;
- * Kancode fetches and pushes with it explicitly.
+ * Kancode fetches and pushes with it explicitly. Tokens expire in an hour
+ * and a run can take longer, so each authenticated call asks for a current one.
  */
 export class RepoSession {
   readonly dir: string;
   readonly branch: string;
-  private readonly token: string;
+  private token = '';
+  private readonly tokenSource: TokenSource;
   private readonly repoFullName: string;
-  private readonly authedUrl: string;
   private readonly log: EventLog;
 
   private constructor(options: {
     dir: string;
     branch: string;
-    token: string;
+    token: TokenSource;
     repoFullName: string;
     log: EventLog;
   }) {
     this.dir = options.dir;
     this.branch = options.branch;
-    this.token = options.token;
+    this.tokenSource = options.token;
     this.repoFullName = options.repoFullName;
-    this.authedUrl = `https://x-access-token:${options.token}@github.com/${options.repoFullName}.git`;
     this.log = options.log;
+  }
+
+  private async renewToken(): Promise<void> {
+    this.token = await this.tokenSource();
+  }
+
+  private get authedUrl(): string {
+    return `https://x-access-token:${this.token}@github.com/${this.repoFullName}.git`;
   }
 
   /**
@@ -119,12 +130,13 @@ export class RepoSession {
   static async clone(options: {
     dir: string;
     branch: string;
-    token: string;
+    token: TokenSource;
     repoFullName: string;
     log: EventLog;
     reuse?: { baseBranch: string };
   }): Promise<RepoSession> {
     const repo = new RepoSession(options);
+    await repo.renewToken();
     if (options.reuse && (await exists(`${repo.dir}/.git`))) {
       try {
         await repo.refresh(options.reuse.baseBranch);
@@ -209,7 +221,8 @@ export class RepoSession {
     });
   }
 
-  gitAuthed(args: string): Promise<string> {
+  async gitAuthed(args: string): Promise<string> {
+    await this.renewToken();
     return must(`git ${this.authArgs} ${args}`, {
       cwd: this.dir,
       secret: [this.token, this.basicAuth],
@@ -218,6 +231,7 @@ export class RepoSession {
   }
 
   private async withGitHubAuth(run: () => Promise<void>): Promise<void> {
+    await this.renewToken();
     const header = `AUTHORIZATION: basic ${this.basicAuth}`;
     await this.git(`config http.https://github.com/.extraheader "${header}"`);
     try {
@@ -247,6 +261,7 @@ export class RepoSession {
    * left in conflict (empty when the merge was clean and committed).
    */
   async mergeBase(baseBranch: string): Promise<string[]> {
+    await this.renewToken();
     await must(`git ${this.authArgs} fetch -q origin "${baseBranch}"`, {
       cwd: this.dir,
       secret: this.basicAuth,
@@ -279,6 +294,7 @@ export class RepoSession {
     // the pack wants, and git fetches them from the promisor remote (origin)
     // mid-push. The header authenticates that fetch; the token URL does not,
     // and without it git prompts for a username and the push fails.
+    await this.renewToken();
     await must(
       `git ${this.authArgs} push origin "HEAD:refs/heads/${this.branch}"`,
       { cwd: this.dir, secret: [this.token, this.basicAuth] }

@@ -2,13 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { errorMessage } from '../../shared/errors.ts';
 import { docOf } from '../../shared/firestore.ts';
-import {
-  addComment,
-  evaluateTicketCi,
-  loadTicket,
-  transitionTicket,
-} from '../../shared/flow.ts';
-import { installationToken } from '../../shared/github.ts';
+import { addComment, loadTicket, transitionTicket } from '../../shared/flow.ts';
 import {
   agentServerConfig,
   MCP_PRIVATE_DOC,
@@ -73,6 +67,11 @@ import {
   publishPullRequest,
 } from './pullRequest.ts';
 import { cloneReference, RepoSession } from './repo.ts';
+import {
+  referenceToken,
+  repoToken,
+  requestCiEvaluation,
+} from './githubAccess.ts';
 import { reviewLoop } from './reviewLoop.ts';
 import { agentLimits } from './limits.ts';
 import { riskPrompt, shouldAssess } from './risk.ts';
@@ -150,23 +149,18 @@ async function loadReferences(
   const byRepo = new Map(
     projects.map(project => [project.repoFullName.toLowerCase(), project])
   );
-  const tokens = new Map<number, Promise<string>>();
-  const tokenFor = (installationId: number) => {
-    const pending =
-      tokens.get(installationId) ?? installationToken(installationId);
-    tokens.set(installationId, pending);
-    return pending;
-  };
   const loaded = await Promise.all(
     names.map(async repoFullName => {
       const refProject = byRepo.get(repoFullName.toLowerCase());
       if (!refProject) return null;
       try {
+        const token = await referenceToken(repoFullName);
+        if (!token) throw new Error('Kancode ei antanut lukuoikeutta.');
         const dir = await cloneReference({
           root: `${WORKDIR}/../references`,
           repoFullName,
           reuse,
-          token: await tokenFor(refProject.installationId),
+          token,
         });
         log.add('status', `Viiterepo ${repoFullName}`);
         return { repoFullName, dir };
@@ -432,7 +426,7 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   const repo = await RepoSession.clone({
     dir: checkoutDir(WORKDIR, project.repoFullName, reuse),
     branch,
-    token: await installationToken(project.installationId),
+    token: repoToken,
     repoFullName: project.repoFullName,
     log,
     ...(reuse ? { reuse: { baseBranch: project.defaultBranch } } : {}),
@@ -616,7 +610,7 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   await releaseTicket(ctx);
   // Repos without CI merge now; with CI, the webhook takes it from here.
   await sleep(CI_GRACE_MS);
-  await evaluateTicketCi(db, ticket.id).catch(error =>
+  await requestCiEvaluation().catch(error =>
     console.error('CI evaluation failed', error)
   );
   return noop;

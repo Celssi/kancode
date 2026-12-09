@@ -6,6 +6,8 @@ import { notifyTicket } from './notify.ts';
 import { orderQueue } from './queue.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import { docOf } from './firestore.ts';
+import type { StartRunnerJob } from './jobs.ts';
+import { newRunnerSecret } from './runnerAuth.ts';
 import { runStillActive, type Run } from './types.ts';
 
 /** How many queued runs are read to pick the next ones from. */
@@ -18,7 +20,7 @@ const QUEUE_WINDOW = 50;
  */
 export async function dispatchQueuedRuns(
   db: Firestore,
-  startJob: (runId: string) => Promise<string | null>,
+  startJob: StartRunnerJob,
   env: Env = process.env
 ): Promise<void> {
   const limit = maxConcurrentRuns(env);
@@ -94,6 +96,8 @@ export async function dispatchQueuedRuns(
     if (running >= limit) return;
     // One claim at a time: the running count decides whether the next run
     // may start, so the claims must not overlap.
+    // Each execution gets its own secret for GitHub tokens (runnerAuth.ts).
+    const { secret, hash } = newRunnerSecret();
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const claimed = await db.runTransaction(async tx => {
       const fresh = await tx.get(doc.ref);
@@ -103,6 +107,7 @@ export async function dispatchQueuedRuns(
         phase: 'starting',
         startedAt: Date.now(),
         heartbeatAt: Date.now(),
+        runnerSecretHash: hash,
       });
       return true;
     });
@@ -113,7 +118,7 @@ export async function dispatchQueuedRuns(
       .doc(doc.get('ticketId') as string)
       .update({ status: 'in_progress', updatedAt: Date.now() });
     try {
-      const executionName = await startJob(doc.id);
+      const executionName = await startJob(doc.id, secret);
       await doc.ref.update({ executionName });
     } catch (error) {
       await doc.ref.update({
