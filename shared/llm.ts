@@ -103,9 +103,12 @@ export function resolveLlmConfig(
   };
 }
 
+const DEFAULT_OLLAMA_MAX_OUTPUT_TOKENS = '65536';
+
 /** Env vars the Claude Agent SDK / Anthropic client read for routing. */
 export function llmEnvOverrides(
-  config: ResolvedLlmConfig
+  config: ResolvedLlmConfig,
+  deploymentEnv: Env = process.env as Env
 ): Record<string, string> {
   const env: Record<string, string> = {
     ANTHROPIC_API_KEY: config.anthropicApiKey,
@@ -116,6 +119,13 @@ export function llmEnvOverrides(
   if (config.anthropicAuthToken) {
     env.ANTHROPIC_AUTH_TOKEN = config.anthropicAuthToken;
   }
+  const maxOutput = deploymentEnv.CLAUDE_CODE_MAX_OUTPUT_TOKENS?.trim();
+  if (maxOutput) {
+    env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = maxOutput;
+  } else if (config.provider === 'ollama') {
+    // Ollama runs via the Claude Agent SDK default cap (32k) is easy to hit on long turns.
+    env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = DEFAULT_OLLAMA_MAX_OUTPUT_TOKENS;
+  }
   return env;
 }
 
@@ -123,7 +133,7 @@ export function applyLlmEnv(
   config: ResolvedLlmConfig,
   target: Env = process.env as Env
 ): void {
-  for (const [key, value] of Object.entries(llmEnvOverrides(config))) {
+  for (const [key, value] of Object.entries(llmEnvOverrides(config, target))) {
     target[key] = value;
   }
 }

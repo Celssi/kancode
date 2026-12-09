@@ -32,6 +32,7 @@ describe('resolveLlmConfig', () => {
       ANTHROPIC_API_KEY: '',
       ANTHROPIC_BASE_URL: 'http://127.0.0.1:11434',
       ANTHROPIC_AUTH_TOKEN: 'ollama',
+      CLAUDE_CODE_MAX_OUTPUT_TOKENS: '65536',
     });
   });
 

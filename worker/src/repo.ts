@@ -95,9 +95,6 @@ export class RepoSession {
         secret: repo.token,
       }
     );
-    await repo.git(
-      `remote set-url origin https://github.com/${options.repoFullName}.git`
-    );
     await repo.git(`config user.name "Kancode Agent"`);
     await repo.git(
       `config user.email "kancode-agent@users.noreply.github.com"`
@@ -107,19 +104,28 @@ export class RepoSession {
       { cwd: repo.dir }
     );
     if (remoteBranch.code === 0) {
-      await repo.git(
-        `fetch "${repo.authedUrl}" "${repo.branch}:${repo.branch}"`
-      );
-      await repo.git(`checkout "${repo.branch}"`);
+      // Blobless checkout may lazy-fetch blobs from origin; auth header required.
+      await repo.gitAuthed(`fetch -q origin "${repo.branch}:${repo.branch}"`);
+      await repo.gitAuthed(`checkout "${repo.branch}"`);
       options.log.add('status', `Jatketaan haaraa ${repo.branch}`);
     } else {
       await repo.git(`checkout -b "${repo.branch}"`);
     }
+    await repo.git(
+      `remote set-url origin https://github.com/${options.repoFullName}.git`
+    );
     return repo;
   }
 
   git(args: string): Promise<string> {
     return must(`git ${args}`, { cwd: this.dir, secret: this.token });
+  }
+
+  gitAuthed(args: string): Promise<string> {
+    return must(`git ${this.authArgs} ${args}`, {
+      cwd: this.dir,
+      secret: [this.token, this.basicAuth],
+    });
   }
 
   /**

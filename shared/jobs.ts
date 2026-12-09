@@ -78,7 +78,7 @@ function startLocalRunnerJob(
     ...process.env,
     ...env,
     RUN_ID: runId,
-    ...llmEnvOverrides(llm),
+    ...llmEnvOverrides(llm, env),
   };
   const nodeArgs = ['worker/src/index.ts'];
   const envFile = env.KANCODE_ENV_FILE?.trim() || '.env.local';
