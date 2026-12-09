@@ -16,7 +16,11 @@ test('needsApproval compares the level with the threshold', () => {
 
 test('shouldAssess: fresh implementations, unless approved or off', () => {
   const on = { riskThreshold: 'high' } as const;
-  const none = { risk: null };
+  const none = {
+    risk: null,
+    splitFromTicketId: undefined,
+    blockedBy: undefined,
+  };
   assert.equal(shouldAssess({ kind: 'implement' }, on, none), true);
   assert.equal(shouldAssess({ kind: 'implement' }, {}, none), true);
   assert.equal(
@@ -44,12 +48,39 @@ test('shouldAssess: fresh implementations, unless approved or off', () => {
     decision: null,
     decidedAt: null,
   };
-  assert.equal(shouldAssess({ kind: 'implement' }, on, { risk }), false);
+  assert.equal(
+    shouldAssess({ kind: 'implement' }, on, {
+      risk,
+      splitFromTicketId: undefined,
+      blockedBy: undefined,
+    }),
+    false
+  );
+});
+
+test('shouldAssess: split second part skips when parent has no risk', () => {
+  const on = { riskThreshold: 'high' } as const;
+  assert.equal(
+    shouldAssess(
+      { kind: 'implement' },
+      on,
+      { risk: null, splitFromTicketId: 'parent', blockedBy: ['other'] },
+      { risk: null }
+    ),
+    false
+  );
 });
 
 test('shouldAssess: a resume re-assesses only if no assessment was made', () => {
   const on = { riskThreshold: 'medium' } as const;
-  assert.equal(shouldAssess({ kind: 'resume' }, on, { risk: null }), true);
+  assert.equal(
+    shouldAssess({ kind: 'resume' }, on, {
+      risk: null,
+      splitFromTicketId: undefined,
+      blockedBy: undefined,
+    }),
+    true
+  );
   const risk: TicketRisk = {
     level: 'low',
     summary: '',
@@ -60,7 +91,14 @@ test('shouldAssess: a resume re-assesses only if no assessment was made', () => 
     decision: null,
     decidedAt: null,
   };
-  assert.equal(shouldAssess({ kind: 'resume' }, on, { risk }), false);
+  assert.equal(
+    shouldAssess({ kind: 'resume' }, on, {
+      risk,
+      splitFromTicketId: undefined,
+      blockedBy: undefined,
+    }),
+    false
+  );
 });
 
 test('riskPrompt asks for a plan and forbids edits', () => {
@@ -79,6 +117,19 @@ test('riskPrompt asks for a plan and forbids edits', () => {
   assert.match(prompt, /submit_risk/);
   assert.match(prompt, /Vain yli 2 v vanhat/);
   assert.doesNotMatch(prompt, /Reference repositories/);
+  assert.doesNotMatch(prompt, /`parts`/);
+});
+
+test('riskPrompt offers splitting only when allowed', () => {
+  const prompt = riskPrompt({
+    ticket: { title: 'Iso uudistus', description: '', branch: 'kancode/x' },
+    project: { repoFullName: 'acme/web', defaultBranch: 'main' },
+    context: '',
+    images: [],
+    allowSplit: true,
+  });
+  assert.match(prompt, /should be split/);
+  assert.match(prompt, /`parts`/);
 });
 
 test('riskPrompt names reference checkouts before the assessment', () => {

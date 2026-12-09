@@ -131,7 +131,7 @@ export function SplitTicketDialog({
         <Center py={10} flexDirection="column" gap={3}>
           <Spinner />
           <Text fontSize="sm" color="fg.muted">
-            Claude pilkkoo tikettiä…
+            AI pilkkoo tikettiä…
           </Text>
         </Center>
       )}

@@ -53,6 +53,7 @@ export function HomePageDialogs({
         ticket={openTicket}
         project={project}
         projects={projectList}
+        onOpenTicket={openTicketById}
         onClose={() => openTicketById(null)}
       />
       {project ? (

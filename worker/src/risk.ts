@@ -2,28 +2,22 @@ import {
   referenceNote,
   type ReferenceCheckout,
 } from '../../shared/referenceRepos.ts';
-import {
-  DEFAULT_RISK_THRESHOLD,
-  type Project,
-  type Run,
-  type Ticket,
-} from '../../shared/types.ts';
+import { shouldAssessForTicket } from '../../shared/splitChain.ts';
+import type { Project, Run, Ticket } from '../../shared/types.ts';
 
 /**
  * Whether this run starts with a risk assessment: a fresh implementation,
  * or a resume of one whose assessment was interrupted by a question —
  * never once the owner has approved it, and never when the project has
- * assessment turned off. Pure.
+ * assessment turned off. Split chains assess once on the parent. Pure.
  */
 export function shouldAssess(
   run: Pick<Run, 'kind' | 'riskApproved'>,
   project: Pick<Project, 'riskThreshold'>,
-  ticket: Pick<Ticket, 'risk'>
+  ticket: Pick<Ticket, 'risk' | 'splitFromTicketId' | 'blockedBy'>,
+  parent?: Pick<Ticket, 'risk'> | null
 ): boolean {
-  if ((project.riskThreshold ?? DEFAULT_RISK_THRESHOLD) === 'off') return false;
-  if (run.riskApproved) return false;
-  if (run.kind === 'implement') return !ticket.risk;
-  return run.kind === 'resume' && !ticket.risk;
+  return shouldAssessForTicket(run, project, ticket, parent ?? undefined);
 }
 
 /** The first prompt of an assessed run: study, plan and rate the risk. Pure. */
@@ -34,6 +28,8 @@ export function riskPrompt(input: {
   images: string[];
   skippedImages?: number;
   references?: readonly ReferenceCheckout[];
+  /** The ticket may be split into parts (a parent, not already split). */
+  allowSplit?: boolean;
 }): string {
   const { ticket, project, context, images } = input;
   const parts = [
@@ -63,5 +59,10 @@ Risk is about what could go wrong in production or be hard to undo, not about ho
 - critical: anything that can lose or leak data, break production for every user, or cannot be rolled back.
 
 Then call the kancode submit_risk tool once, in the language of the ticket: the level, a two-sentence summary, the factors that decided it (one per item), and your implementation plan as a short markdown list. Stop after submitting; you will be told whether to implement.`);
+  if (input.allowSplit) {
+    parts.push(
+      `Also decide whether this ticket should be split. Split only when one agent run is clearly too big for it (many independent areas, a long sequence of steps that each deserve their own review) – most tickets should NOT be split. When splitting, pass \`parts\` to submit_risk: 2–8 ordered parts, each a self-contained title and description that one run can finish and verify. The parts run one after another on one shared branch and end in one pull request, so later parts may build on earlier ones. The risk level and plan still cover the whole ticket.`
+    );
+  }
   return parts.join('\n\n');
 }

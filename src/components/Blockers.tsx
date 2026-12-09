@@ -26,9 +26,11 @@ import { showError } from '@/lib/notify';
 export function Blockers({
   ticket,
   locked,
+  onOpenTicket,
 }: {
   ticket: Ticket;
   locked: boolean;
+  onOpenTicket?: (ticketId: string) => void;
 }) {
   const tickets = useTickets(ticket.projectId);
   const [saving, setSaving] = useState(false);
@@ -98,25 +100,32 @@ export function Blockers({
         ) : null}
       </HStack>
       {blockers.map(blocker => (
-        <HStack
-          key={blocker.id}
-          gap={2}
-          borderWidth="1px"
-          borderRadius="md"
-          px={3}
-          py={1.5}
-        >
-          <LuLink />
-          <Text fontSize="sm" truncate flex={1}>
-            {blocker.title}
-          </Text>
-          <Badge size="sm" colorPalette={STATUS_COLOR[blocker.status]}>
-            {STATUS_LABEL[blocker.status]}
-          </Badge>
+        <HStack key={blocker.id} gap={1}>
+          <Button
+            variant="outline"
+            size="sm"
+            flex={1}
+            justifyContent="flex-start"
+            h="auto"
+            py={2}
+            px={3}
+            onClick={() => onOpenTicket?.(blocker.id)}
+            disabled={!onOpenTicket}
+          >
+            <HStack gap={2} w="full" minW={0}>
+              <LuLink />
+              <Text fontSize="sm" truncate flex={1} textAlign="left">
+                {blocker.title}
+              </Text>
+              <Badge size="sm" colorPalette={STATUS_COLOR[blocker.status]}>
+                {STATUS_LABEL[blocker.status]}
+              </Badge>
+            </HStack>
+          </Button>
           {!locked ? (
             <IconButton
               aria-label={`Poista riippuvuus ${blocker.title}`}
-              size="xs"
+              size="sm"
               variant="ghost"
               disabled={saving}
               onClick={() => save(ids.filter(id => id !== blocker.id))}

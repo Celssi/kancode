@@ -16,6 +16,19 @@ import {
 } from '../../shared/mcp.ts';
 import { continuationNote } from '../../shared/resume.ts';
 import {
+  chainRisk,
+  resolveSplitBranch,
+  splitChainRiskScope,
+  splitChainWorkNote,
+} from '../../shared/splitChain.ts';
+import { loadSplitChainContext } from '../../shared/splitChainContext.ts';
+import {
+  createSplitChain,
+  mayProposeAutoSplit,
+  normalizeSplitParts,
+  shouldAutoSplitParts,
+} from '../../shared/splitApply.ts';
+import {
   isValidRepoName,
   resolveReferenceRepos,
   type ReferenceCheckout,
@@ -251,6 +264,8 @@ async function assess(
   repo: RepoSession,
   session: AgentSession,
   loaded: { ticket: Ticket; project: Project },
+  chain: Awaited<ReturnType<typeof loadSplitChainContext>>,
+  branch: string,
   images: string[],
   skippedImages: number,
   references: ReferenceCheckout[]
@@ -263,6 +278,8 @@ async function assess(
       repo,
       session,
       loaded,
+      chain,
+      branch,
       images,
       skippedImages,
       references
@@ -277,19 +294,29 @@ async function assessOutcome(
   repo: RepoSession,
   session: AgentSession,
   loaded: { ticket: Ticket; project: Project },
+  chain: Awaited<ReturnType<typeof loadSplitChainContext>>,
+  branch: string,
   images: string[],
   skippedImages: number,
   references: ReferenceCheckout[]
 ): Promise<string | null> {
   const { ticket, project } = loaded;
+  const { parent, parts } = chain;
+  const riskScope =
+    parent && ticket.splitFromTicketId
+      ? splitChainRiskScope(parent, parts)
+      : { title: ticket.title, description: ticket.description };
+  const riskHolderId = parent?.id ?? ticket.id;
+  const allowSplit = !parent && mayProposeAutoSplit(ticket);
   const outcome = await session.prompt(
     riskPrompt({
-      ticket,
+      ticket: { ...riskScope, branch },
       project,
       context: ctx.run.context,
       images,
       skippedImages,
       references,
+      allowSplit,
     }),
     { assess: true }
   );
@@ -312,20 +339,55 @@ async function assessOutcome(
     decision: null,
     decidedAt: null,
   };
-  if (!needsApproval(risk.level, project.riskThreshold)) {
+  const split = allowSplit ? normalizeSplitParts(outcome.splitParts ?? []) : [];
+  const splitting = shouldAutoSplitParts(split);
+  const splitList = split.map(part => `- ${part.title}`).join('\n');
+  if (splitting && !needsApproval(risk.level, project.riskThreshold)) {
     await transitionTicket(db, ticket.id, { risk });
     ctx.log.add(
       'status',
-      `Riskiarvio: ${RISK_LABEL[risk.level]} – jatketaan toteutukseen`
+      `Riskiarvio: ${RISK_LABEL[risk.level]} – pilkotaan ${split.length} osaan`
+    );
+    await createSplitChain(db, ticket.id, split);
+    await finishRun(ctx, {
+      status: 'succeeded',
+      phase: 'done',
+      summary: `Pilkottu ${split.length} osaan:\n\n${splitList}`,
+    });
+    return null;
+  }
+  if (!needsApproval(risk.level, project.riskThreshold)) {
+    await transitionTicket(db, riskHolderId, { risk });
+    ctx.log.add(
+      'status',
+      riskHolderId !== ticket.id
+        ? `Riskiarvio tallennettu päätikettiin (${RISK_LABEL[risk.level]}) – jatketaan osan toteutukseen`
+        : `Riskiarvio: ${RISK_LABEL[risk.level]} – jatketaan toteutukseen`
     );
     return risk.plan;
   }
   await transitionTicket(
     db,
-    ticket.id,
-    { status: 'needs_approval', risk },
-    `Riskiarvio: ${RISK_LABEL[risk.level]}. Agentti odottaa lupaasi ennen kuin muuttaa koodia.\n\n${risk.summary}`
+    riskHolderId,
+    {
+      status: 'needs_approval',
+      risk,
+      ...(splitting ? { splitProposal: split } : {}),
+    },
+    `Riskiarvio: ${RISK_LABEL[risk.level]}. Agentti odottaa lupaasi ennen kuin muuttaa koodia.\n\n${risk.summary}${
+      splitting
+        ? `\n\nAgentti ehdottaa pilkkomista ${split.length} osaan; hyväksyntä luo osat ja ajaa ne järjestyksessä:\n\n${splitList}`
+        : ''
+    }`
   );
+  if (riskHolderId !== ticket.id) {
+    await transitionTicket(
+      db,
+      ticket.id,
+      { status: 'todo', currentRunId: null },
+      'Odottaa päätiketin riskilupaa.'
+    );
+  }
   await finishRun(ctx, {
     status: 'needs_approval',
     phase: 'done',
@@ -354,7 +416,10 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   const loaded = await loadTicket(db, run.ticketId);
   if (!loaded) throw new Error('Tikettiä tai projektia ei löydy.');
   const { ticket, project } = loaded;
-  const branch = ticket.branch ?? branchName(ticket);
+  const chain = await loadSplitChainContext(db, ticket);
+  const parent = chain.parent;
+  const branch =
+    resolveSplitBranch(ticket, parent) ?? ticket.branch ?? branchName(ticket);
   ticket.branch = branch;
   await ticketRef.update({ branch, updatedAt: Date.now() });
 
@@ -408,22 +473,33 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
       syncRunProgress(ctx);
     },
   });
+  const chainRiskState = chainRisk(ticket, parent);
   let plan: string | null = null;
-  if (shouldAssess(run, project, ticket)) {
+  if (shouldAssess(run, project, ticket, parent)) {
     plan = await assess(
       ctx,
       repo,
       session,
       loaded,
+      chain,
+      branch,
       images,
       skippedImages,
       references
     );
     if (plan === null) return stopWip;
-  } else if (ticket.risk?.plan) {
-    plan = ticket.risk.plan;
+  } else if (chainRiskState?.plan) {
+    plan = chainRiskState.plan;
   }
   stopWip = startWipCheckpoint(ctx, process.env);
+  const splitNote = parent
+    ? splitChainWorkNote(
+        ticket,
+        chain.partIndex,
+        chain.parts.length || 1,
+        parent
+      )
+    : null;
   const first = await session.prompt(
     ticketPrompt({
       ticket,
@@ -435,6 +511,7 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
       priorWork,
       plan,
       references,
+      splitNote,
     })
   );
   if (first.question) {
@@ -469,18 +546,25 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
   await log.phase('pushing', 'Avataan pull request');
   await repo.push();
   const summary = session.outcome.summary;
+  const prTitle = parent?.title ?? ticket.title;
   const pull = await publishPullRequest({
     project,
     ticket,
     branch,
     kind: run.kind,
     summary,
-    persist: pr =>
-      ticketRef.update({
-        prNumber: pr.number,
-        prUrl: pr.html_url,
+    prTitle,
+    persist: async pullRef => {
+      const patch = {
+        prNumber: pullRef.number,
+        prUrl: pullRef.html_url,
         updatedAt: Date.now(),
-      }),
+      };
+      await ticketRef.update(patch);
+      if (parent) {
+        await db.collection('tickets').doc(parent.id).update(patch);
+      }
+    },
   });
   if (isPullFollowUp(run.kind) && summary) {
     await addComment(db, ticket.id, 'agent', summary);

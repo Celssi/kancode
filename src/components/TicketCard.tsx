@@ -12,6 +12,7 @@ import {
   LuMessageCircleQuestion,
   LuRocket,
   LuShieldAlert,
+  LuLayers,
 } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
 import { activeRunHeadline, type ActiveRunSlice } from '@shared/runDisplay';
@@ -170,6 +171,24 @@ function DeployBadge({ ticket }: { ticket: Ticket }) {
 }
 
 /** High and critical risk show on the card while the ticket is open. */
+function SplitBadge({ ticket }: { ticket: Ticket }) {
+  if (ticket.splitFromTicketId) {
+    return (
+      <Badge size="sm" variant="subtle" colorPalette="purple" gap={1}>
+        <LuLayers /> Osa pilkosta
+      </Badge>
+    );
+  }
+  if ((ticket.splitIntoTicketIds?.length ?? 0) > 0) {
+    return (
+      <Badge size="sm" variant="subtle" colorPalette="purple" gap={1}>
+        <LuLayers /> Pilkottu ({ticket.splitIntoTicketIds!.length})
+      </Badge>
+    );
+  }
+  return null;
+}
+
 function RiskBadge({ ticket }: { ticket: Ticket }) {
   const level = ticket.risk?.level;
   if (!level || level === 'low' || level === 'medium') return null;
@@ -204,6 +223,7 @@ function CardBadges({
       <PrBadge ticket={ticket} />
       <DeployBadge ticket={ticket} />
       <RiskBadge ticket={ticket} />
+      <SplitBadge ticket={ticket} />
       {reviewBlocked ? (
         <Badge size="sm" colorPalette="orange" variant="subtle">
           Katselmointi: korjattavaa

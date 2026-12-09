@@ -13,7 +13,11 @@ import {
   MAX_BLOCKERS,
   pendingBlockers,
 } from '@shared/dependencies';
+import { continuationEnqueueOptions } from '@shared/continuation';
 import { docOf } from '@shared/firestore';
+import { splitChainImplementContext } from '@shared/splitChain';
+import { loadSplitChainContext } from '@shared/splitChainContext';
+import { createSplitChain, mayProposeAutoSplit } from '@shared/splitApply';
 import type { Ticket, TicketComment, TicketRisk } from '@shared/types';
 import { stopActiveRun } from '@/lib/server/cleanup';
 import { dispatch } from '@/lib/server/runs';
@@ -35,6 +39,12 @@ export async function startTicket(
   const loaded = await loadTicket(db, ticketId);
   if (!loaded) throw new HttpError(404, 'Tikettiä ei löydy.');
   const { ticket } = loaded;
+  if ((ticket.splitIntoTicketIds?.length ?? 0) > 0) {
+    throw new HttpError(
+      409,
+      'Tiketti on pilkottu. Avaa osat ja aja ne, ei päätikettiä.'
+    );
+  }
   const pending = pendingBlockers(
     ticket,
     await ticketsById(db, ticket.blockedBy ?? [])
@@ -56,6 +66,55 @@ export async function startTicket(
   const runId = await enqueueRun(db, ticketId, 'implement', {
     restart: true,
   });
+  if (!runId) throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
+  await dispatch();
+  return { runId, waitingFor: [] };
+}
+
+/**
+ * Queues another implement run without restart: branch, risk and
+ * Ollama auto-retry count stay; the agent gets prior-work context.
+ */
+export async function continueTicket(
+  db: Firestore,
+  ticketId: string,
+  options: { context?: string } = {}
+): Promise<{ runId: string | null; waitingFor: string[] }> {
+  const loaded = await loadTicket(db, ticketId);
+  if (!loaded) throw new HttpError(404, 'Tikettiä ei löydy.');
+  const { ticket } = loaded;
+  if ((ticket.splitIntoTicketIds?.length ?? 0) > 0) {
+    throw new HttpError(
+      409,
+      'Tiketti on pilkottu. Jatka pilkon osia, ei päätikettiä.'
+    );
+  }
+  const pending = pendingBlockers(
+    ticket,
+    await ticketsById(db, ticket.blockedBy ?? [])
+  );
+  if (pending.length > 0) {
+    if (ticket.currentRunId) {
+      throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
+    }
+    const titles = pending.map(blocker => blocker.title);
+    await transitionTicket(
+      db,
+      ticketId,
+      { status: 'todo', order: Date.now() },
+      `Odottaa tikettejä: ${titles.map(t => `“${t}”`).join(', ')}. Agentti aloittaa, kun ne ovat valmiita.`
+    );
+    return { runId: null, waitingFor: titles };
+  }
+  const context =
+    options.context?.trim() ||
+    'Jatka tikettiä. Hyödynnä branchin aiempi työ ja commit-historia.';
+  const runId = await enqueueRun(
+    db,
+    ticketId,
+    'implement',
+    continuationEnqueueOptions(ticket, context)
+  );
   if (!runId) throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
   await dispatch();
   return { runId, waitingFor: [] };
@@ -131,22 +190,51 @@ export async function decideRisk(
     await transitionTicket(
       db,
       ticketId,
-      { status: 'backlog', risk: decided },
+      { status: 'backlog', risk: decided, splitProposal: null },
       `Riskiarvio hylättiin – tiketti palasi backlogiin.${note ? `\n\n${note}` : ''}`
     );
     return { started: false };
   }
 
+  const proposal = ticket.splitProposal ?? [];
+  if (proposal.length > 0 && mayProposeAutoSplit(ticket)) {
+    await transitionTicket(
+      db,
+      ticketId,
+      { risk: decided },
+      `Riskiarvio hyväksyttiin – tiketti pilkotaan ${proposal.length} osaan.${note ? `\n\n${note}` : ''}`
+    );
+    await createSplitChain(db, ticketId, proposal, { note });
+    return { started: true };
+  }
+
+  const partIds = ticket.splitIntoTicketIds ?? [];
+  const implementOn = partIds[0] ?? ticketId;
   await transitionTicket(
     db,
     ticketId,
-    { risk: decided },
-    `Riskiarvio hyväksyttiin – agentti toteuttaa suunnitelman.${note ? `\n\n${note}` : ''}`
+    { risk: decided, ...(partIds.length > 0 ? { status: 'backlog' } : {}) },
+    partIds.length > 0
+      ? `Riskiarvio hyväksyttiin – ensimmäinen osa jonoon.${note ? `\n\n${note}` : ''}`
+      : `Riskiarvio hyväksyttiin – agentti toteuttaa suunnitelman.${note ? `\n\n${note}` : ''}`
   );
-  const runId = await enqueueRun(db, ticketId, 'implement', {
-    context: approvedContext(risk, note),
+  let context = approvedContext(risk, note);
+  if (partIds.length > 0) {
+    const partSnap = await db.collection('tickets').doc(implementOn).get();
+    const partTicket = partSnap.exists ? docOf<Ticket>(partSnap) : ticket;
+    const chain = await loadSplitChainContext(db, partTicket);
+    const part = chain.parts[0] ?? partTicket;
+    context = splitChainImplementContext(
+      { ...ticket, risk: decided },
+      part,
+      1,
+      chain.parts.length || partIds.length,
+      note
+    );
+  }
+  const runId = await enqueueRun(db, implementOn, 'implement', {
+    context,
     riskApproved: true,
-    // The assessment run already counted; approving is not a retry.
     countsAttempt: false,
   });
   await dispatch();

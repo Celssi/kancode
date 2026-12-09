@@ -22,6 +22,8 @@ export function ticketPrompt(input: {
   /** The plan this run's own risk assessment made, when it made one. */
   plan?: string | null;
   references?: readonly ReferenceCheckout[];
+  /** Split-chain part context (shared branch / order). */
+  splitNote?: string | null;
 }): string {
   const { ticket, project, run, setupLog, images, priorWork } = input;
   const parts = [
@@ -53,6 +55,7 @@ export function ticketPrompt(input: {
   }
   if (setupLog) parts.push(`Setup output (tail):\n\`\`\`\n${setupLog}\n\`\`\``);
   if (!isPullFollowUp(run.kind) && priorWork) parts.push(priorWork);
+  if (input.splitNote) parts.push(input.splitNote);
   if (input.plan) {
     parts.push(
       `You assessed this ticket above, and its risk is within what the owner allows. Now implement it following your plan:\n\n${input.plan}`

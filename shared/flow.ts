@@ -5,6 +5,7 @@ import { isWaiting, pendingBlockers } from './dependencies.ts';
 import { HttpError, errorMessage } from './errors.ts';
 import { docOf } from './firestore.ts';
 import { installationOctokit, splitRepo } from './github.ts';
+import { enqueueOptionsForSplitPart } from './splitChainContext.ts';
 import { decideDeployState, finishDeploy, startDeploy } from './deploy.ts';
 import { notifyDeploy, notifyTicket } from './notify.ts';
 import { runnerDeploymentEnv } from './jobs.ts';
@@ -102,11 +103,19 @@ export async function queueUnblocked(
     waiting.map(async ticket => {
       const blockers = await ticketsById(db, ticket.blockedBy ?? []);
       if (pendingBlockers(ticket, blockers).length > 0) return;
+      const projectSnap = await db
+        .collection('projects')
+        .doc(ticket.projectId)
+        .get();
+      const project = projectSnap.exists ? docOf<Project>(projectSnap) : null;
+      const splitExtras = project
+        ? await enqueueOptionsForSplitPart(db, ticket, project)
+        : {};
       const runId = await enqueueRun(
         db,
         ticket.id,
         'implement',
-        { restart: false, countsAttempt: true },
+        { restart: false, countsAttempt: true, ...splitExtras },
         env
       );
       if (runId) {

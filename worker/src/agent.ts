@@ -9,6 +9,7 @@ import {
   RISK_LEVELS,
   type RiskAssessment,
   type RunPhase,
+  type TicketDraft,
 } from '../../shared/types.ts';
 import { agentSdkEffort } from '../../shared/ollamaTuning.ts';
 import type { Env } from '../../shared/llm.ts';
@@ -46,6 +47,8 @@ export interface AgentOutcome {
   isError: boolean;
   /** Set when an assessing run submitted its risk assessment. */
   risk: RiskAssessment | null;
+  /** Ordered parts when the agent recommends splitting the parent ticket. */
+  splitParts: TicketDraft[] | null;
 }
 
 function describeTool(name: string, input: Record<string, unknown>): string {
@@ -84,6 +87,7 @@ export async function runAgent(options: {
   const { log } = options;
   let question: string | null = null;
   let risk: RiskAssessment | null = null;
+  let splitParts: TicketDraft[] | null = null;
 
   const assessTools = options.assess
     ? [
@@ -97,9 +101,25 @@ export async function runAgent(options: {
               .array(z.string())
               .describe('What decided the level, one point each.'),
             plan: z.string().describe('The implementation plan, markdown.'),
+            parts: z
+              .array(
+                z.object({
+                  title: z.string().min(1).max(300),
+                  description: z.string().max(20000),
+                  priority: z.enum(['low', 'normal', 'high']),
+                })
+              )
+              .min(2)
+              .max(8)
+              .optional()
+              .describe(
+                'Optional ordered split into 2–8 parts when one run is too large or scopes are independent. Omit when a single run is enough.'
+              ),
           },
           async args => {
-            risk = args;
+            const { parts, ...assessment } = args;
+            risk = assessment;
+            if (parts?.length) splitParts = parts;
             return {
               content: [
                 { type: 'text', text: 'Assessment recorded. Stop now.' },
@@ -162,6 +182,7 @@ export async function runAgent(options: {
     sessionId: null,
     isError: false,
     risk: null,
+    splitParts: null,
   };
 
   let mainAssistantFrames = 0;
@@ -278,5 +299,6 @@ export async function runAgent(options: {
   }
   outcome.question = question;
   outcome.risk = risk;
+  outcome.splitParts = splitParts;
   return outcome;
 }

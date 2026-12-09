@@ -67,9 +67,12 @@ export async function publishPullRequest(options: {
   branch: string;
   kind: Run['kind'];
   summary: string;
+  /** Defaults to the ticket title; split chains use the parent title. */
+  prTitle?: string;
   persist: (pull: PullRef) => Promise<unknown>;
 }): Promise<PullRef> {
   const { project, ticket, branch } = options;
+  const title = options.prTitle?.trim() || ticket.title;
   const { owner, repo } = splitRepo(project.repoFullName);
   const octokit = installationOctokit(project.installationId);
   const body = `${options.summary || ticket.title}\n\n---\nKancode-tiketti: ${APP_URL}/?ticket=${ticket.id}`;
@@ -83,7 +86,7 @@ export async function publishPullRequest(options: {
         repo,
         head: branch,
         base: project.defaultBranch,
-        title: ticket.title,
+        title,
         body,
       });
       pull = { number: pr.number, html_url: pr.html_url };

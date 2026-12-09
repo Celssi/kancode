@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { HttpError } from '@shared/errors';
 import { addComment, enqueueRun, transitionTicket } from '@shared/flow';
+import { splitSharedBranchForParent } from '@shared/splitChain';
 import { newTicket } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
 import { dispatch } from '@/lib/server/runs';
@@ -33,6 +34,11 @@ export const POST = route<{ id: string }, z.infer<typeof Body>>(
     const projectId = parent.get('projectId') as string;
 
     const now = Date.now();
+    const sharedBranch = splitSharedBranchForParent({
+      id: params.id,
+      title: parentTitle,
+      splitSharedBranch: parent.get('splitSharedBranch') as string | null,
+    });
     const batch = db.batch();
     let previousId: string | null = null;
     const refs = body.tickets.map((draft, index) => {
@@ -47,9 +53,21 @@ export const POST = route<{ id: string }, z.infer<typeof Body>>(
         },
         now + index
       );
-      batch.set(ref, previousId ? { ...doc, blockedBy: [previousId] } : doc);
+      batch.set(ref, {
+        ...doc,
+        splitFromTicketId: params.id,
+        branch: sharedBranch,
+        ...(previousId ? { blockedBy: [previousId] } : {}),
+      });
       previousId = ref.id;
       return ref;
+    });
+    const partIds = refs.map(ref => ref.id);
+    batch.update(db.collection('tickets').doc(params.id), {
+      splitIntoTicketIds: partIds,
+      splitSharedBranch: sharedBranch,
+      branch: sharedBranch,
+      updatedAt: now,
     });
     await batch.commit();
     await transitionTicket(

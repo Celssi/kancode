@@ -31,6 +31,7 @@ import {
   LuGitMerge,
   LuPencil,
   LuPlay,
+  LuRotateCcw,
   LuSend,
   LuSplit,
   LuSquare,
@@ -54,7 +55,13 @@ import {
   isQueued,
   timeAgo,
 } from '@/lib/board';
-import { updateTicket, useComments, useRun, useRuns } from '@/lib/firestore';
+import {
+  updateTicket,
+  useComments,
+  useRun,
+  useRuns,
+  useTickets,
+} from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
@@ -69,6 +76,9 @@ import {
 } from '@/lib/attachments';
 import { RunHistory } from '@/components/RunLog';
 import { Blockers } from '@/components/Blockers';
+import { SplitTicketLinks } from '@/components/SplitTicketLinks';
+import { SplitChainRisk } from '@/components/SplitChainRisk';
+import { chainRisk } from '@shared/splitChain';
 import { TicketProgress } from '@/components/TicketProgress';
 import { TicketActiveRunBanner } from '@/components/TicketActiveRunBanner';
 import { RiskAssessingBanner } from '@/components/RiskAssessingBanner';
@@ -476,6 +486,21 @@ const STARTABLE_STATUSES: Ticket['status'][] = [
   'todo',
   ...RERUN_STATUSES,
 ];
+const CONTINUE_STATUSES: Ticket['status'][] = ['backlog', 'todo', 'failed'];
+
+/** Prior work exists: continuation should not wipe branch or retries. */
+function ticketHasContinuableWork(ticket: Ticket): boolean {
+  return Boolean(
+    ticket.branch ||
+    (ticket.attempts ?? 0) > 0 ||
+    (ticket.ollamaAutoRetries ?? 0) > 0 ||
+    ticket.risk
+  );
+}
+
+function ticketIsSplitParent(ticket: Ticket): boolean {
+  return (ticket.splitIntoTicketIds?.length ?? 0) > 0;
+}
 
 /** Moves a ticket to a column; Todo queues the agent. */
 function moveTicket(
@@ -674,6 +699,66 @@ function useSplit(ticketId: string) {
   return { ...state, start, close };
 }
 
+/** "Continue" (keeps branch and risk) and "start" / "start over". */
+function StartButtons({
+  ticket,
+  action,
+  run,
+}: {
+  ticket: Ticket;
+  action: string | null;
+  run: ReturnType<typeof useTicketAction>['run'];
+}) {
+  const canStart =
+    !ticketIsSplitParent(ticket) &&
+    !isQueued(ticket) &&
+    STARTABLE_STATUSES.includes(ticket.status);
+  if (!canStart) return null;
+  const canContinue =
+    CONTINUE_STATUSES.includes(ticket.status) &&
+    ticketHasContinuableWork(ticket);
+  const startLabel = canContinue
+    ? 'Aloita alusta'
+    : RERUN_STATUSES.includes(ticket.status)
+      ? 'Aja agentti uudelleen'
+      : 'Käynnistä agentti';
+  return (
+    <>
+      {canContinue ? (
+        <Button
+          flex={{ base: 1, md: 'initial' }}
+          colorPalette="purple"
+          loading={action === 'continue'}
+          onClick={() =>
+            run('continue', async () => {
+              const { runId } = await api<{ runId: string | null }>(
+                `/api/tickets/${ticket.id}/continue`,
+                {}
+              );
+              toaster.success({
+                title: runId ? 'Jatko lisätty jonoon' : 'Odottaa riippuvuuksia',
+              });
+            })
+          }
+        >
+          <LuPlay />
+          Jatka agentti
+        </Button>
+      ) : null}
+      <Button
+        flex={{ base: 1, md: 'initial' }}
+        colorPalette={canContinue ? undefined : 'purple'}
+        variant={canContinue ? 'outline' : 'solid'}
+        loading={action === 'start'}
+        onClick={() => moveTicket(run, ticket, 'todo')}
+      >
+        {canContinue ? <LuRotateCcw /> : <LuPlay />}
+        {startLabel}
+      </Button>
+    </>
+  );
+}
+
 /** Start / stop / merge / edit buttons and the "…" menu. */
 function TicketActions({
   ticket,
@@ -692,7 +777,6 @@ function TicketActions({
   const split = useSplit(ticket.id);
   const queued = isQueued(ticket);
   const active = ticket.status === 'in_progress' || queued;
-  const canStart = !queued && STARTABLE_STATUSES.includes(ticket.status);
   const canStop =
     active ||
     ticket.status === 'needs_input' ||
@@ -701,19 +785,7 @@ function TicketActions({
 
   return (
     <HStack gap={2} mb={4}>
-      {canStart ? (
-        <Button
-          flex={{ base: 1, md: 'initial' }}
-          colorPalette="purple"
-          loading={action === 'start'}
-          onClick={() => moveTicket(run, ticket, 'todo')}
-        >
-          <LuPlay />
-          {RERUN_STATUSES.includes(ticket.status)
-            ? 'Aja agentti uudelleen'
-            : 'Käynnistä agentti'}
-        </Button>
-      ) : null}
+      <StartButtons ticket={ticket} action={action} run={run} />
       {canStop ? (
         <Button
           flex={{ base: 1, md: 'initial' }}
@@ -785,6 +857,34 @@ function ReferenceBadges({ ticket }: { ticket: Ticket }) {
   );
 }
 
+/** The ticket's own risk, or the split chain's risk from the parent. */
+function RiskSection({
+  ticket,
+  run,
+  onOpenTicket,
+}: {
+  ticket: Ticket;
+  run: Run | null;
+  onOpenTicket: (ticketId: string) => void;
+}) {
+  const tickets = useTickets(ticket.projectId);
+  const parent = ticket.splitFromTicketId
+    ? (tickets ?? []).find(t => t.id === ticket.splitFromTicketId)
+    : undefined;
+  const assessingRisk =
+    !chainRisk(ticket, parent ?? null) && run?.activity === 'risk_assessment';
+  return (
+    <>
+      {assessingRisk ? <RiskAssessingBanner /> : null}
+      {ticket.risk && !ticket.splitFromTicketId ? (
+        <RiskPanel ticket={ticket} risk={ticket.risk} />
+      ) : (
+        <SplitChainRisk ticket={ticket} onOpenParent={onOpenTicket} />
+      )}
+    </>
+  );
+}
+
 function Details({
   ticket,
   run,
@@ -792,6 +892,7 @@ function Details({
   projects,
   editing,
   onDoneEditing,
+  onOpenTicket,
 }: {
   ticket: Ticket;
   run: Run | null;
@@ -799,14 +900,13 @@ function Details({
   projects: Project[];
   editing: boolean;
   onDoneEditing: () => void;
+  onOpenTicket: (ticketId: string) => void;
 }) {
   const active = ticket.status === 'in_progress' || isQueued(ticket);
-  const assessingRisk = !ticket.risk && run?.activity === 'risk_assessment';
 
   return (
     <>
-      {assessingRisk ? <RiskAssessingBanner /> : null}
-      {ticket.risk ? <RiskPanel ticket={ticket} risk={ticket.risk} /> : null}
+      <RiskSection ticket={ticket} run={run} onOpenTicket={onOpenTicket} />
       {ticket.review ? <ReviewPanel review={ticket.review} /> : null}
       {editing ? (
         <Editor
@@ -824,7 +924,10 @@ function Details({
       )}
       {editing ? null : <ReferenceBadges ticket={ticket} />}
       <AttachmentsSection ticket={ticket} locked={active} />
-      <Blockers ticket={ticket} locked={active} />
+      {editing ? null : (
+        <SplitTicketLinks ticket={ticket} onOpen={onOpenTicket} />
+      )}
+      <Blockers ticket={ticket} locked={active} onOpenTicket={onOpenTicket} />
       <Separator my={6} />
       <Text fontSize="xs" color="fg.muted">
         {project?.repoFullName}
@@ -843,6 +946,7 @@ function TicketTabs({
   onTab,
   editing,
   onDoneEditing,
+  onOpenTicket,
 }: {
   ticket: Ticket;
   run: Run | null;
@@ -852,6 +956,7 @@ function TicketTabs({
   onTab: (tab: string) => void;
   editing: boolean;
   onDoneEditing: () => void;
+  onOpenTicket: (ticketId: string) => void;
 }) {
   const comments = useComments(ticket.id);
   const runs = useRuns(ticket.id);
@@ -893,6 +998,7 @@ function TicketTabs({
           projects={projects}
           editing={editing}
           onDoneEditing={onDoneEditing}
+          onOpenTicket={onOpenTicket}
         />
       </Tabs.Content>
       <Tabs.Content value="comments">
@@ -909,11 +1015,13 @@ export function TicketDrawer({
   ticket,
   project,
   projects,
+  onOpenTicket,
   onClose,
 }: {
   ticket: Ticket | null;
   project: Project | null;
   projects: Project[];
+  onOpenTicket: (ticketId: string) => void;
   onClose: () => void;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
@@ -944,6 +1052,7 @@ export function TicketDrawer({
                 ticket={ticket}
                 project={project}
                 projects={projects}
+                onOpenTicket={onOpenTicket}
                 onClose={onClose}
               />
             ) : null}
@@ -961,11 +1070,13 @@ function TicketDrawerBody({
   ticket,
   project,
   projects,
+  onOpenTicket,
   onClose,
 }: {
   ticket: Ticket;
   project: Project | null;
   projects: Project[];
+  onOpenTicket: (ticketId: string) => void;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -1011,6 +1122,7 @@ function TicketDrawerBody({
           onTab={setTab}
           editing={editing}
           onDoneEditing={() => setEditing(false)}
+          onOpenTicket={onOpenTicket}
         />
       </Drawer.Body>
     </>

@@ -150,6 +150,12 @@ export function hasCardBadges(ticket: Ticket): boolean {
   ) {
     return true;
   }
+  if (
+    ticket.splitFromTicketId ||
+    (ticket.splitIntoTicketIds?.length ?? 0) > 0
+  ) {
+    return true;
+  }
   if (ticket.prNumber) return true;
   if (ticket.status === 'done' && ticket.deploy) return true;
   const risk = ticket.risk?.level;

@@ -132,6 +132,22 @@ export function RiskPanel({
           <Markdown>{risk.plan}</Markdown>
         </Box>
       </details>
+      {waiting && (ticket.splitProposal?.length ?? 0) > 0 ? (
+        <Box mt={3}>
+          <Text fontSize="sm" fontWeight="medium">
+            Agentti ehdottaa pilkkomista {ticket.splitProposal?.length} osaan
+          </Text>
+          <List.Root as="ol" fontSize="sm" color="fg.muted" mt={1} ps={4}>
+            {ticket.splitProposal?.map(part => (
+              <List.Item key={part.title}>{part.title}</List.Item>
+            ))}
+          </List.Root>
+          <Text fontSize="xs" color="fg.muted" mt={1}>
+            Hyväksyntä luo osat ja ajaa ne järjestyksessä samaan pull
+            requestiin.
+          </Text>
+        </Box>
+      ) : null}
       {waiting ? (
         <>
           <Text fontSize="xs" color="fg.muted" mt={3}>

@@ -192,6 +192,14 @@ export interface Ticket {
   risk?: TicketRisk | null;
   /** Tickets in the same project that must be done before this one starts. */
   blockedBy?: string[];
+  /** Set on parts created by “split”; the original ticket they came from. */
+  splitFromTicketId?: string;
+  /** Set on the parent when split; ids of the created parts in run order. */
+  splitIntoTicketIds?: string[];
+  /** One git branch for every part of a split chain (parent ticket id + title). */
+  splitSharedBranch?: string | null;
+  /** Agent-proposed parts while risk approval is pending; cleared when split applies. */
+  splitProposal?: TicketDraft[] | null;
   /** Other connected repos the agent may read as examples. `owner/repo`. */
   referenceRepos?: string[];
   /** Set when the PR is merged; tracks the deploy of the merge commit. */
