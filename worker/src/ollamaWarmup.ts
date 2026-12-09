@@ -9,11 +9,15 @@ import {
   ollamaKeepAlive,
 } from '../../shared/ollamaTuning.ts';
 
-/** Default dispatch poll: quicker locally, where there is no other trigger. */
+/**
+ * Fallback dispatch poll. Locally the queue listener starts runs at once, so
+ * the poll only catches stale runs and missed events; it is slow to save
+ * Firestore reads.
+ */
 export function dispatchIntervalMs(env: Env): number {
   const explicit = Number(env.KANCODE_DISPATCH_INTERVAL_MS);
   if (Number.isFinite(explicit) && explicit > 0) return explicit;
-  return env.KANCODE_RUNNER_EXECUTOR === 'local' ? 10_000 : 30_000;
+  return env.KANCODE_RUNNER_EXECUTOR === 'local' ? 5 * 60_000 : 30_000;
 }
 
 /**

@@ -18,6 +18,12 @@ export function ollamaModelNames(tags: unknown): string[] {
 const MODELS_REFRESH_MS = 60_000;
 
 /**
+ * How often the heartbeat is written. Every write is also a read for each
+ * open browser tab, so keep it slow; LOCAL_RUNNER_ONLINE_MS allows misses.
+ */
+export const PRESENCE_INTERVAL_MS = 60_000;
+
+/**
  * Announces the local dispatcher in `runners/local` so both web instances can
  * show the Lokaali / Pilvi toggle and offer the installed Ollama models.
  * Never throws.

@@ -1,14 +1,18 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
+import { errorMessage } from '../../shared/errors.ts';
 import { createRunnerStarter, runnerDeploymentEnv } from '../../shared/jobs.ts';
 import { deploymentRunnerExecutor } from '../../shared/llm.ts';
 import { APP_SETTINGS_PATH, type AppSettings } from '../../shared/types.ts';
+import { coalesce } from './coalesce.ts';
 import { db } from './config.ts';
 import { createOllamaWarmer, dispatchIntervalMs } from './ollamaWarmup.ts';
-import { createPresenceWriter } from './presence.ts';
+import { createPresenceWriter, PRESENCE_INTERVAL_MS } from './presence.ts';
+
+/** Wait before re-subscribing a listener that failed (quota, network). */
+const LISTEN_RETRY_MS = 60_000;
 
 const startEnv = runnerDeploymentEnv(process.env);
-const INTERVAL_MS = dispatchIntervalMs(startEnv);
+const FALLBACK_MS = dispatchIntervalMs(startEnv);
 const warm = createOllamaWarmer(startEnv);
 // Only a local dispatcher announces itself: it is what the toggle routes to.
 const announce =
@@ -16,31 +20,59 @@ const announce =
     ? createPresenceWriter(db, startEnv)
     : null;
 
-async function appSettings(): Promise<AppSettings | null> {
-  try {
-    const snap = await db.doc(APP_SETTINGS_PATH).get();
-    return (snap.data() as AppSettings | undefined) ?? null;
-  } catch {
-    return null;
-  }
-}
+let settings: AppSettings | null = null;
 
-async function tick() {
-  // Re-read .env.local each tick so edits apply without a restart.
+const dispatch = coalesce(async () => {
+  // Re-read .env.local each time so edits apply without a restart.
   const env = runnerDeploymentEnv(process.env);
   await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch(error =>
     console.error('Dispatch failed', error)
   );
+});
+
+/** Keeps a Firestore listener alive: a failed one is re-subscribed later. */
+function keepListening(
+  label: string,
+  subscribe: (onError: (error: Error) => void) => void
+) {
+  const start = () =>
+    subscribe(error => {
+      console.error(`${label} listener failed: ${errorMessage(error)}`);
+      setTimeout(start, LISTEN_RETRY_MS);
+    });
+  start();
 }
 
 console.error(
-  `Kancode local dispatcher (executor=${startEnv.KANCODE_RUNNER_EXECUTOR ?? 'cloud_run'}, interval ${INTERVAL_MS}ms)`
+  `Kancode local dispatcher (executor=${startEnv.KANCODE_RUNNER_EXECUTOR ?? 'cloud_run'}, fallback poll ${FALLBACK_MS}ms)`
 );
 
-for (;;) {
-  // The warm-up does not block dispatching; a cold model loads meanwhile.
-  void appSettings().then(settings => warm(settings));
-  await announce?.();
-  await tick();
-  await sleep(INTERVAL_MS);
+// Queued runs: a new run, or one moved here by the toggle, starts at once.
+// The listener costs a read per changed run instead of a poll every tick.
+// Finished runs dispatch the next one themselves (lifecycle.ts).
+keepListening('Queue', onError =>
+  db
+    .collection('runs')
+    .where('status', '==', 'queued')
+    .onSnapshot(() => void dispatch(), onError)
+);
+
+// The model choice lives in settings; warm the model when it changes.
+// The warm-up does not block dispatching; a cold model loads meanwhile.
+keepListening('Settings', onError =>
+  db.doc(APP_SETTINGS_PATH).onSnapshot(snap => {
+    settings = (snap.data() as AppSettings | undefined) ?? null;
+    void warm(settings);
+  }, onError)
+);
+
+// Fallback: stale runs and anything the listener missed.
+setInterval(() => {
+  void warm(settings);
+  void dispatch();
+}, FALLBACK_MS);
+
+if (announce) {
+  void announce();
+  setInterval(() => void announce(), PRESENCE_INTERVAL_MS);
 }

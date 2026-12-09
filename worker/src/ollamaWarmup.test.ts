@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dispatchIntervalMs, loadedContextLength } from './ollamaWarmup.ts';
 
-test('dispatchIntervalMs polls faster locally unless set', () => {
+test('dispatchIntervalMs polls slower locally unless set', () => {
   assert.equal(dispatchIntervalMs({}), 30_000);
   assert.equal(
     dispatchIntervalMs({ KANCODE_RUNNER_EXECUTOR: 'local' }),
-    10_000
+    300_000
   );
   assert.equal(
     dispatchIntervalMs({

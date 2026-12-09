@@ -75,7 +75,8 @@ test('localRunnerOnline needs a fresh heartbeat', () => {
   const now = 1_000_000;
   assert.equal(localRunnerOnline(null, now), false);
   assert.equal(localRunnerOnline({ heartbeatAt: now - 10_000 }, now), true);
-  assert.equal(localRunnerOnline({ heartbeatAt: now - 61_000 }, now), false);
+  assert.equal(localRunnerOnline({ heartbeatAt: now - 90_000 }, now), true);
+  assert.equal(localRunnerOnline({ heartbeatAt: now - 181_000 }, now), false);
 });
 
 test('deploymentRunnerExecutor', () => {

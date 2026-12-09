@@ -73,8 +73,8 @@ export function runTargetFor(
   return settings?.runnerTarget === 'local' ? 'local' : 'cloud_run';
 }
 
-/** The local dispatcher writes a heartbeat every tick (10 s by default). */
-export const LOCAL_RUNNER_ONLINE_MS = 60_000;
+/** The local dispatcher writes a heartbeat once a minute (presence.ts). */
+export const LOCAL_RUNNER_ONLINE_MS = 3 * 60_000;
 
 /** True while the local dispatcher's heartbeat is fresh. Pure. */
 export function localRunnerOnline(
