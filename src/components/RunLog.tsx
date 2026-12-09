@@ -124,7 +124,11 @@ export function RunLog({
         <Text color="fg.muted">
           {formatDateTime(run.startedAt)}
           {duration !== null ? ` · ${formatDuration(duration)}` : ''} ·{' '}
-          {run.turns} kierrosta · ${run.costUsd.toFixed(2)}
+          {run.turns} kierrosta
+          {(run.outputTokens ?? 0) > 0
+            ? ` · ${run.outputTokens} ulos-tokenia`
+            : ''}{' '}
+          · ${run.costUsd.toFixed(2)}
         </Text>
       </HStack>
       {run.error ? (

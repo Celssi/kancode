@@ -95,6 +95,24 @@ export function useComments(ticketId: string) {
 }
 
 /** The ticket's runs, newest first, at most `count`. */
+/** One run document, live (the ticket's currentRunId). */
+export function useRun(runId: string | null | undefined): Run | null {
+  const [run, setRun] = useState<Run | null>(null);
+  useEffect(() => {
+    if (!runId) return;
+    return onSnapshot(
+      doc(db, 'runs', runId),
+      snap =>
+        setRun(snap.exists() ? ({ id: snap.id, ...snap.data() } as Run) : null),
+      error => {
+        console.error(`Listening run ${runId} failed`, error);
+        setRun(null);
+      }
+    );
+  }, [runId]);
+  return runId ? run : null;
+}
+
 export function useRuns(ticketId: string, count = 10) {
   return useCollection<Run>(
     query(
@@ -186,14 +204,16 @@ export function useRunEvents(runId: string | null) {
 }
 
 /** The run's newest log event, live; null while loading or empty. */
-export function useLatestRunEvent(runId: string): RunEvent | null {
+export function useLatestRunEvent(runId: string | null): RunEvent | null {
   const events = useCollection<RunEvent>(
-    query(
-      collection(db, 'runs', runId, 'events'),
-      orderBy('ts'),
-      limitToLast(1)
-    ),
-    `latest-event:${runId}`
+    runId
+      ? query(
+          collection(db, 'runs', runId, 'events'),
+          orderBy('ts'),
+          limitToLast(1)
+        )
+      : null,
+    `latest-event:${runId ?? 'none'}`
   );
   return events?.[0] ?? null;
 }

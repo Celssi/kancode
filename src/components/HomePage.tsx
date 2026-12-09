@@ -28,11 +28,13 @@ import {
   LuSettings,
 } from 'react-icons/lu';
 import type { AppSettings, Project, Ticket } from '@shared/types';
+import type { ActiveRunSlice } from '@shared/runDisplay';
 import { useAuth } from '@/context/AuthContext';
 import {
   useAppSettings,
   useBacklogTickets,
   useProjects,
+  useActiveRuns,
   useTickets,
 } from '@/lib/firestore';
 import { Board } from '@/components/Board';
@@ -196,12 +198,14 @@ function MainContent({
   hasProjects,
   tickets,
   onConnect,
+  activeRunByTicketId,
   onOpen,
   onAdd,
 }: {
   loading: boolean;
   hasProjects: boolean;
   tickets: Ticket[];
+  activeRunByTicketId: Map<string, ActiveRunSlice>;
   onConnect: () => void;
   onOpen: (id: string) => void;
   onAdd: (status: 'backlog' | 'todo') => void;
@@ -214,7 +218,14 @@ function MainContent({
     );
   }
   if (!hasProjects) return <NoProjects onConnect={onConnect} />;
-  return <Board tickets={tickets} onOpen={onOpen} onAdd={onAdd} />;
+  return (
+    <Board
+      tickets={tickets}
+      activeRunByTicketId={activeRunByTicketId}
+      onOpen={onOpen}
+      onAdd={onAdd}
+    />
+  );
 }
 
 function AppMenu({
@@ -325,6 +336,7 @@ function HomePageMain({
     tickets: Ticket[];
     onOpen: (id: string) => void;
     onAdd: (status: 'backlog' | 'todo') => void;
+    activeRunByTicketId: Map<string, ActiveRunSlice>;
   };
   onConnect: () => void;
   onOpenTicket: (projectId: string, ticketId: string) => void;
@@ -346,6 +358,7 @@ function HomePageMain({
       loading={board.loading}
       hasProjects={projectList.length > 0}
       tickets={board.tickets}
+      activeRunByTicketId={board.activeRunByTicketId}
       onConnect={onConnect}
       onOpen={board.onOpen}
       onAdd={board.onAdd}
@@ -369,6 +382,14 @@ export default function HomePage() {
   const { view, selectView } = useHomeView();
 
   const tickets = useTickets(project?.id ?? null);
+  const activeRuns = useActiveRuns();
+  const activeRunByTicketId = useMemo(() => {
+    const map = new Map<string, ActiveRunSlice>();
+    for (const run of activeRuns ?? []) {
+      map.set(run.ticketId, run);
+    }
+    return map;
+  }, [activeRuns]);
   const { filter, setFilter, searchOpen, toggleSearch, shown } =
     useBoardFilter(tickets);
   const openTicket = useMemo(
@@ -438,6 +459,7 @@ export default function HomePage() {
             tickets: shown,
             onOpen: openTicketById,
             onAdd: newTicket.show,
+            activeRunByTicketId,
           }}
         />
       </Box>

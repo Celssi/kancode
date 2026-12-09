@@ -14,6 +14,7 @@ import {
   LuShieldAlert,
 } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
+import { activeRunHeadline, type ActiveRunSlice } from '@shared/runDisplay';
 import { isWaiting } from '@shared/dependencies';
 import {
   hasCardBadges,
@@ -29,7 +30,13 @@ const PRIORITY_STRIPE = {
   low: 'border.emphasized',
 } as const;
 
-function StatusBadge({ ticket }: { ticket: Ticket }) {
+function StatusBadge({
+  ticket,
+  activeRun,
+}: {
+  ticket: Ticket;
+  activeRun?: ActiveRunSlice | null;
+}) {
   if (isQueued(ticket)) {
     return (
       <Badge colorPalette="cyan" size="sm" gap={1}>
@@ -44,10 +51,14 @@ function StatusBadge({ ticket }: { ticket: Ticket }) {
       </Badge>
     );
   }
-  if (ticket.status === 'in_progress') {
+  if (ticket.status === 'in_progress' || activeRun?.status === 'running') {
+    const line = activeRunHeadline(activeRun) ?? 'Agentti työssä';
     return (
-      <Badge colorPalette="blue" size="sm" gap={1}>
-        <Spinner size="xs" /> Agentti työssä
+      <Badge colorPalette="blue" size="sm" gap={1} maxW="full">
+        <Spinner size="xs" />
+        <Text as="span" truncate>
+          {line}
+        </Text>
       </Badge>
     );
   }
@@ -77,9 +88,11 @@ function StatusBadge({ ticket }: { ticket: Ticket }) {
 
 export function TicketCard({
   ticket,
+  activeRun,
   onOpen,
 }: {
   ticket: Ticket;
+  activeRun?: ActiveRunSlice | null;
   onOpen: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -89,6 +102,7 @@ export function TicketCard({
     <CardFace
       ref={setNodeRef}
       ticket={ticket}
+      activeRun={activeRun}
       placeholder={isDragging}
       onClick={() => onOpen(ticket.id)}
       {...listeners}
@@ -98,8 +112,14 @@ export function TicketCard({
 }
 
 /** The card as it follows the pointer, drawn above the board. */
-export function TicketCardOverlay({ ticket }: { ticket: Ticket }) {
-  return <CardFace ticket={ticket} lifted />;
+export function TicketCardOverlay({
+  ticket,
+  activeRun,
+}: {
+  ticket: Ticket;
+  activeRun?: ActiveRunSlice | null;
+}) {
+  return <CardFace ticket={ticket} activeRun={activeRun} lifted />;
 }
 
 const BORDER_COLOR: Partial<Record<Ticket['status'], string>> = {
@@ -169,12 +189,18 @@ function Age({ ticket }: { ticket: Ticket }) {
   );
 }
 
-function CardBadges({ ticket }: { ticket: Ticket }) {
+function CardBadges({
+  ticket,
+  activeRun,
+}: {
+  ticket: Ticket;
+  activeRun?: ActiveRunSlice | null;
+}) {
   const reviewBlocked = ticket.status === 'review' && ticket.review?.blocking;
   const images = ticket.attachments?.length ?? 0;
   return (
     <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
-      <StatusBadge ticket={ticket} />
+      <StatusBadge ticket={ticket} activeRun={activeRun} />
       <PrBadge ticket={ticket} />
       <DeployBadge ticket={ticket} />
       <RiskBadge ticket={ticket} />
@@ -217,10 +243,11 @@ const CardFace = forwardRef<
   HTMLDivElement,
   {
     ticket: Ticket;
+    activeRun?: ActiveRunSlice | null;
     placeholder?: boolean;
     lifted?: boolean;
   } & Omit<HTMLAttributes<HTMLDivElement>, 'color'>
->(function CardFace({ ticket, placeholder, lifted, ...rest }, ref) {
+>(function CardFace({ ticket, activeRun, placeholder, lifted, ...rest }, ref) {
   const badges = hasCardBadges(ticket);
   return (
     <Box
@@ -249,7 +276,7 @@ const CardFace = forwardRef<
       {badges ? (
         <>
           <CardTitle ticket={ticket} />
-          <CardBadges ticket={ticket} />
+          <CardBadges ticket={ticket} activeRun={activeRun} />
         </>
       ) : (
         // Without badges, a row of its own for the age would leave an empty

@@ -270,6 +270,9 @@ export type RunPhase =
   | 'pushing'
   | 'done';
 
+/** What the runner is doing inside a phase (shown live in the UI). */
+export type RunActivity = 'risk_assessment';
+
 export interface Run {
   id: string;
   ticketId: string;
@@ -281,6 +284,8 @@ export interface Run {
   riskApproved?: boolean;
   status: RunStatus;
   phase: RunPhase;
+  /** Sub-step while phase is running (e.g. risk assessment before edits). */
+  activity?: RunActivity | null;
   /** Extra context for follow-up runs (CI report, answer, review comments). */
   context: string;
   costUsd: number;

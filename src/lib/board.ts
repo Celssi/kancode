@@ -3,7 +3,6 @@ import type {
   RiskLevel,
   RiskThreshold,
   RunKind,
-  RunPhase,
   Ticket,
   TicketStatus,
 } from '@shared/types';
@@ -37,17 +36,7 @@ export const RUN_KIND_LABEL: Record<RunKind, string> = {
   resolve_conflicts: 'Konfliktien ratkaisu',
 };
 
-export const PHASE_LABEL: Record<RunPhase, string> = {
-  starting: 'Käynnistyy',
-  cloning: 'Kloonaa repoa',
-  setup: 'Asentaa riippuvuuksia',
-  planning: 'Suunnittelee',
-  implementing: 'Toteuttaa',
-  verifying: 'Ajaa testejä',
-  reviewing: 'Katselmoi',
-  pushing: 'Avaa PR:ää',
-  done: 'Valmis',
-};
+export { PHASE_LABEL } from '../../shared/runDisplay.ts';
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   high: 'Kiireellinen',

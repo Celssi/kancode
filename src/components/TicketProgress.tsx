@@ -22,7 +22,7 @@ import {
   type ProgressStep,
   type ProgressStepState,
 } from '@shared/progress';
-import type { Ticket } from '@shared/types';
+import type { Run, Ticket } from '@shared/types';
 import { formatDateTime, formatShortDateTime } from '@/lib/board';
 import { showError } from '@/lib/notify';
 import { enablePush } from '@/lib/push';
@@ -131,8 +131,17 @@ function NotifyButton() {
 }
 
 /** Steps a ticket goes through, from planning to deploy. */
-export function TicketProgress({ ticket }: { ticket: Ticket }) {
-  const steps = ticketProgress(ticket);
+export function TicketProgress({
+  ticket,
+  activeRun,
+}: {
+  ticket: Ticket;
+  activeRun?: Run | null;
+}) {
+  const steps = ticketProgress({
+    ...ticket,
+    activeRun: activeRun ?? undefined,
+  });
   const deploy = steps.find(step => step.id === 'deploy');
   const deployAhead =
     ticket.status !== 'backlog' &&

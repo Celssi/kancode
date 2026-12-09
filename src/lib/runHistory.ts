@@ -29,6 +29,15 @@ export function runDurationMs(
   return Math.max(0, run.finishedAt - run.startedAt);
 }
 
+/** Elapsed time since the run started (live or finished). Pure. */
+export function runElapsedMs(
+  run: Pick<Run, 'startedAt' | 'finishedAt'>,
+  now = Date.now()
+): number {
+  const end = run.finishedAt ?? now;
+  return Math.max(0, end - run.startedAt);
+}
+
 /** Throughput for a finished or in-progress run. Pure. */
 export function outputTokensPerSecond(
   outputTokens: number | undefined,

@@ -1,0 +1,28 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'system-ui, sans-serif', 'fontSize': '14px', 'primaryColor': '#ede9fe', 'primaryTextColor': '#1e1b4b', 'primaryBorderColor': '#7c3aed', 'lineColor': '#64748b', 'secondaryColor': '#e0f2fe', 'tertiaryColor': '#f1f5f9'}}}%%
+flowchart TD
+  A(["Käynnistä agentti / jono"]) --> B["enqueueRun<br/>tiketti todo, ajo jonossa"]
+  B --> C["dispatch<br/>ajo running, tiketti in_progress"]
+  C --> D["Worker: klooni, setup, liitteet"]
+  D --> E{Riskiarvio pois<br/>tai jo hyväksytty?}
+  E -->|ei| F["Assess: vain luku + submit_risk"]
+  E -->|kyllä| H["Toteutus"]
+  F --> G{Agentti kysyy?}
+  G -->|kyllä| I["needs_input<br/>ajo päättyy"]
+  G -->|ei| J{Riski ylittää rajan?}
+  J -->|kyllä| K["needs_approval + risk<br/>ajo päättyy"]
+  J -->|ei| L["risk Firestoreen<br/>sama ajo jatkuu"]
+  L --> H
+  K --> M["Hyväksy / hylkää riski"]
+  M --> H
+  H --> H2["Verify / testit"]
+  H2 --> R["Review-loop"]
+  R --> PR["Push + PR"]
+  PR --> N["status review + CI"]
+  N --> O["Webhook: CI, merge, deploy"]
+
+  classDef start fill:#ddd6fe,stroke:#6d28d9,stroke-width:2px
+  classDef wait fill:#ffedd5,stroke:#c2410c,stroke-width:2px
+  classDef ok fill:#dcfce7,stroke:#15803d,stroke-width:1px
+  class A start
+  class I,K wait
+  class N,O ok

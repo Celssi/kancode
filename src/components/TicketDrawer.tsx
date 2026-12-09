@@ -37,7 +37,13 @@ import {
   LuTrash2,
 } from 'react-icons/lu';
 import { keptReferenceRepos } from '@shared/referenceRepos';
-import type { Priority, Project, Ticket, TicketDraft } from '@shared/types';
+import type {
+  Priority,
+  Project,
+  Run,
+  Ticket,
+  TicketDraft,
+} from '@shared/types';
 import { SplitTicketDialog } from '@/components/SplitTicketDialog';
 import { DraftOptions } from '@/components/DraftOptions';
 import { ReferenceReposField } from '@/components/ReferenceReposField';
@@ -48,7 +54,7 @@ import {
   isQueued,
   timeAgo,
 } from '@/lib/board';
-import { updateTicket, useComments, useRuns } from '@/lib/firestore';
+import { updateTicket, useComments, useRun, useRuns } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
@@ -64,6 +70,8 @@ import {
 import { RunHistory } from '@/components/RunLog';
 import { Blockers } from '@/components/Blockers';
 import { TicketProgress } from '@/components/TicketProgress';
+import { TicketActiveRunBanner } from '@/components/TicketActiveRunBanner';
+import { RiskAssessingBanner } from '@/components/RiskAssessingBanner';
 
 const CI_LABEL = {
   none: 'Ei CI:tä',
@@ -779,20 +787,25 @@ function ReferenceBadges({ ticket }: { ticket: Ticket }) {
 
 function Details({
   ticket,
+  run,
   project,
   projects,
   editing,
   onDoneEditing,
 }: {
   ticket: Ticket;
+  run: Run | null;
   project: Project | null;
   projects: Project[];
   editing: boolean;
   onDoneEditing: () => void;
 }) {
   const active = ticket.status === 'in_progress' || isQueued(ticket);
+  const assessingRisk = !ticket.risk && run?.activity === 'risk_assessment';
+
   return (
     <>
+      {assessingRisk ? <RiskAssessingBanner /> : null}
       {ticket.risk ? <RiskPanel ticket={ticket} risk={ticket.risk} /> : null}
       {ticket.review ? <ReviewPanel review={ticket.review} /> : null}
       {editing ? (
@@ -823,6 +836,7 @@ function Details({
 
 function TicketTabs({
   ticket,
+  run,
   project,
   projects,
   tab,
@@ -831,6 +845,7 @@ function TicketTabs({
   onDoneEditing,
 }: {
   ticket: Ticket;
+  run: Run | null;
   project: Project | null;
   projects: Project[];
   tab: string;
@@ -848,10 +863,22 @@ function TicketTabs({
       variant="line"
     >
       <Tabs.List>
-        <Tabs.Trigger value="details">Kuvaus</Tabs.Trigger>
+        <Tabs.Trigger value="details">
+          Kuvaus
+          {ticket.status === 'needs_approval' ? (
+            <Badge size="xs" colorPalette="orange" ms={1}>
+              Lupa
+            </Badge>
+          ) : null}
+        </Tabs.Trigger>
         <Tabs.Trigger value="comments">
           Keskustelu
           <CountBadge count={comments?.length} />
+          {ticket.status === 'needs_input' ? (
+            <Badge size="xs" colorPalette="orange" ms={1}>
+              Vastaa
+            </Badge>
+          ) : null}
         </Tabs.Trigger>
         <Tabs.Trigger value="runs">
           Agenttiajot
@@ -861,6 +888,7 @@ function TicketTabs({
       <Tabs.Content value="details">
         <Details
           ticket={ticket}
+          run={run}
           project={project}
           projects={projects}
           editing={editing}
@@ -888,20 +916,13 @@ export function TicketDrawer({
   projects: Project[];
   onClose: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState('details');
   const contentRef = useRef<HTMLDivElement>(null);
-
   return (
     <Drawer.Root
       open={ticket !== null}
       initialFocusEl={() => contentRef.current}
       onOpenChange={e => {
-        if (!e.open) {
-          setEditing(false);
-          setTab('details');
-          onClose();
-        }
+        if (!e.open) onClose();
       }}
       placement={{ base: 'bottom', md: 'end' }}
       size={{ base: 'full', md: 'lg' }}
@@ -918,39 +939,13 @@ export function TicketDrawer({
             pb="env(safe-area-inset-bottom)"
           >
             {ticket ? (
-              <>
-                <Drawer.Header pr={12}>
-                  <Stack gap={2}>
-                    <TicketMeta ticket={ticket} queued={isQueued(ticket)} />
-                    <Drawer.Title fontSize="lg" lineHeight="1.35">
-                      {ticket.title}
-                    </Drawer.Title>
-                    <Text fontSize="xs" color="fg.muted">
-                      Luotu {timeAgo(ticket.createdAt)} · päivitetty{' '}
-                      {timeAgo(ticket.updatedAt)}
-                    </Text>
-                  </Stack>
-                </Drawer.Header>
-                <Drawer.Body>
-                  <TicketActions
-                    ticket={ticket}
-                    projects={projects}
-                    editing={editing}
-                    onEdit={() => setEditing(true)}
-                    onClose={onClose}
-                  />
-                  <TicketProgress ticket={ticket} />
-                  <TicketTabs
-                    ticket={ticket}
-                    project={project}
-                    projects={projects}
-                    tab={tab}
-                    onTab={setTab}
-                    editing={editing}
-                    onDoneEditing={() => setEditing(false)}
-                  />
-                </Drawer.Body>
-              </>
+              <TicketDrawerBody
+                key={`${ticket.id}:${ticket.status === 'needs_input' || ticket.status === 'needs_approval' ? ticket.status : 'idle'}`}
+                ticket={ticket}
+                project={project}
+                projects={projects}
+                onClose={onClose}
+              />
             ) : null}
             <Drawer.CloseTrigger asChild>
               <CloseButton size="sm" />
@@ -959,5 +954,65 @@ export function TicketDrawer({
         </Drawer.Positioner>
       </Portal>
     </Drawer.Root>
+  );
+}
+
+function TicketDrawerBody({
+  ticket,
+  project,
+  projects,
+  onClose,
+}: {
+  ticket: Ticket;
+  project: Project | null;
+  projects: Project[];
+  onClose: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState(() =>
+    ticket.status === 'needs_input' ? 'comments' : 'details'
+  );
+  const run = useRun(ticket.currentRunId);
+
+  return (
+    <>
+      <Drawer.Header pr={12}>
+        <Stack gap={2}>
+          <TicketMeta ticket={ticket} queued={isQueued(ticket)} />
+          <Drawer.Title fontSize="lg" lineHeight="1.35">
+            {ticket.title}
+          </Drawer.Title>
+          <Text fontSize="xs" color="fg.muted">
+            Luotu {timeAgo(ticket.createdAt)} · päivitetty{' '}
+            {timeAgo(ticket.updatedAt)}
+          </Text>
+        </Stack>
+      </Drawer.Header>
+      <Drawer.Body>
+        <TicketActions
+          ticket={ticket}
+          projects={projects}
+          editing={editing}
+          onEdit={() => setEditing(true)}
+          onClose={onClose}
+        />
+        <TicketActiveRunBanner
+          ticket={ticket}
+          run={run}
+          onOpenLog={() => setTab('runs')}
+        />
+        <TicketProgress ticket={ticket} activeRun={run} />
+        <TicketTabs
+          ticket={ticket}
+          run={run}
+          project={project}
+          projects={projects}
+          tab={tab}
+          onTab={setTab}
+          editing={editing}
+          onDoneEditing={() => setEditing(false)}
+        />
+      </Drawer.Body>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { workProgressDetail, type ActiveRunSlice } from './runDisplay.ts';
 import type { Ticket } from './types.ts';
 
 /*
@@ -34,7 +35,10 @@ const ORDER: ProgressStepId[] = ['planned', 'work', 'pr', 'merged', 'deploy'];
 type ProgressInput = Pick<
   Ticket,
   'status' | 'prNumber' | 'ciState' | 'deploy' | 'createdAt'
->;
+> & {
+  /** Live run for in-progress detail (phase, risk assessment, agent note). */
+  activeRun?: ActiveRunSlice | null;
+};
 
 function at(id: ProgressStepId): number {
   return ORDER.indexOf(id);
@@ -48,8 +52,13 @@ function position(ticket: ProgressInput): {
 } {
   switch (ticket.status) {
     case 'backlog':
-    case 'todo':
       return { index: at('planned'), failed: false, finished: false };
+    case 'todo':
+      return {
+        index: at(ticket.activeRun ? 'work' : 'planned'),
+        failed: false,
+        finished: false,
+      };
     case 'in_progress':
     case 'needs_input':
     case 'needs_approval':
@@ -76,11 +85,6 @@ function position(ticket: ProgressInput): {
   }
 }
 
-const WORK_DETAIL: Partial<Record<Ticket['status'], string>> = {
-  needs_input: 'Agentti kysyy',
-  needs_approval: 'Odottaa lupaa',
-};
-
 const CI_DETAIL: Record<Ticket['ciState'], string | null> = {
   none: null,
   pending: 'CI käynnissä',
@@ -100,7 +104,7 @@ function detailFor(
   state: ProgressStepState
 ): string | null {
   if (id === 'work' && state === 'current') {
-    return WORK_DETAIL[ticket.status] ?? null;
+    return workProgressDetail(ticket, ticket.activeRun ?? null);
   }
   if (
     id === 'pr' &&

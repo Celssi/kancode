@@ -251,8 +251,33 @@ async function assess(
   skippedImages: number,
   references: ReferenceCheckout[]
 ): Promise<string | null> {
-  const { ticket, project } = loaded;
+  await ctx.runRef.update({ activity: 'risk_assessment' });
   await ctx.log.phase('planning', 'Arvioidaan riskit');
+  try {
+    return await assessOutcome(
+      ctx,
+      repo,
+      session,
+      loaded,
+      images,
+      skippedImages,
+      references
+    );
+  } finally {
+    await ctx.runRef.update({ activity: null }).catch(() => {});
+  }
+}
+
+async function assessOutcome(
+  ctx: RunContext,
+  repo: RepoSession,
+  session: AgentSession,
+  loaded: { ticket: Ticket; project: Project },
+  images: string[],
+  skippedImages: number,
+  references: ReferenceCheckout[]
+): Promise<string | null> {
+  const { ticket, project } = loaded;
   const outcome = await session.prompt(
     riskPrompt({
       ticket,

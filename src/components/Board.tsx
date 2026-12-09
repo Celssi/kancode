@@ -24,6 +24,7 @@ import {
 } from '@dnd-kit/core';
 import { LuPlus } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
+import type { ActiveRunSlice } from '@shared/runDisplay';
 import {
   COLUMNS,
   canDrop,
@@ -58,6 +59,7 @@ function Dot({ color }: { color: string }) {
 function Column({
   column,
   tickets,
+  activeRunByTicketId,
   onOpen,
   onAdd,
   registerRef,
@@ -66,6 +68,7 @@ function Column({
   dragged: Ticket | null;
   column: ColumnDef;
   tickets: Ticket[];
+  activeRunByTicketId: Map<string, ActiveRunSlice>;
   onOpen: (id: string) => void;
   onAdd?: () => void;
   registerRef: (el: HTMLDivElement | null) => void;
@@ -126,7 +129,12 @@ function Column({
       </HStack>
       <Stack gap={2} overflowY="auto" flex="1" px={2} pt={0.5} pb={2}>
         {tickets.map(ticket => (
-          <TicketCard key={ticket.id} ticket={ticket} onOpen={onOpen} />
+          <TicketCard
+            key={ticket.id}
+            ticket={ticket}
+            activeRun={activeRunByTicketId.get(ticket.id)}
+            onOpen={onOpen}
+          />
         ))}
         {tickets.length === 0 ? (
           <Flex
@@ -161,10 +169,12 @@ function scrollToColumn(
 
 export function Board({
   tickets,
+  activeRunByTicketId,
   onOpen,
   onAdd,
 }: {
   tickets: Ticket[];
+  activeRunByTicketId: Map<string, ActiveRunSlice>;
   onOpen: (id: string) => void;
   onAdd: (status: 'backlog' | 'todo') => void;
 }) {
@@ -313,6 +323,7 @@ export function Board({
               key={column.id}
               column={column}
               tickets={byColumn(column.id)}
+              activeRunByTicketId={activeRunByTicketId}
               dragged={dragged}
               onOpen={onOpen}
               registerRef={el => {
@@ -328,7 +339,12 @@ export function Board({
           ))}
         </Box>
         <DragOverlay dropAnimation={null}>
-          {dragged ? <TicketCardOverlay ticket={dragged} /> : null}
+          {dragged ? (
+            <TicketCardOverlay
+              ticket={dragged}
+              activeRun={activeRunByTicketId.get(dragged.id)}
+            />
+          ) : null}
         </DragOverlay>
       </DndContext>
     </Flex>

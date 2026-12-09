@@ -1,10 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ticketProgress } from './progress.ts';
-import type { Ticket } from './types.ts';
-
 function ticket(
-  over: Partial<Ticket> = {}
+  over: Partial<Parameters<typeof ticketProgress>[0]> = {}
 ): Parameters<typeof ticketProgress>[0] {
   return {
     status: 'backlog',
@@ -113,6 +111,21 @@ test('ticketProgress: done without a recorded deploy has no deploy data', () => 
     ['done', 'done', 'done', 'done', 'skipped']
   );
   assert.equal(steps[4]?.detail, 'Ei tietoa');
+});
+
+test('ticketProgress: todo with a queued run is already under work', () => {
+  const steps = ticketProgress(
+    ticket({
+      status: 'todo',
+      activeRun: {
+        status: 'queued',
+        phase: 'starting',
+        summary: '',
+      },
+    })
+  );
+  assert.equal(steps[1]?.state, 'current');
+  assert.equal(steps[1]?.detail, 'Jonossa käynnistykseen');
 });
 
 test('ticketProgress: a reopened ticket ignores its old deploy', () => {
