@@ -44,13 +44,26 @@ service cloud.firestore {
     }
 
     match /tickets/{ticketId} {
-      allow read, create: if signedIn();
+      allow read: if signedIn();
+      // The board creates fresh tickets only (newTicket in shared/types.ts);
+      // run bookkeeping starts empty and belongs to the server.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['projectId', 'title', 'description', 'priority', 'status', 'referenceRepos', 'order', 'branch', 'prUrl', 'prNumber', 'ciState', 'attempts', 'currentRunId', 'createdAt', 'updatedAt'])
+        && request.resource.data.status == 'backlog'
+        && request.resource.data.branch == null
+        && request.resource.data.prUrl == null
+        && request.resource.data.prNumber == null
+        && request.resource.data.ciState == 'none'
+        && request.resource.data.attempts == 0
+        && request.resource.data.currentRunId == null;
       // Run bookkeeping belongs to the server and the runner.
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
         .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk', 'blockedBy', 'splitFromTicketId', 'splitIntoTicketIds', 'splitSharedBranch', 'deploy', 'runnerTarget', 'localRunnerId']);
 
+      // Comments are written by the server only (ticketActions.ts), so a
+      // client cannot post as the agent or the system.
       match /comments/{commentId} {
-        allow read, create: if signedIn();
+        allow read: if signedIn();
       }
     }
 

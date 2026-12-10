@@ -169,14 +169,17 @@ export const POST = route({ auth: false }, async ({ request }) => {
   if (!repo) return new Response('ok');
   const event = request.headers.get('x-github-event');
   const db = adminDb();
+  // GitHub always sends one. The signature does not cover headers, so a
+  // replayed body without it would skip the dedupe below.
   const deliveryId = request.headers.get('x-github-delivery');
-  if (deliveryId && !(await claimDelivery(db, deliveryId))) {
+  if (!deliveryId) return new Response('Missing delivery', { status: 400 });
+  if (!(await claimDelivery(db, deliveryId))) {
     return new Response('duplicate');
   }
   try {
     return await handleEvent(db, repo, event, payload);
   } catch (error) {
-    if (deliveryId) await releaseDelivery(db, deliveryId).catch(() => {});
+    await releaseDelivery(db, deliveryId).catch(() => {});
     throw error;
   }
 });

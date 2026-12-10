@@ -38,12 +38,19 @@ export const Payload = z.object({
     })
     .optional(),
   review: z
-    .object({ id: z.number(), state: z.string(), body: z.string().nullable() })
+    .object({
+      id: z.number(),
+      state: z.string(),
+      body: z.string().nullable(),
+      author_association: z.string().optional(),
+    })
     .optional(),
   issue: z
     .object({ number: z.number(), pull_request: z.unknown().optional() })
     .optional(),
-  comment: z.object({ body: z.string() }).optional(),
+  comment: z
+    .object({ body: z.string(), author_association: z.string().optional() })
+    .optional(),
   sender: z.object({ login: z.string(), type: z.string() }).optional(),
   /** `push`: the updated ref, e.g. refs/heads/main. */
   ref: z.string().optional(),
@@ -139,6 +146,17 @@ export interface FeedbackEvent {
   reviewId: number | null;
 }
 
+/**
+ * Who may instruct the agent through a PR. Feedback becomes a prompt for an
+ * agent with write access, so on a public repo a stranger's comment must not
+ * reach it.
+ */
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+function trusted(association: string | undefined): boolean {
+  return association !== undefined && TRUSTED_ASSOCIATIONS.has(association);
+}
+
 /** The feedback this event carries, or null when it is not for the agent. */
 export function feedbackEvent(
   event: string | null,
@@ -153,7 +171,8 @@ export function feedbackEvent(
     payload.review &&
     payload.pull_request &&
     // An approval asks for nothing.
-    payload.review.state !== 'approved'
+    payload.review.state !== 'approved' &&
+    trusted(payload.review.author_association)
   ) {
     return {
       prNumber: payload.pull_request.number,
@@ -166,7 +185,8 @@ export function feedbackEvent(
     event === 'issue_comment' &&
     payload.action === 'created' &&
     payload.issue?.pull_request &&
-    payload.comment
+    payload.comment &&
+    trusted(payload.comment.author_association)
   ) {
     return {
       prNumber: payload.issue.number,
