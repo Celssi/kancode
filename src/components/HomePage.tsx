@@ -46,6 +46,7 @@ import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { HomePageDialogs } from '@/components/HomePageDialogs';
 import { HomePageHeader } from '@/components/HomePageHeader';
 import { NotificationsMenuItem } from '@/components/NotificationsMenuItem';
+import { RunnerTargetMenuItems } from '@/components/RunnerTargetToggle';
 import { countBacklog, filterTickets, NO_FILTER } from '@/lib/board';
 
 const PROJECT_KEY = 'kancode-project';
@@ -249,6 +250,7 @@ function MainContent({
 }
 
 function AppMenu({
+  appSettings,
   onConnect,
   onSettings,
   onQueue,
@@ -257,6 +259,7 @@ function AppMenu({
   onModels,
   onSignOut,
 }: {
+  appSettings: AppSettings;
   onConnect: () => void;
   /** Null when no project is selected. */
   onSettings: (() => void) | null;
@@ -276,6 +279,10 @@ function AppMenu({
       <Portal>
         <Menu.Positioner>
           <Menu.Content>
+            {/* The header shows the runner toggle on wider screens. */}
+            <Box hideFrom="md">
+              <RunnerTargetMenuItems settings={appSettings} />
+            </Box>
             <Menu.Item value="connect" onClick={onConnect}>
               <LuGithub /> Kytke repo
             </Menu.Item>
@@ -458,6 +465,7 @@ export default function HomePage() {
         }
         appMenu={
           <AppMenu
+            appSettings={appSettings}
             onConnect={connect.show}
             onSettings={view === 'board' && project ? settings.show : null}
             onQueue={queue.show}
