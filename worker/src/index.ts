@@ -50,6 +50,7 @@ import { CI_GRACE_MS, RUN_ID, WORKDIR, db } from './config.ts';
 import { checkoutDir, reusesCheckouts } from './localCache.ts';
 import type { EventLog } from './events.ts';
 import {
+  confirmRunning,
   createContext,
   syncRunProgress,
   startLiveProgressSync,
@@ -58,6 +59,7 @@ import {
   failRun,
   finishRun,
   releaseTicket,
+  transitionOwnTicket,
   type RunContext,
 } from './lifecycle.ts';
 import { commitMessage, conflictContext, ticketPrompt } from './prompt.ts';
@@ -227,7 +229,7 @@ async function askUser(
     await repo.push();
   }
   await addComment(db, ticket.id, 'agent', question);
-  await transitionTicket(db, ticket.id, { status: 'needs_input' });
+  await transitionOwnTicket(ctx, { status: 'needs_input' });
   await finishRun(ctx, {
     status: 'needs_input',
     phase: 'done',
@@ -341,7 +343,7 @@ async function assessOutcome(
   const splitting = shouldAutoSplitParts(split);
   const splitList = split.map(part => `- ${part.title}`).join('\n');
   if (splitting && !needsApproval(risk.level, project.riskThreshold)) {
-    await transitionTicket(db, ticket.id, { risk });
+    await transitionOwnTicket(ctx, { risk });
     ctx.log.add(
       'status',
       `Riskiarvio: ${RISK_LABEL[risk.level]} – pilkotaan ${split.length} osaan`
@@ -379,9 +381,8 @@ async function assessOutcome(
     }`
   );
   if (riskHolderId !== ticket.id) {
-    await transitionTicket(
-      db,
-      ticket.id,
+    await transitionOwnTicket(
+      ctx,
       { status: 'todo', currentRunId: null },
       'Odottaa päätiketin riskilupaa.'
     );
@@ -410,7 +411,7 @@ async function execute(ctx: RunContext) {
 async function executeRun(ctx: RunContext): Promise<() => void> {
   const { run, log, ticketRef } = ctx;
   let stopWip: () => void = noop;
-  await ctx.runRef.update({ status: 'running', heartbeatAt: Date.now() });
+  await confirmRunning(ctx);
   const loaded = await loadTicket(db, run.ticketId);
   if (!loaded) throw new Error('Tikettiä tai projektia ei löydy.');
   const { ticket, project } = loaded;
@@ -594,7 +595,7 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
     await postReview(project, pull.number, reviewText, log);
     await addComment(db, ticket.id, 'agent', reviewText);
   }
-  await transitionTicket(db, ticket.id, {
+  await transitionOwnTicket(ctx, {
     status: 'review',
     ciState: 'pending',
     review,
@@ -626,6 +627,8 @@ async function main() {
     await execute(ctx);
   } catch (error) {
     const message = errorMessage(error);
+    // A lost run was moved on by whoever ended it: write nothing.
+    if (ctx.lost) return;
     const requeued =
       ctx.limits &&
       (await tryRequeueAfterOllamaFlake(ctx, message, ctx.limits));

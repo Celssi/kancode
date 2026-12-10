@@ -56,6 +56,20 @@ export async function transitionTicket(
     .collection('tickets')
     .doc(ticketId)
     .update({ ...patch, updatedAt: Date.now() });
+  await afterTransition(db, ticketId, patch, comment);
+}
+
+/**
+ * What follows a ticket update: the comment, the notification and, when it
+ * is done, its waiting dependents. For callers that update the ticket in
+ * their own transaction.
+ */
+export async function afterTransition(
+  db: Firestore,
+  ticketId: string,
+  patch: Partial<Omit<Ticket, 'id'>>,
+  comment?: string
+) {
   if (comment) await addComment(db, ticketId, 'system', comment);
   if (patch.status) await notifyTicket(db, ticketId, patch.status);
   if (patch.status === 'done') {

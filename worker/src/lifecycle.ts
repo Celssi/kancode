@@ -1,6 +1,6 @@
 import type { DocumentReference } from 'firebase-admin/firestore';
 import { dispatchQueuedRuns } from '../../shared/dispatch.ts';
-import { transitionTicket } from '../../shared/flow.ts';
+import { afterTransition } from '../../shared/flow.ts';
 import { createRunnerStarter, runnerDeploymentEnv } from '../../shared/jobs.ts';
 import type { Run, Ticket } from '../../shared/types.ts';
 import { RUN_ID, db } from './config.ts';
@@ -9,6 +9,7 @@ import type { RepoSession } from './repo.ts';
 import type { AgentLimits } from './limits.ts';
 import type { Env } from '../../shared/llm.ts';
 import type { RunTotals } from './session.ts';
+import { OwnershipLost, runAbort, runOwnership } from './ownership.ts';
 
 const DEFAULT_WIP_CHECKPOINT_MS = 10 * 60 * 1000;
 /** Locally the checkout is kept, so a crash loses less; push less often. */
@@ -44,6 +45,10 @@ export interface RunContext {
   wip: { repo: RepoSession; ticket: Ticket } | null;
   /** Set once the project is loaded; used for Ollama recovery. */
   limits: AgentLimits | null;
+  /** The run stopped being this runner's (cancelled, failed as dead). */
+  lost: boolean;
+  /** The run's final state is being written; the heartbeat stops. */
+  finishing: boolean;
 }
 
 export function createContext(run: Run): RunContext {
@@ -56,7 +61,80 @@ export function createContext(run: Run): RunContext {
     inFlight: null,
     wip: null,
     limits: null,
+    lost: false,
+    finishing: false,
   };
+}
+
+/**
+ * Writes the run and/or its ticket only while this runner owns them
+ * (`runOwnership`), in one transaction. Returns what it owned. The ticket
+ * patch gets `updatedAt`.
+ */
+export function writeOwned(
+  ctx: RunContext,
+  patch: { run?: Record<string, unknown>; ticket?: Record<string, unknown> }
+): Promise<{ run: boolean; ticket: boolean }> {
+  return db.runTransaction(async tx => {
+    const [runSnap, ticketSnap] = await Promise.all([
+      tx.get(ctx.runRef),
+      tx.get(ctx.ticketRef),
+    ]);
+    const owns = runOwnership(
+      {
+        runStatus: runSnap.get('status'),
+        ticketCurrentRunId: ticketSnap.get('currentRunId'),
+      },
+      RUN_ID
+    );
+    if (owns.run && patch.run) tx.update(ctx.runRef, patch.run);
+    if (owns.ticket && patch.ticket) {
+      tx.update(ctx.ticketRef, { ...patch.ticket, updatedAt: Date.now() });
+    }
+    return owns;
+  });
+}
+
+/**
+ * The run is no longer this runner's: stop the agent and exit without
+ * touching the ticket. Whoever ended the run already moved it.
+ */
+export function abandonRun(ctx: RunContext) {
+  if (ctx.lost) return;
+  ctx.lost = true;
+  console.error(`Run ${RUN_ID} is no longer ours; stopping.`);
+  runAbort.abort();
+  ctx.log.add(
+    'error',
+    'Ajo peruttiin tai merkittiin pysähtyneeksi; lopetetaan.'
+  );
+  void ctx.log.flush().finally(() => process.exit(1));
+}
+
+/** Confirms at start that the dispatcher's claim still holds. */
+export async function confirmRunning(ctx: RunContext) {
+  const owns = await writeOwned(ctx, { run: { heartbeatAt: Date.now() } });
+  if (!owns.run) {
+    ctx.lost = true;
+    throw new OwnershipLost();
+  }
+}
+
+/**
+ * Updates the run's own ticket while the run owns it, then comments and
+ * notifies like `transitionTicket`. Throws `OwnershipLost` otherwise.
+ */
+export async function transitionOwnTicket(
+  ctx: RunContext,
+  patch: Partial<Omit<Ticket, 'id'>>,
+  comment?: string
+) {
+  const owns = await writeOwned(ctx, { ticket: patch });
+  if (!owns.ticket) {
+    ctx.lost = true;
+    throw new OwnershipLost();
+  }
+  await afterTransition(db, ctx.run.ticketId, patch, comment);
 }
 
 const DEFAULT_LIVE_METRICS_MS = 60_000;
@@ -73,19 +151,33 @@ function effectiveMetrics(ctx: RunContext) {
 
 /** Pushes live cost, turns and token totals to Firestore for the dashboard. */
 export function syncRunProgress(ctx: RunContext) {
-  const live = effectiveMetrics(ctx);
+  if (ctx.lost || ctx.finishing) return;
   const now = Date.now();
   void ctx.runRef
     .update({
-      costUsd: live.costUsd,
-      turns: live.turns,
-      inputTokens: live.inputTokens,
-      outputTokens: live.outputTokens,
+      ...effectiveMetrics(ctx),
       heartbeatAt: now,
       metricsUpdatedAt: now,
     })
     .catch(error => console.error('Run progress sync failed', error));
 }
+
+/**
+ * The heartbeat: metrics are written only while the run is still ours, and
+ * a lost run stops the runner.
+ */
+async function heartbeat(ctx: RunContext) {
+  if (ctx.lost || ctx.finishing) return;
+  const now = Date.now();
+  const owns = await writeOwned(ctx, {
+    run: { ...effectiveMetrics(ctx), heartbeatAt: now, metricsUpdatedAt: now },
+  });
+  // The run's own final write also ends 'running'; only others' count.
+  if (!owns.run && !ctx.finishing) abandonRun(ctx);
+}
+
+/** The heartbeat stays well under the dead-run limit, whatever the env says. */
+const MAX_LIVE_METRICS_MS = 5 * 60_000;
 
 /** Push current metrics to Firestore on a fixed interval while a run is active. */
 export function startLiveProgressSync(
@@ -94,10 +186,14 @@ export function startLiveProgressSync(
 ): () => void {
   const raw = env.KANCODE_LIVE_METRICS_INTERVAL_MS?.trim();
   const intervalMs = raw
-    ? Math.max(15_000, Number(raw) || 0)
+    ? Math.min(MAX_LIVE_METRICS_MS, Math.max(15_000, Number(raw) || 0))
     : DEFAULT_LIVE_METRICS_MS;
-  syncRunProgress(ctx);
-  const id = setInterval(() => syncRunProgress(ctx), intervalMs);
+  const beat = () =>
+    void heartbeat(ctx).catch(error =>
+      console.error('Run heartbeat failed', error)
+    );
+  beat();
+  const id = setInterval(beat, intervalMs);
   return () => clearInterval(id);
 }
 
@@ -112,57 +208,83 @@ export function startWipCheckpoint(
   const intervalMs = wipCheckpointMs(env);
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) return () => {};
   const id = setInterval(() => {
-    if (!ctx.wip) return;
+    if (!ctx.wip || ctx.lost) return;
     void ctx.wip.repo.saveWip(ctx.wip.ticket, 'Automaattinen välitallennus');
   }, intervalMs);
   return () => clearInterval(id);
 }
 
-/** Writes the run's final state with its cost and turns. */
-export async function finishRun(ctx: RunContext, patch: Partial<Run>) {
-  await ctx.log.flush();
-  await ctx.runRef.update({
+function finalPatch(ctx: RunContext, patch: Partial<Run>) {
+  return {
     ...patch,
     costUsd: ctx.totals.cost,
     turns: ctx.totals.turns,
     inputTokens: ctx.totals.inputTokens,
     outputTokens: ctx.totals.outputTokens,
     finishedAt: Date.now(),
-  });
+  };
 }
 
-/** Saves unfinished work, then marks the run and the ticket failed. */
+/**
+ * Writes the run's final state with its cost and turns, only while the run
+ * is still ours. Returns false (and marks the run lost) otherwise.
+ */
+export async function finishRun(
+  ctx: RunContext,
+  patch: Partial<Run>
+): Promise<boolean> {
+  await ctx.log.flush();
+  ctx.finishing = true;
+  const owns = await writeOwned(ctx, { run: finalPatch(ctx, patch) });
+  if (!owns.run) ctx.lost = true;
+  return owns.run;
+}
+
+/**
+ * Saves unfinished work, then marks the run failed and, if it still owns
+ * it, the ticket, in one transaction. A lost run writes nothing.
+ */
 export async function failRun(
   ctx: RunContext,
   options: { error: string; why: string; comment: string }
 ) {
+  if (ctx.lost) return;
   await ctx.wip?.repo.saveWip(ctx.wip.ticket, options.why);
   ctx.log.add('error', options.error);
-  await finishRun(ctx, {
-    status: 'failed',
-    error: options.error.slice(0, 2000),
+  await ctx.log.flush();
+  ctx.finishing = true;
+  const ticketPatch = { status: 'failed' as const };
+  const owns = await writeOwned(ctx, {
+    run: finalPatch(ctx, {
+      status: 'failed',
+      error: options.error.slice(0, 2000),
+    }),
+    ticket: ticketPatch,
   });
-  await transitionTicket(
-    db,
-    ctx.run.ticketId,
-    { status: 'failed' },
-    options.comment
-  );
+  if (!owns.run) {
+    ctx.lost = true;
+    return;
+  }
+  if (owns.ticket) {
+    await afterTransition(db, ctx.run.ticketId, ticketPatch, options.comment);
+  }
 }
 
 /**
  * Frees the ticket for the next run (unless a newer run already owns it)
- * and starts queued runs now that this one is done.
+ * and starts queued runs now that this one is done. A lost run leaves the
+ * ticket alone.
  */
 export async function releaseTicket(ctx: RunContext) {
-  await ctx.ticketRef
-    .get()
-    .then(snap =>
-      snap.get('currentRunId') === RUN_ID
-        ? ctx.ticketRef.update({ currentRunId: null })
-        : undefined
-    )
-    .catch(error => console.error('Releasing the ticket failed', error));
+  if (!ctx.lost) {
+    await db
+      .runTransaction(async tx => {
+        const snap = await tx.get(ctx.ticketRef);
+        if (snap.get('currentRunId') !== RUN_ID) return;
+        tx.update(ctx.ticketRef, { currentRunId: null });
+      })
+      .catch(error => console.error('Releasing the ticket failed', error));
+  }
   const env = runnerDeploymentEnv(process.env);
   await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch(error =>
     console.error('Dispatch failed', error)

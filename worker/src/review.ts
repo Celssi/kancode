@@ -18,6 +18,7 @@ import {
 } from '../../shared/types.ts';
 import { totalsFromModelUsage } from '../../shared/tokenUsage.ts';
 import type { EventLog } from './events.ts';
+import { runAbort } from './ownership.ts';
 import { formatAgentErrors, isRetryableOllamaError } from './llmRetry.ts';
 import { blockImageReads } from './agent.ts';
 
@@ -197,6 +198,7 @@ async function reviewChangesOnce(options: {
         append: reviewerRules(options.llmProvider),
       },
       mcpServers: { kancode },
+      abortController: runAbort,
       disallowedTools: ['Edit', 'Write', 'NotebookEdit', 'AskUserQuestion'],
       ...(options.llmProvider === 'ollama'
         ? {

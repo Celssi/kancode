@@ -23,6 +23,7 @@ import {
 } from '../../shared/tokenUsage.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 import type { EventLog } from './events.ts';
+import { runAbort } from './ownership.ts';
 import { agentEnv } from './childEnv.ts';
 import { formatAgentErrors, isImagePath } from './llmRetry.ts';
 
@@ -263,6 +264,7 @@ export async function runAgent(options: {
         ? { hooks: { PreToolUse: [blockImageReads] } }
         : {}),
       ...(options.resume ? { resume: options.resume } : {}),
+      abortController: runAbort,
       ...(captureStreamUsage ? { includePartialMessages: true } : {}),
     },
   });

@@ -6,8 +6,7 @@ import { docOf } from '../../shared/firestore.ts';
 import type { Ticket } from '../../shared/types.ts';
 import { ollamaAutoRequeueMax } from '../../shared/ollamaTuning.ts';
 import { isRetryableOllamaError } from './llmRetry.ts';
-import type { RunContext } from './lifecycle.ts';
-import { finishRun } from './lifecycle.ts';
+import { writeOwned, type RunContext } from './lifecycle.ts';
 import { db } from './config.ts';
 import type { AgentLimits } from './limits.ts';
 
@@ -32,17 +31,26 @@ export async function tryRequeueAfterOllamaFlake(
 
   await ctx.wip?.repo.saveWip(ticket, 'Ollama-katkos, uusi yritys jonossa');
 
-  await finishRun(ctx, {
-    status: 'failed',
-    error: message.slice(0, 2000),
-    summary: 'Ollama-katkos: automaattinen uudelleenyritys jonossa.',
+  // Run and ticket in one transaction, only while the run is still ours.
+  ctx.finishing = true;
+  const owns = await writeOwned(ctx, {
+    run: {
+      status: 'failed',
+      error: message.slice(0, 2000),
+      summary: 'Ollama-katkos: automaattinen uudelleenyritys jonossa.',
+      costUsd: ctx.totals.cost,
+      turns: ctx.totals.turns,
+      inputTokens: ctx.totals.inputTokens,
+      outputTokens: ctx.totals.outputTokens,
+      finishedAt: Date.now(),
+    },
+    ticket: { ollamaAutoRetries: autoRetries + 1, currentRunId: null },
   });
-
-  await ctx.ticketRef.update({
-    ollamaAutoRetries: autoRetries + 1,
-    currentRunId: null,
-    updatedAt: Date.now(),
-  });
+  if (!owns.ticket) {
+    // Lost (nothing written), or a newer run owns the ticket: requeue nothing.
+    ctx.lost = true;
+    return true;
+  }
 
   const context = [
     'Edellinen ajo katkesi Ollama-virheeseen. Jatka samaa branchia ja tiketin tavoitetta.',
