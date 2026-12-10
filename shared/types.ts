@@ -194,6 +194,11 @@ export interface Ticket {
    * ticket. On a split parent it pins the parts to that machine.
    */
   localRunnerId?: string | null;
+  /**
+   * Where this ticket's runs go, overriding the board's Lokaali / Pilvi
+   * toggle. Null or missing: follow the toggle. Split parts inherit it.
+   */
+  runnerTarget?: 'cloud_run' | 'local' | null;
   /** Agent-proposed parts while risk approval is pending; cleared when split applies. */
   splitProposal?: TicketDraft[] | null;
   /** Other connected repos the agent may read as examples. `owner/repo`. */
@@ -307,6 +312,8 @@ export interface Run {
   runnerExecutor?: 'cloud_run' | 'local';
   /** The local machine that claimed the run (`runners/{id}`). */
   runnerId?: string | null;
+  /** The ticket chose the target: the toggle does not move this run. */
+  targetFromTicket?: boolean;
   /** sha256 of the execution's secret for GitHub tokens (`runnerAuth.ts`). */
   runnerSecretHash?: string | null;
   startedAt: number;

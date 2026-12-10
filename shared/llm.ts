@@ -1,4 +1,9 @@
-import type { AppSettings, LlmProvider, LocalRunnerStatus } from './types.ts';
+import type {
+  AppSettings,
+  LlmProvider,
+  LocalRunnerStatus,
+  Ticket,
+} from './types.ts';
 import { MAX_CONCURRENT_RUNS } from './types.ts';
 
 /** The installation's model choices, one per backend. */
@@ -66,11 +71,16 @@ export function maxConcurrentRuns(env: Env): number {
   return MAX_CONCURRENT_RUNS;
 }
 
-/** Where new runs go: the board's Lokaali / Pilvi toggle. Pure. */
+/**
+ * Where new runs go: the ticket's own target when it has one, else the
+ * board's Lokaali / Pilvi toggle. Pure.
+ */
 export function runTargetFor(
-  settings: Pick<AppSettings, 'runnerTarget'> | null | undefined
+  settings: Pick<AppSettings, 'runnerTarget'> | null | undefined,
+  ticket?: Pick<Ticket, 'runnerTarget'> | null
 ): RunnerExecutor {
-  return settings?.runnerTarget === 'local' ? 'local' : 'cloud_run';
+  const target = ticket?.runnerTarget ?? settings?.runnerTarget;
+  return target === 'local' ? 'local' : 'cloud_run';
 }
 
 /** The local dispatcher writes a heartbeat once a minute (presence.ts). */

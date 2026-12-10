@@ -46,6 +46,7 @@ import type {
   TicketDraft,
 } from '@shared/types';
 import { SplitTicketDialog } from '@/components/SplitTicketDialog';
+import { TicketRunTarget } from '@/components/TicketRunTarget';
 import { DraftOptions } from '@/components/DraftOptions';
 import { ReferenceReposField } from '@/components/ReferenceReposField';
 import {
@@ -114,6 +115,7 @@ function TicketMeta({ ticket, queued }: { ticket: Ticket; queued: boolean }) {
         <Box boxSize="6px" borderRadius="full" bg={`${color}.solid`} />
         {status}
       </Badge>
+      <TicketRunTarget ticket={ticket} />
       {ticket.priority !== 'normal' ? (
         <Badge
           size="md"

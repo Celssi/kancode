@@ -13,13 +13,20 @@ import { buildMachines, type MachineView } from '@/lib/machines';
 import { buildQueue, type QueueView } from '@/lib/queue';
 import { summarizeFinishedRuns, type FinishedRunStats } from '@/lib/runHistory';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 export function useDashboardData(projects: Project[], now: number) {
-  const since = useMemo(() => now - DAY_MS, [now]);
+  // The query window moves once an hour (a new query re-reads every run);
+  // the exact last 24 h is cut from it in memory on every tick.
+  const queryFrom = Math.floor(now / HOUR_MS) * HOUR_MS - DAY_MS;
   const runs = useActiveRuns();
   const attention = useAttentionTickets();
-  const recent = useRecentRuns(since);
+  const windowRuns = useRecentRuns(queryFrom);
+  const recent = useMemo(
+    () => windowRuns?.filter(run => run.startedAt >= now - DAY_MS) ?? null,
+    [windowRuns, now]
+  );
   const runners = useLocalRunners();
 
   const view = useMemo(

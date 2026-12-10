@@ -35,9 +35,14 @@ import {
 
 const NO_ITEMS: never[] = [];
 
-function useCollection<T>(q: Query<DocumentData> | null, key: string) {
+function useCollection<T>(
+  q: Query<DocumentData> | null,
+  key: string,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {}
+) {
   // Results are tagged with their key, so a stale list from the previous
-  // query is never shown while the new one loads.
+  // query is never shown while the new one loads, unless the caller says
+  // the old list is fine meanwhile (keepPrevious).
   const [result, setResult] = useState<{ key: string; items: T[] } | null>(
     null
   );
@@ -59,7 +64,8 @@ function useCollection<T>(q: Query<DocumentData> | null, key: string) {
     // eslint-disable-next-line react/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [key]);
   if (!q) return NO_ITEMS as T[];
-  return result?.key === key ? result.items : null;
+  if (result?.key === key) return result.items;
+  return keepPrevious ? (result?.items ?? null) : null;
 }
 
 export function useProjects() {
@@ -128,6 +134,10 @@ export function useRuns(ticketId: string, count = 10) {
 }
 
 /** Every run started since `since` (ms), newest first. */
+/**
+ * Runs started since `since`, live. The previous window's list stays while
+ * the next one loads, so a moving window never blanks the view.
+ */
 export function useRecentRuns(since: number | null) {
   return useCollection<Run>(
     since === null
@@ -137,7 +147,8 @@ export function useRecentRuns(since: number | null) {
           where('startedAt', '>=', since),
           orderBy('startedAt', 'desc')
         ),
-    `recent-runs:${since}`
+    `recent-runs:${since}`,
+    { keepPrevious: true }
   );
 }
 

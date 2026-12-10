@@ -137,7 +137,8 @@ export function nextAttempts(
 
 /**
  * Queues a new agent run for a ticket and moves the ticket to In progress.
- * The run goes where the board's Lokaali / Pilvi toggle points right now.
+ * The run goes where the ticket's own target or, without one, the board's
+ * Lokaali / Pilvi toggle points right now.
  * Returns null when the ticket already has an active run.
  */
 export async function enqueueRun(
@@ -199,7 +200,8 @@ export async function enqueueRun(
       kind,
       priority: ticket.priority ?? 'normal',
       ...(riskApproved ? { riskApproved: true } : {}),
-      runnerExecutor: runTargetFor(settings),
+      runnerExecutor: runTargetFor(settings, ticket),
+      ...(ticket.runnerTarget ? { targetFromTicket: true } : {}),
       status: 'queued',
       phase: 'starting',
       context,

@@ -25,8 +25,11 @@ async function retargetQueuedRuns(target: AppSettings['runnerTarget']) {
     .collection('runs')
     .where('status', '==', 'queued')
     .get();
+  // Runs whose ticket chose its own target stay where they are.
   const moving = queued.docs.filter(
-    doc => (doc.get('runnerExecutor') ?? 'cloud_run') !== executor
+    doc =>
+      !doc.get('targetFromTicket') &&
+      (doc.get('runnerExecutor') ?? 'cloud_run') !== executor
   );
   for (let i = 0; i < moving.length; i += BATCH_SIZE) {
     const batch = db.batch();

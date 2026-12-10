@@ -47,7 +47,7 @@ service cloud.firestore {
       allow read, create: if signedIn();
       // Run bookkeeping belongs to the server and the runner.
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
-        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk', 'blockedBy', 'splitFromTicketId', 'splitIntoTicketIds', 'splitSharedBranch', 'deploy']);
+        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk', 'blockedBy', 'splitFromTicketId', 'splitIntoTicketIds', 'splitSharedBranch', 'deploy', 'runnerTarget', 'localRunnerId']);
 
       match /comments/{commentId} {
         allow read, create: if signedIn();

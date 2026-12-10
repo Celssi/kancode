@@ -84,6 +84,8 @@ export async function createSplitChain(
       ...doc,
       splitFromTicketId: parentId,
       branch: sharedBranch,
+      // The chain finishes where the parent was sent.
+      ...(parent.runnerTarget ? { runnerTarget: parent.runnerTarget } : {}),
       ...(previousId ? { blockedBy: [previousId] } : {}),
     });
     previousId = ref.id;

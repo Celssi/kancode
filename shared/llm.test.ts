@@ -71,6 +71,14 @@ test('runTargetFor defaults to cloud', () => {
   assert.equal(runTargetFor({ runnerTarget: 'local' }), 'local');
 });
 
+test('runTargetFor: the ticket overrides the toggle', () => {
+  const local = { runnerTarget: 'local' as const };
+  assert.equal(runTargetFor(local, { runnerTarget: 'cloud_run' }), 'cloud_run');
+  assert.equal(runTargetFor({}, { runnerTarget: 'local' }), 'local');
+  assert.equal(runTargetFor(local, { runnerTarget: null }), 'local');
+  assert.equal(runTargetFor(local, {}), 'local');
+});
+
 test('localRunnerOnline needs a fresh heartbeat', () => {
   const now = 1_000_000;
   assert.equal(localRunnerOnline(null, now), false);
