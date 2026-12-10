@@ -17,6 +17,7 @@ import { api } from '@/lib/apiClient';
 import { timeAgo } from '@/lib/board';
 import { showError } from '@/lib/notify';
 import { AppDialog } from '@/components/ui/app-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toaster } from '@/components/ui/toaster-instance';
 
 interface TokenInfo {
@@ -37,6 +38,11 @@ interface Credentials {
   tokens: TokenInfo[];
   connections: ConnectionInfo[];
 }
+
+/** The credential a confirmation dialog is asking about. */
+type PendingRemoval =
+  | { kind: 'token'; item: TokenInfo }
+  | { kind: 'connection'; item: ConnectionInfo };
 
 const NO_CREDENTIALS: Credentials = { tokens: [], connections: [] };
 
@@ -162,6 +168,7 @@ export function ApiTokensDialog({
   const [name, setName] = useState('Claude Code');
   const [created, setCreated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<PendingRemoval | null>(null);
 
   const reload = () => loadTokens(setCredentials);
   // The parent mounts the dialog when it opens; load the keys once.
@@ -183,7 +190,7 @@ export function ApiTokensDialog({
   };
 
   const revoke = async (token: TokenInfo) => {
-    if (!window.confirm(`Poistetaanko avain "${token.name}"?`)) return;
+    setPending(null);
     try {
       await api('/api/tokens', { id: token.id }, 'DELETE');
       await reload();
@@ -193,9 +200,7 @@ export function ApiTokensDialog({
   };
 
   const disconnect = async (connection: ConnectionInfo) => {
-    if (!window.confirm(`Katkaistaanko yhteys "${connection.clientName}"?`)) {
-      return;
-    }
+    setPending(null);
     try {
       await api('/api/tokens', { clientId: connection.clientId }, 'DELETE');
       await reload();
@@ -240,7 +245,7 @@ export function ApiTokensDialog({
                 createdAt={token.createdAt}
                 lastUsedAt={token.lastUsedAt}
                 removeLabel={`Poista avain ${token.name}`}
-                onRemove={() => revoke(token)}
+                onRemove={() => setPending({ kind: 'token', item: token })}
               />
             ))}
             {credentials.tokens.length === 0 ? (
@@ -266,11 +271,29 @@ export function ApiTokensDialog({
               createdAt={connection.createdAt}
               lastUsedAt={connection.lastUsedAt}
               removeLabel={`Katkaise yhteys ${connection.clientName}`}
-              onRemove={() => disconnect(connection)}
+              onRemove={() =>
+                setPending({ kind: 'connection', item: connection })
+              }
             />
           ))}
         </Stack>
       </Stack>
+      <ConfirmDialog
+        open={pending !== null}
+        title={
+          pending?.kind === 'token'
+            ? `Poistetaanko avain "${pending.item.name}"?`
+            : `Katkaistaanko yhteys "${pending?.item.clientName}"?`
+        }
+        confirmLabel={pending?.kind === 'connection' ? 'Katkaise' : 'Poista'}
+        onConfirm={() => {
+          const action = pending;
+          setPending(null);
+          if (action?.kind === 'token') void revoke(action.item);
+          else if (action?.kind === 'connection') void disconnect(action.item);
+        }}
+        onCancel={() => setPending(null)}
+      />
     </AppDialog>
   );
 }

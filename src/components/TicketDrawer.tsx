@@ -42,6 +42,7 @@ import type {
   Project,
   Run,
   Ticket,
+  TicketAttachment,
   TicketDraft,
 } from '@shared/types';
 import { SplitTicketDialog } from '@/components/SplitTicketDialog';
@@ -58,6 +59,7 @@ import { updateTicket, useComments, useRun, useRuns } from '@/lib/firestore';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Markdown } from '@/components/Markdown';
 import { ReviewPanel } from '@/components/ReviewPanel';
 import { RiskPanel } from '@/components/RiskPanel';
@@ -236,6 +238,7 @@ function AttachmentsSection({
   locked: boolean;
 }) {
   const [uploading, setUploading] = useState(0);
+  const [removing, setRemoving] = useState<TicketAttachment | null>(null);
   const attachments = ticket.attachments ?? [];
 
   const upload = async (files: File[]) => {
@@ -289,12 +292,23 @@ function AttachmentsSection({
           locked
             ? undefined
             : attachment => {
-                if (!window.confirm(`Poistetaanko ${attachment.name}?`)) return;
-                deleteAttachment(ticket.id, attachment.id).catch(error =>
-                  showError('Liitteen poisto epäonnistui', error)
-                );
+                setRemoving(attachment);
               }
         }
+      />
+      <ConfirmDialog
+        open={removing !== null}
+        title="Poistetaanko liite?"
+        description={removing?.name}
+        onConfirm={() => {
+          const attachment = removing;
+          setRemoving(null);
+          if (!attachment) return;
+          deleteAttachment(ticket.id, attachment.id).catch(error =>
+            showError('Liitteen poisto epäonnistui', error)
+          );
+        }}
+        onCancel={() => setRemoving(null)}
       />
       {attachments.length === 0 && uploading === 0 ? (
         <Text fontSize="xs" color="fg.subtle">
@@ -585,14 +599,13 @@ function MoreMenu({
     !ticket.prNumber &&
     !ticket.blockedBy?.length &&
     otherProjects.length > 0;
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const unmerged =
+    ticket.status !== 'done' && (ticket.prNumber || ticket.branch);
 
   const remove = () => {
-    const unmerged =
-      ticket.status !== 'done' && (ticket.prNumber || ticket.branch);
-    const question = unmerged
-      ? 'Poistetaanko tiketti? Sen avoin PR suljetaan ja haara poistetaan GitHubista.'
-      : 'Poistetaanko tiketti?';
-    if (!window.confirm(question)) return;
+    setConfirmOpen(false);
     void run('delete', async () => {
       await api(`/api/tickets/${ticket.id}`, undefined, 'DELETE');
       onClose();
@@ -635,13 +648,24 @@ function MoreMenu({
               value="delete"
               color="fg.error"
               disabled={active}
-              onClick={remove}
+              onClick={() => setConfirmOpen(true)}
             >
               <LuTrash2 /> Poista tiketti
             </Menu.Item>
           </Menu.Content>
         </Menu.Positioner>
       </Portal>
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Poistetaanko tiketti?"
+        description={
+          unmerged
+            ? 'Sen avoin PR suljetaan ja haara poistetaan GitHubista.'
+            : undefined
+        }
+        onConfirm={remove}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </Menu.Root>
   );
 }

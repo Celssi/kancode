@@ -26,6 +26,7 @@ import { api } from '@/lib/apiClient';
 import { showError } from '@/lib/notify';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AppDialog } from '@/components/ui/app-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 const lines = (text: string) =>
   text
@@ -214,6 +215,7 @@ export function ProjectSettingsDialog({
     turns: project?.maxTurns ? String(project.maxTurns) : '',
     risk: project?.riskThreshold ?? DEFAULT_RISK_THRESHOLD,
   }));
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   if (!project) return null;
 
@@ -247,20 +249,7 @@ export function ProjectSettingsDialog({
             variant="ghost"
             colorPalette="red"
             size="sm"
-            onClick={async () => {
-              if (
-                !window.confirm(
-                  'Irrotetaanko projekti Kancodesta? Kaikki sen tiketit, ajot ja liitteet poistetaan, ja keskeneräiset PR:t suljetaan.'
-                )
-              )
-                return;
-              try {
-                await api(`/api/projects/${project.id}`, undefined, 'DELETE');
-                onClose();
-              } catch (error) {
-                showError('Irrotus epäonnistui', error);
-              }
-            }}
+            onClick={() => setConfirmRemove(true)}
           >
             Irrota
           </Button>
@@ -330,6 +319,20 @@ export function ProjectSettingsDialog({
           names={project.mcpServerNames ?? []}
         />
       </Stack>
+      <ConfirmDialog
+        open={confirmRemove}
+        title="Irrotetaanko projekti Kancodesta?"
+        description="Kaikki sen tiketit, ajot ja liitteet poistetaan, ja keskeneräiset PR:t suljetaan."
+        confirmLabel="Irrota"
+        onConfirm={() => {
+          setConfirmRemove(false);
+          void api(`/api/projects/${project.id}`, undefined, 'DELETE').then(
+            () => onClose(),
+            error => showError('Irrotus epäonnistui', error)
+          );
+        }}
+        onCancel={() => setConfirmRemove(false)}
+      />
     </AppDialog>
   );
 }

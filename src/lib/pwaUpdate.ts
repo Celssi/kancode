@@ -98,7 +98,15 @@ function clearDismissed() {
 }
 
 export function startPwaUpdates(
-  options: { prompt?: string; registerWorker?: boolean } = {}
+  options: {
+    /**
+     * Asks the user whether to update. The caller (a React component)
+     * returns a promise resolving to true to update, false to dismiss.
+     * Without it the prompt is not shown.
+     */
+    prompt?: () => Promise<boolean>;
+    registerWorker?: boolean;
+  } = {}
 ) {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   const watcherWindow = window as WatcherWindow;
@@ -131,7 +139,7 @@ export function startPwaUpdates(
       }
       if (!options.prompt) return;
       markPrompted(version);
-      if (!window.confirm(options.prompt)) {
+      if (!(await options.prompt())) {
         markDismissed(version);
         return;
       }
