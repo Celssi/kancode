@@ -180,15 +180,60 @@ export function useActiveRuns() {
   );
 }
 
-/** Tickets by id, from any project (at most 30, Firestore's `in` limit). */
-export function useTicketsById(ids: string[]) {
-  const wanted = ids.slice(0, 30);
-  return useCollection<Ticket>(
-    wanted.length > 0
-      ? query(collection(db, 'tickets'), where(documentId(), 'in', wanted))
-      : null,
-    `tickets-by-id:${wanted.join(',')}`
-  );
+/** Firestore's limit for the values of one `in` filter. */
+const IN_LIMIT = 30;
+
+/**
+ * Tickets by id, from any project, live. The ids are read in batches of 30
+ * (Firestore's `in` limit), one listener per batch; null until every batch
+ * has answered.
+ */
+export function useTicketsById(ids: string[]): Ticket[] | null {
+  const key = ids.join(',');
+  const [result, setResult] = useState<{
+    key: string;
+    parts: (Ticket[] | null)[];
+  } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    const all = key.split(',');
+    const batches: string[][] = [];
+    for (let i = 0; i < all.length; i += IN_LIMIT) {
+      batches.push(all.slice(i, i + IN_LIMIT));
+    }
+    let parts: (Ticket[] | null)[] = batches.map(() => null);
+    const settle = (index: number, items: Ticket[]) => {
+      parts = parts.map((part, i) => (i === index ? items : part));
+      setResult({ key, parts });
+    };
+    const unsubscribes = batches.map((batch, index) =>
+      onSnapshot(
+        query(collection(db, 'tickets'), where(documentId(), 'in', batch)),
+        snap =>
+          settle(
+            index,
+            snap.docs.map(d => ({ id: d.id, ...d.data() }) as Ticket)
+          ),
+        error => {
+          console.error(`Listening tickets by id failed`, error);
+          settle(index, []);
+        }
+      )
+    );
+    return () => {
+      for (const unsubscribe of unsubscribes) unsubscribe();
+    };
+  }, [key]);
+  return useMemo(() => {
+    if (!key) return NO_ITEMS as Ticket[];
+    if (result?.key !== key) return null;
+    const loaded: Ticket[] = [];
+    for (const part of result.parts) {
+      if (!part) return null;
+      loaded.push(...part);
+    }
+    return loaded;
+  }, [key, result]);
 }
 
 const NO_SETTINGS: AppSettings = { monthlyBudgetUsd: null };
