@@ -112,17 +112,39 @@ test('a CI claim is rolled back only while it still stands', () => {
 });
 
 test('a merged PR moves its ticket to done once', () => {
-  assert.deepEqual(closedPullTransition(true, 'review', 7), {
-    status: 'done',
+  assert.deepEqual(closedPullTransition(true, { status: 'review' }, 7), {
+    patch: { status: 'done' },
     comment: 'PR #7 mergetty GitHubissa.',
   });
-  assert.equal(closedPullTransition(true, 'done', 7), null);
+  assert.equal(closedPullTransition(true, { status: 'done' }, 7), null);
 });
 
 test('a PR closed unmerged returns a review ticket to the backlog', () => {
-  assert.deepEqual(closedPullTransition(false, 'review', 7), {
-    status: 'backlog',
+  assert.deepEqual(closedPullTransition(false, { status: 'review' }, 7), {
+    patch: { status: 'backlog' },
     comment: 'PR #7 suljettiin ilman mergeä.',
   });
-  assert.equal(closedPullTransition(false, 'in_progress', 7), null);
+  assert.equal(closedPullTransition(false, { status: 'in_progress' }, 7), null);
+});
+
+test('a closed PR clears a pending CI state', () => {
+  assert.deepEqual(
+    closedPullTransition(true, { status: 'todo', ciState: 'pending' }, 7),
+    {
+      patch: { ciState: 'none', status: 'done' },
+      comment: 'PR #7 mergetty GitHubissa.',
+    }
+  );
+  assert.deepEqual(
+    closedPullTransition(true, { status: 'done', ciState: 'pending' }, 7),
+    { patch: { ciState: 'none' } }
+  );
+  assert.deepEqual(
+    closedPullTransition(false, { status: 'backlog', ciState: 'pending' }, 7),
+    { patch: { ciState: 'none' } }
+  );
+  assert.equal(
+    closedPullTransition(true, { status: 'done', ciState: 'success' }, 7),
+    null
+  );
 });

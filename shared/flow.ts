@@ -459,24 +459,29 @@ function rollBackCiClaim(
 
 /**
  * What a PR closed on GitHub does to its ticket: merged → Done, closed
- * unmerged while in review → Backlog. Pure.
+ * unmerged while in review → Backlog. A closed PR runs no more CI, so a
+ * pending CI state is cleared either way. Pure.
  */
 export function closedPullTransition(
   merged: boolean,
-  status: string | undefined,
+  ticket: { status?: unknown; ciState?: unknown },
   prNumber: number
-): { status: 'done' | 'backlog'; comment: string } | null {
-  if (merged) {
-    return status === 'done'
-      ? null
-      : { status: 'done', comment: `PR #${prNumber} mergetty GitHubissa.` };
+): {
+  patch: Partial<Pick<Ticket, 'status' | 'ciState'>>;
+  comment?: string;
+} | null {
+  const patch: Partial<Pick<Ticket, 'status' | 'ciState'>> =
+    ticket.ciState === 'pending' ? { ciState: 'none' } : {};
+  let comment: string | undefined;
+  if (merged && ticket.status !== 'done') {
+    patch.status = 'done';
+    comment = `PR #${prNumber} mergetty GitHubissa.`;
+  } else if (!merged && ticket.status === 'review') {
+    patch.status = 'backlog';
+    comment = `PR #${prNumber} suljettiin ilman mergeä.`;
   }
-  return status === 'review'
-    ? {
-        status: 'backlog',
-        comment: `PR #${prNumber} suljettiin ilman mergeä.`,
-      }
-    : null;
+  if (Object.keys(patch).length === 0) return null;
+  return comment ? { patch, comment } : { patch };
 }
 
 /**
@@ -501,12 +506,10 @@ export async function applyClosedPull(
   }
   const next = closedPullTransition(
     Boolean(pr.merged),
-    ticket.get('status') as string | undefined,
+    ticket.data() ?? {},
     pr.number
   );
-  if (next) {
-    await transitionTicket(db, ticketId, { status: next.status }, next.comment);
-  }
+  if (next) await transitionTicket(db, ticketId, next.patch, next.comment);
 }
 
 /**
