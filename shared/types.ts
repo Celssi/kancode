@@ -398,6 +398,8 @@ export interface LocalRunnerStatus {
   defaultModel: string | null;
   /** Models installed in the local Ollama. */
   models: string[];
+  /** How many runs this machine takes at once; absent from old runners. */
+  maxRuns?: number;
 }
 
 export const RUNNERS_COLLECTION = 'runners';

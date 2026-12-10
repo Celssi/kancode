@@ -33,7 +33,15 @@ export interface MachineView {
   stats: FinishedRunStats;
   /** Share of the window this node spent running agents, 0–1. */
   utilization: number;
+  /** Runs it takes at once; 0 while it is offline or not ready. */
+  capacity: number;
 }
+
+/** Old local runners announce no limit; theirs was the local default. */
+const LEGACY_LOCAL_CAPACITY = 1;
+
+/** Runs from before runner ids: no live machine stands behind this card. */
+const LEGACY_LOCAL_ID = 'local';
 
 /** Which node ran (or runs) a run. Runs from before runner ids: 'local'. Pure. */
 export function machineIdOf(run: Pick<Run, 'runnerExecutor' | 'runnerId'>) {
@@ -53,8 +61,11 @@ export function buildMachines(input: {
   recent: readonly Run[];
   now: number;
   windowMs: number;
+  /** The cloud's concurrency limit. */
+  cloudCapacity: number;
 }): MachineView[] {
-  const { runners, running, recent, now, windowMs } = input;
+  const { runners, running, recent, now, windowMs, cloudCapacity } = input;
+  const maxRunsOf = new Map(runners.map(r => [r.runnerId, r.maxRuns]));
   const since = now - windowMs;
   const heartbeats = new Map(runners.map(r => [r.runnerId, r.heartbeatAt]));
   const problemsOf = new Map(runners.map(r => [r.runnerId, r.problems ?? []]));
@@ -64,8 +75,10 @@ export function buildMachines(input: {
   }
   for (const entry of running) ids.add(machineIdOf(entry.run));
   // Queued runs have no machine yet: they must not conjure a card.
+  // Finished runs from before runner ids only add noise: no card for them.
   for (const run of recent) {
-    if (run.finishedAt != null) ids.add(machineIdOf(run));
+    const id = machineIdOf(run);
+    if (run.finishedAt != null && id !== LEGACY_LOCAL_ID) ids.add(id);
   }
 
   const machines = [...ids].map((id): MachineView => {
@@ -82,14 +95,21 @@ export function buildMachines(input: {
       now
     );
     const heartbeatAt = heartbeats.get(id) ?? null;
+    const online =
+      id === CLOUD_NODE_ID ||
+      localRunnerOnline(heartbeatAt === null ? null : { heartbeatAt }, now);
+    const problems = problemsOf.get(id) ?? [];
+    const ownCapacity =
+      id === CLOUD_NODE_ID
+        ? cloudCapacity
+        : (maxRunsOf.get(id) ?? LEGACY_LOCAL_CAPACITY);
     return {
       id,
       kind: id === CLOUD_NODE_ID ? 'cloud' : 'local',
-      online:
-        id === CLOUD_NODE_ID ||
-        localRunnerOnline(heartbeatAt === null ? null : { heartbeatAt }, now),
+      online,
       heartbeatAt,
-      problems: problemsOf.get(id) ?? [],
+      problems,
+      capacity: online && problems.length === 0 ? ownCapacity : 0,
       running: mine,
       stats: summarizeFinishedRuns(finished),
       utilization: Math.min(1, busyMs / windowMs),
@@ -103,6 +123,11 @@ export function buildMachines(input: {
       Number(a.kind === 'cloud') - Number(b.kind === 'cloud') ||
       a.id.localeCompare(b.id)
   );
+}
+
+/** Runs all ready machines take at once, summed. Pure. */
+export function totalCapacity(machines: readonly MachineView[]): number {
+  return machines.reduce((sum, machine) => sum + machine.capacity, 0);
 }
 
 /**

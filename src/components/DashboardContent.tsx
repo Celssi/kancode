@@ -39,7 +39,7 @@ export function DashboardContent({
   metricsUpdatedAt,
   liveNow,
   llmProvider,
-  maxConcurrentRuns,
+  capacity,
   staleCount,
   attentionSorted,
   finishedRecent,
@@ -56,7 +56,8 @@ export function DashboardContent({
   metricsUpdatedAt: number | null;
   liveNow: number;
   llmProvider: LlmProvider | null;
-  maxConcurrentRuns: number;
+  /** Runs all ready machines take at once. */
+  capacity: number;
   staleCount: number;
   attentionSorted: Ticket[] | null;
   finishedRecent: Run[] | null;
@@ -79,7 +80,7 @@ export function DashboardContent({
       <SimpleGrid columns={{ base: 2, md: 4 }} gap={3}>
         <DashboardTile
           label="Käynnissä"
-          value={`${view.running.length} / ${maxConcurrentRuns}`}
+          value={`${view.running.length} / ${capacity}`}
           hint={
             staleCount > 0
               ? `${staleCount} ei päivity (tarkista tikitys)`

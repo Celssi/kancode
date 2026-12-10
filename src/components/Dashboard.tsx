@@ -1,13 +1,18 @@
 'use client';
 
 import { Box, Center, Spinner } from '@chakra-ui/react';
-import type { AppSettings, Project } from '@shared/types';
+import {
+  MAX_CONCURRENT_RUNS,
+  type AppSettings,
+  type Project,
+} from '@shared/types';
 import { useNow } from '@/hooks/useNow';
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { runTargetFor } from '@shared/llm';
 import { useDeployment } from '@/hooks/useDeployment';
 import { DashboardContent } from '@/components/DashboardContent';
 import { summarizeActiveRuns } from '@/lib/runHistory';
+import { totalCapacity } from '@/lib/machines';
 import type { QueueEntry } from '@/lib/queue';
 
 const TICK_MS = 15_000;
@@ -26,7 +31,12 @@ export function Dashboard({
   const now = useNow(TICK_MS);
   const liveNow = useNow(LIVE_TICK_MS);
   const deployment = useDeployment();
-  const data = useDashboardData(projects, now);
+  // This server's own limit is the cloud's only when it dispatches to Cloud Run.
+  const cloudCapacity =
+    deployment?.runnerExecutor === 'cloud_run'
+      ? deployment.maxConcurrentRuns
+      : MAX_CONCURRENT_RUNS;
+  const data = useDashboardData(projects, now, cloudCapacity);
 
   const openRun = (entry: QueueEntry) => {
     onOpenTicket(entry.run.projectId, entry.run.ticketId);
@@ -61,7 +71,7 @@ export function Dashboard({
           llmProvider={
             runTargetFor(appSettings) === 'local' ? 'ollama' : 'anthropic'
           }
-          maxConcurrentRuns={deployment?.maxConcurrentRuns ?? 2}
+          capacity={totalCapacity(data.machines)}
           staleCount={data.staleCount}
           attentionSorted={data.attentionSorted}
           finishedRecent={data.finishedRecent}

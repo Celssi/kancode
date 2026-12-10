@@ -1,5 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import {
+  maxConcurrentRuns,
   resolveLlmConfig,
   type Env,
   type LlmSettings,
@@ -105,6 +106,7 @@ export function createPresenceWriter(
       heartbeatAt: Date.now(),
       defaultModel: env.CLAUDE_MODEL?.trim() || null,
       models,
+      maxRuns: maxConcurrentRuns(env),
     };
     await db
       .collection(RUNNERS_COLLECTION)

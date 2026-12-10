@@ -16,7 +16,11 @@ import { summarizeFinishedRuns, type FinishedRunStats } from '@/lib/runHistory';
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-export function useDashboardData(projects: Project[], now: number) {
+export function useDashboardData(
+  projects: Project[],
+  now: number,
+  cloudCapacity: number
+) {
   // The query window moves once an hour (a new query re-reads every run);
   // the exact last 24 h is cut from it in memory on every tick.
   const queryFrom = Math.floor(now / HOUR_MS) * HOUR_MS - DAY_MS;
@@ -72,8 +76,9 @@ export function useDashboardData(projects: Project[], now: number) {
         recent: recent ?? [],
         now,
         windowMs: DAY_MS,
+        cloudCapacity,
       }),
-    [runners, view, recent, now]
+    [runners, view, recent, now, cloudCapacity]
   );
 
   const attentionSorted = useMemo(() => {

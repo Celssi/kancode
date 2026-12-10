@@ -7,6 +7,7 @@ import {
   CLOUD_NODE_ID,
   machineIdOf,
   phaseIndex,
+  totalCapacity,
 } from './machines.ts';
 import type { QueueEntry } from './queue.ts';
 
@@ -65,6 +66,7 @@ test('buildMachines groups work and stats per node', () => {
         heartbeatAt: now - 1000,
         defaultModel: null,
         models: [],
+        maxRuns: 2,
       },
       {
         runnerId: 'mac-b',
@@ -89,6 +91,8 @@ test('buildMachines groups work and stats per node', () => {
         status: 'failed',
       }),
       run({ id: 'c1', runnerExecutor: 'cloud_run', costUsd: 2 }),
+      // From before runner ids: no card.
+      run({ id: 'l1', runnerExecutor: 'local' }),
       run({
         id: 'q1',
         runnerExecutor: 'local',
@@ -98,11 +102,18 @@ test('buildMachines groups work and stats per node', () => {
     ],
     now,
     windowMs: 24 * HOUR,
+    cloudCapacity: 3,
   });
   assert.deepEqual(
     machines.map(m => m.id),
     ['mac-b', 'mac-a', CLOUD_NODE_ID]
   );
+  // mac-a announces 2, mac-b is an old runner (1), the cloud 3.
+  assert.deepEqual(
+    machines.map(m => m.capacity),
+    [1, 2, 3]
+  );
+  assert.equal(totalCapacity(machines), 6);
   const [b, a, cloud] = machines;
   assert.equal(b?.running.length, 1);
   assert.equal(a?.stats.count, 2);
@@ -111,6 +122,34 @@ test('buildMachines groups work and stats per node', () => {
   assert.equal(a?.utilization, 1 / 24);
   assert.equal(cloud?.stats.costUsd, 2);
   assert.equal(cloud?.online, true);
+});
+
+test('an offline or unready machine adds no capacity', () => {
+  const machines = buildMachines({
+    runners: [
+      {
+        runnerId: 'gone',
+        heartbeatAt: now - 2 * HOUR,
+        defaultModel: null,
+        models: [],
+        maxRuns: 4,
+      },
+      {
+        runnerId: 'broken',
+        heartbeatAt: now - 1000,
+        defaultModel: null,
+        models: [],
+        problems: ['Ollama ei vastaa.'],
+        maxRuns: 4,
+      },
+    ],
+    running: [],
+    recent: [],
+    now,
+    windowMs: 24 * HOUR,
+    cloudCapacity: 2,
+  });
+  assert.equal(totalCapacity(machines), 2);
 });
 
 test('phaseIndex follows the track', () => {
