@@ -61,6 +61,7 @@ function Column({
   tickets,
   activeRunByTicketId,
   projectNameById,
+  projectIds,
   onOpen,
   onAdd,
   registerRef,
@@ -71,13 +72,14 @@ function Column({
   tickets: Ticket[];
   activeRunByTicketId: Map<string, ActiveRunSlice>;
   projectNameById?: Map<string, string>;
+  projectIds?: ReadonlySet<string>;
   onOpen: (id: string) => void;
   onAdd?: () => void;
   registerRef: (el: HTMLDivElement | null) => void;
 }) {
   const { setNodeRef, isOver: over } = useDroppable({ id: column.id });
   // Only columns the dragged ticket may enter react to it.
-  const accepts = dragged !== null && canDrop(dragged, column);
+  const accepts = dragged !== null && canDrop(dragged, column, projectIds);
   const isOver = over && accepts;
   return (
     <Flex
@@ -174,12 +176,18 @@ export function Board({
   tickets,
   activeRunByTicketId,
   projectNameById,
+  projectIds,
   onOpen,
   onAdd,
 }: {
   tickets: Ticket[];
   activeRunByTicketId: Map<string, ActiveRunSlice>;
   projectNameById?: Map<string, string>;
+  /**
+   * The projects on the board, if the board spans more than one. A ticket
+   * may be dragged only while its own project is on the board.
+   */
+  projectIds?: ReadonlySet<string>;
   onOpen: (id: string) => void;
   onAdd: (status: 'backlog' | 'todo') => void;
 }) {
@@ -245,7 +253,14 @@ export function Board({
     setDragged(null);
     const ticket = tickets.find(t => t.id === event.active.id);
     const target = COLUMNS.find(c => c.id === event.over?.id);
-    if (!ticket || !target || busy.current || !canDrop(ticket, target)) return;
+    if (
+      !ticket ||
+      !target ||
+      busy.current ||
+      !canDrop(ticket, target, projectIds)
+    ) {
+      return;
+    }
     busy.current = true;
     try {
       if (target.dropStatus === null) {
@@ -330,6 +345,7 @@ export function Board({
               tickets={byColumn(column.id)}
               activeRunByTicketId={activeRunByTicketId}
               projectNameById={projectNameById}
+              projectIds={projectIds}
               dragged={dragged}
               onOpen={onOpen}
               registerRef={el => {

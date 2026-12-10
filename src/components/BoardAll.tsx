@@ -28,6 +28,12 @@ export function BoardAll({
     return map;
   }, [projects]);
 
+  // Only the shown projects may be dragged into; the rest stay put.
+  const projectIds = useMemo(
+    () => new Set((projects ?? []).map(p => p.id)),
+    [projects]
+  );
+
   const filtered = useMemo(
     () => filterTickets(tickets ?? [], filter),
     [tickets, filter]
@@ -42,6 +48,7 @@ export function BoardAll({
       tickets={filtered}
       activeRunByTicketId={activeRunByTicketId}
       projectNameById={projectNameById}
+      projectIds={projectIds}
       onOpen={onOpen}
       onAdd={onAdd}
     />
