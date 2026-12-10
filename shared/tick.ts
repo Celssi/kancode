@@ -22,6 +22,24 @@ export function ciRecheckDue(
 }
 
 /**
+ * Whether a ticket in review has been idle long enough that its PR is read
+ * from GitHub in case it was merged or closed and the webhook was lost
+ * (GitHub does not redeliver failed webhooks). Pending CI is left to
+ * `ciRecheckDue`, whose evaluation handles a closed PR too. Pure.
+ */
+export function closedPullRecheckDue(
+  ticket: Pick<Ticket, 'status' | 'ciState' | 'prNumber' | 'updatedAt'>,
+  now: number
+): boolean {
+  return (
+    ticket.status === 'review' &&
+    ticket.ciState !== 'pending' &&
+    Boolean(ticket.prNumber) &&
+    now - ticket.updatedAt >= CI_RECHECK_MS
+  );
+}
+
+/**
  * Whether a bearer identity may call the tick: a Google-signed OIDC token
  * for this endpoint from the scheduler's service account. Pure.
  */

@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   approvedContext,
+  ciClaimRollback,
+  closedPullTransition,
   decideCiAction,
   hasConflicts,
   nextAttempts,
@@ -91,4 +93,36 @@ test("approvedContext carries the plan and the owner's note", () => {
     approvedContext(risk, ''),
     'Risk level high: Koskee maksuja.\n\nPlan:\n- vaihe 1'
   );
+});
+
+test('a CI claim is rolled back only while it still stands', () => {
+  assert.equal(
+    ciClaimRollback({ status: 'review', ciState: 'failure' }, 'failure'),
+    true
+  );
+  // A merge moved the ticket on, or a newer result replaced the claim.
+  assert.equal(
+    ciClaimRollback({ status: 'done', ciState: 'success' }, 'success'),
+    false
+  );
+  assert.equal(
+    ciClaimRollback({ status: 'review', ciState: 'pending' }, 'failure'),
+    false
+  );
+});
+
+test('a merged PR moves its ticket to done once', () => {
+  assert.deepEqual(closedPullTransition(true, 'review', 7), {
+    status: 'done',
+    comment: 'PR #7 mergetty GitHubissa.',
+  });
+  assert.equal(closedPullTransition(true, 'done', 7), null);
+});
+
+test('a PR closed unmerged returns a review ticket to the backlog', () => {
+  assert.deepEqual(closedPullTransition(false, 'review', 7), {
+    status: 'backlog',
+    comment: 'PR #7 suljettiin ilman mergeä.',
+  });
+  assert.equal(closedPullTransition(false, 'in_progress', 7), null);
 });

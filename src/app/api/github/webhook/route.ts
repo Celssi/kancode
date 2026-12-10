@@ -1,8 +1,9 @@
 import { verify } from '@octokit/webhooks-methods';
 import type { Firestore } from 'firebase-admin/firestore';
-import { startDeploy, ticketsForMergeCommit } from '@shared/deploy';
+import { ticketsForMergeCommit } from '@shared/deploy';
 import {
   addComment,
+  applyClosedPull,
   checkDeploy,
   checkReviewConflicts,
   enqueueRun,
@@ -10,7 +11,6 @@ import {
   loadTicket,
   ticketForBranch,
   ticketForPull,
-  transitionTicket,
 } from '@shared/flow';
 import { installationOctokit, splitRepo } from '@shared/github';
 import {
@@ -50,27 +50,7 @@ async function onPullRequestClosed(
     (await ticketForPull(db, repo, pr.number)) ??
     (await ticketForBranch(db, repo, pr.head.ref));
   if (!ticketId) return;
-  const ticket = await db.collection('tickets').doc(ticketId).get();
-  const status = ticket.get('status') as string;
-  // Also when Kancode merged it: startDeploy ignores a commit it knows.
-  if (pr.merged && pr.merge_commit_sha) {
-    await startDeploy(db, ticketId, pr.merge_commit_sha);
-  }
-  if (pr.merged && status !== 'done') {
-    await transitionTicket(
-      db,
-      ticketId,
-      { status: 'done' },
-      `PR #${pr.number} mergetty GitHubissa.`
-    );
-  } else if (!pr.merged && status === 'review') {
-    await transitionTicket(
-      db,
-      ticketId,
-      { status: 'backlog' },
-      `PR #${pr.number} suljettiin ilman mergeä.`
-    );
-  }
+  await applyClosedPull(db, ticketId, pr);
 }
 
 /**

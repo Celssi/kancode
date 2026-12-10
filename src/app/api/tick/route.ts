@@ -1,8 +1,16 @@
 import { OAuth2Client } from 'google-auth-library';
 import { docOf } from '@shared/firestore';
 import { dueDeploys } from '@shared/deploy';
-import { checkDeploy, evaluateTicketCi } from '@shared/flow';
-import { ciRecheckDue, tickCallerAllowed } from '@shared/tick';
+import {
+  checkDeploy,
+  evaluateTicketCi,
+  reconcileClosedPull,
+} from '@shared/flow';
+import {
+  ciRecheckDue,
+  closedPullRecheckDue,
+  tickCallerAllowed,
+} from '@shared/tick';
 import type { Ticket } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
 import { purgeExpired } from '@/lib/server/oauthStore';
@@ -37,9 +45,10 @@ async function callerClaims(request: Request) {
 /**
  * Called by Cloud Scheduler every few minutes. Webhooks and finishing runs
  * normally drive the queue; the tick catches what they miss: dead runs
- * (no heartbeat) are failed and queued runs started, PRs whose CI result
- * never arrived are read from GitHub, as are deploys whose result never
- * arrived, and expired OAuth tokens and webhook delivery ids are purged.
+ * (no heartbeat) are failed and queued runs started; PRs whose CI result
+ * never arrived, idle PRs that may have been merged or closed without a
+ * delivered webhook, and deploys whose result never arrived are read from
+ * GitHub; expired OAuth tokens and webhook delivery ids are purged.
  */
 export const POST = route({ auth: false }, async ({ request }) => {
   const allowed = tickCallerAllowed(await callerClaims(request), {
@@ -56,18 +65,23 @@ export const POST = route({ auth: false }, async ({ request }) => {
     .collection('tickets')
     .where('status', '==', 'review')
     .get();
-  const due = review.docs
-    .map(doc => docOf<Ticket>(doc))
-    .filter(ticket => ciRecheckDue(ticket, now));
-  await Promise.all(
-    due.map(ticket =>
+  const inReview = review.docs.map(doc => docOf<Ticket>(doc));
+  const due = inReview.filter(ticket => ciRecheckDue(ticket, now));
+  const idle = inReview.filter(ticket => closedPullRecheckDue(ticket, now));
+  await Promise.all([
+    ...due.map(ticket =>
       evaluateTicketCi(db, ticket.id).catch(error =>
         console.error(`CI recheck failed for ${ticket.id}`, error)
       )
-    )
-  );
-  // A recheck may have queued a fix run.
-  if (due.length > 0) await dispatch();
+    ),
+    ...idle.map(ticket =>
+      reconcileClosedPull(db, ticket.id).catch(error =>
+        console.error(`PR recheck failed for ${ticket.id}`, error)
+      )
+    ),
+  ]);
+  // A recheck may have queued a fix run, or a merge freed dependents.
+  if (due.length > 0 || idle.length > 0) await dispatch();
   const deploys = await dueDeploys(db, now).catch(error => {
     console.error('Listing pending deploys failed', error);
     return [];
@@ -91,6 +105,7 @@ export const POST = route({ auth: false }, async ({ request }) => {
   ]);
   return {
     rechecked: due.length,
+    pullsRechecked: idle.length,
     deploys: deploys.length,
     purged: purged + deliveries,
   };

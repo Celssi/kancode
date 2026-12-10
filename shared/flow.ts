@@ -433,6 +433,99 @@ function claimCiState(
 }
 
 /**
+ * Whether a CI claim is rolled back so the next webhook or tick evaluates
+ * the PR again: only while the ticket is still in review with the claimed
+ * state, so a merge, a fix run or a newer result stands. Pure.
+ */
+export function ciClaimRollback(
+  fresh: { status?: unknown; ciState?: unknown },
+  claimed: 'success' | 'failure'
+): boolean {
+  return fresh.status === 'review' && fresh.ciState === claimed;
+}
+
+/** Undoes `claimCiState` when acting on the result did not happen. */
+function rollBackCiClaim(
+  db: Firestore,
+  ref: DocumentReference,
+  claimed: 'success' | 'failure'
+): Promise<void> {
+  return db.runTransaction(async tx => {
+    const fresh = await tx.get(ref);
+    if (!ciClaimRollback(fresh.data() ?? {}, claimed)) return;
+    tx.update(ref, { ciState: 'pending', updatedAt: Date.now() });
+  });
+}
+
+/**
+ * What a PR closed on GitHub does to its ticket: merged → Done, closed
+ * unmerged while in review → Backlog. Pure.
+ */
+export function closedPullTransition(
+  merged: boolean,
+  status: string | undefined,
+  prNumber: number
+): { status: 'done' | 'backlog'; comment: string } | null {
+  if (merged) {
+    return status === 'done'
+      ? null
+      : { status: 'done', comment: `PR #${prNumber} mergetty GitHubissa.` };
+  }
+  return status === 'review'
+    ? {
+        status: 'backlog',
+        comment: `PR #${prNumber} suljettiin ilman mergeä.`,
+      }
+    : null;
+}
+
+/**
+ * A ticket's PR was closed on GitHub: a merge starts watching its deploy
+ * (startDeploy ignores a commit it knows, so Kancode's own merges are safe)
+ * and the ticket moves per `closedPullTransition`. Used by the webhook and,
+ * for a missed webhook, by the tick.
+ */
+export async function applyClosedPull(
+  db: Firestore,
+  ticketId: string,
+  pr: {
+    number: number;
+    merged?: boolean | null;
+    merge_commit_sha?: string | null;
+  }
+) {
+  const ticket = await db.collection('tickets').doc(ticketId).get();
+  if (!ticket.exists) return;
+  if (pr.merged && pr.merge_commit_sha) {
+    await startDeploy(db, ticketId, pr.merge_commit_sha);
+  }
+  const next = closedPullTransition(
+    Boolean(pr.merged),
+    ticket.get('status') as string | undefined,
+    pr.number
+  );
+  if (next) {
+    await transitionTicket(db, ticketId, { status: next.status }, next.comment);
+  }
+}
+
+/**
+ * Reads a review ticket's PR and applies it if GitHub already closed it.
+ * GitHub does not redeliver failed webhooks, so the tick asks.
+ */
+export async function reconcileClosedPull(db: Firestore, ticketId: string) {
+  const loaded = await loadTicket(db, ticketId);
+  if (!loaded) return;
+  const { ticket, project } = loaded;
+  if (ticket.status !== 'review' || !ticket.prNumber) return;
+  const { owner, repo } = splitRepo(project.repoFullName);
+  const { data: pr } = await installationOctokit(
+    project.installationId
+  ).pulls.get({ owner, repo, pull_number: ticket.prNumber });
+  if (pr.state !== 'open') await applyClosedPull(db, ticketId, pr);
+}
+
+/**
  * Reads the PR's CI state and acts on it: merge when green (auto policy),
  * queue a fix run when red, or wait. `sha` limits the action to the PR's
  * current head commit so stale events are ignored.
@@ -454,7 +547,10 @@ export async function evaluateTicketCi(
     repo,
     pull_number: ticket.prNumber,
   });
-  if (pr.state !== 'open') return;
+  if (pr.state !== 'open') {
+    await applyClosedPull(db, ticketId, pr);
+    return;
+  }
   if (options.sha && options.sha !== pr.head.sha) return;
 
   let { state } = await ciStateFor(octokit, owner, repo, pr.head.sha);
@@ -505,10 +601,43 @@ export async function evaluateTicketCi(
   const result = state === 'failure' ? 'failure' : 'success';
   if (!(await claimCiState(db, ticketRef, result))) return;
 
+  // If acting on the result fails or queues nothing, the claim is undone:
+  // otherwise the ticket would sit in review with a recorded result that
+  // nothing acts on, and the tick only rechecks pending CI.
+  let acted = false;
+  try {
+    acted = await actOnCi(db, ticketId, action, {
+      ticket,
+      headSha: pr.head.sha,
+      failureReport: () => failureReport(octokit, owner, repo, pr.head.sha),
+    });
+  } finally {
+    if (!acted) {
+      await rollBackCiClaim(db, ticketRef, result).catch(error =>
+        console.error(`Rolling back CI state failed for ${ticketId}`, error)
+      );
+    }
+  }
+}
+
+/**
+ * Acts on a claimed CI result. Returns false when nothing happened (a fix
+ * run could not be queued), so the claim is rolled back.
+ */
+async function actOnCi(
+  db: Firestore,
+  ticketId: string,
+  action: Exclude<CiAction, 'wait' | 'resolve_conflicts'>,
+  context: {
+    ticket: Ticket;
+    headSha: string;
+    failureReport: () => Promise<string>;
+  }
+): Promise<boolean> {
   switch (action) {
     case 'merge':
-      await mergeTicket(db, ticketId, pr.head.sha);
-      return;
+      await mergeTicket(db, ticketId, context.headSha);
+      return true;
     case 'hold_for_review':
       await addComment(
         db,
@@ -516,7 +645,7 @@ export async function evaluateTicketCi(
         'system',
         'CI on vihreä, mutta katselmoinnissa jäi korjaamattomia löydöksiä. Tarkista PR ja mergeä käsin.'
       );
-      return;
+      return true;
     case 'ready_for_manual_merge':
       await addComment(
         db,
@@ -524,24 +653,28 @@ export async function evaluateTicketCi(
         'system',
         'CI on vihreä – valmis mergettäväksi.'
       );
-      return;
+      return true;
     case 'give_up':
       await transitionTicket(
         db,
         ticketId,
         { status: 'failed' },
-        `CI epäonnistui ${ticket.attempts} yrityksen jälkeen. Tiketti merkitty epäonnistuneeksi.`
+        `CI epäonnistui ${context.ticket.attempts} yrityksen jälkeen. Tiketti merkitty epäonnistuneeksi.`
       );
-      return;
+      return true;
     case 'fix': {
-      const report = await failureReport(octokit, owner, repo, pr.head.sha);
+      const report = await context.failureReport();
+      const runId = await enqueueRun(db, ticketId, 'fix_ci', {
+        context: report,
+      });
+      if (!runId) return false;
       await addComment(
         db,
         ticketId,
         'system',
         'CI epäonnistui – agentti korjaa.'
       );
-      await enqueueRun(db, ticketId, 'fix_ci', { context: report });
+      return true;
     }
   }
 }
