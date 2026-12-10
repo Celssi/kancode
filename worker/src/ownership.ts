@@ -11,6 +11,25 @@ export function runOwnership(
   return { run, ticket: run && state.ticketCurrentRunId === runId };
 }
 
+/**
+ * What SIGTERM does, by the run's status: fail a running run, let a
+ * finished one complete its follow-up work (CI evaluation), and just exit
+ * when the run was cancelled or ended by someone else. Pure.
+ */
+export function terminateAction(
+  status: unknown
+): 'fail' | 'follow_up' | 'exit' {
+  if (status === 'running') return 'fail';
+  if (
+    status === 'succeeded' ||
+    status === 'needs_input' ||
+    status === 'needs_approval'
+  ) {
+    return 'follow_up';
+  }
+  return 'exit';
+}
+
 /** Thrown when the run stopped being this runner's; nothing more is written. */
 export class OwnershipLost extends Error {
   constructor() {

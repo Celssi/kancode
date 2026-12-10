@@ -9,7 +9,12 @@ import type { RepoSession } from './repo.ts';
 import type { AgentLimits } from './limits.ts';
 import type { Env } from '../../shared/llm.ts';
 import type { RunTotals } from './session.ts';
-import { OwnershipLost, runAbort, runOwnership } from './ownership.ts';
+import {
+  OwnershipLost,
+  runAbort,
+  runOwnership,
+  terminateAction,
+} from './ownership.ts';
 
 const DEFAULT_WIP_CHECKPOINT_MS = 10 * 60 * 1000;
 /** Locally the checkout is kept, so a crash loses less; push less often. */
@@ -241,18 +246,27 @@ export async function finishRun(
 }
 
 /**
- * Saves unfinished work, then marks the run failed and, if it still owns
- * it, the ticket, in one transaction. A lost run writes nothing.
+ * Marks the run failed and, if it still owns it, the ticket, in one
+ * transaction, and saves unfinished work: first by default, after the
+ * status with `statusFirst` (SIGTERM leaves only seconds). A lost run, or
+ * one already being finished, writes nothing.
  */
 export async function failRun(
   ctx: RunContext,
-  options: { error: string; why: string; comment: string }
+  options: {
+    error: string;
+    why: string;
+    comment: string;
+    statusFirst?: boolean;
+  }
 ) {
-  if (ctx.lost) return;
-  await ctx.wip?.repo.saveWip(ctx.wip.ticket, options.why);
+  if (ctx.lost || ctx.finishing) return;
+  ctx.finishing = true;
+  if (!options.statusFirst) {
+    await ctx.wip?.repo.saveWip(ctx.wip.ticket, options.why);
+  }
   ctx.log.add('error', options.error);
   await ctx.log.flush();
-  ctx.finishing = true;
   const ticketPatch = { status: 'failed' as const };
   const owns = await writeOwned(ctx, {
     run: finalPatch(ctx, {
@@ -264,6 +278,9 @@ export async function failRun(
   if (!owns.run) {
     ctx.lost = true;
     return;
+  }
+  if (options.statusFirst) {
+    await ctx.wip?.repo.saveWip(ctx.wip.ticket, options.why);
   }
   if (owns.ticket) {
     await afterTransition(db, ctx.run.ticketId, ticketPatch, options.comment);
@@ -292,22 +309,30 @@ export async function releaseTicket(ctx: RunContext) {
 }
 
 /**
- * Cloud Run sends SIGTERM on timeout or cancel. Fail the run unless it
- * already finished (then the process just completes its follow-up work).
+ * Cloud Run sends SIGTERM on timeout or cancel, and kills the process 10
+ * seconds later. A running run is failed, status first and the WIP push
+ * after it. A finished run completes its follow-up work. A cancelled or
+ * otherwise ended run is not ours: exit without touching the ticket.
  */
 export function failOnTerminate(ctx: RunContext) {
   process.once('SIGTERM', () => {
     void (async () => {
       try {
-        const status = (await ctx.runRef.get()).get('status');
-        if (status === 'succeeded' || status === 'needs_input') return;
-        await failRun(ctx, {
-          error: 'Ajo keskeytyi.',
-          why: 'ajo keskeytyi',
-          comment:
-            'Ajo keskeytyi. Keskeneräinen työ on tallennettu haaraan, jos muutoksia ehti syntyä.',
-        });
-        await releaseTicket(ctx);
+        const action = terminateAction((await ctx.runRef.get()).get('status'));
+        if (action === 'follow_up') return;
+        runAbort.abort();
+        if (action === 'exit') {
+          ctx.lost = true;
+        } else {
+          await failRun(ctx, {
+            error: 'Ajo keskeytyi.',
+            why: 'ajo keskeytyi',
+            comment:
+              'Ajo keskeytyi. Keskeneräinen työ on tallennettu haaraan, jos muutoksia ehti syntyä.',
+            statusFirst: true,
+          });
+          await releaseTicket(ctx);
+        }
       } catch (error) {
         console.error('SIGTERM handler failed', error);
       }

@@ -72,7 +72,16 @@ export async function tryRequeueAfterOllamaFlake(
           })
         );
 
-  if (!runId) return false;
+  if (!runId) {
+    // The run is already closed above, so failRun would no longer write.
+    await transitionTicket(
+      db,
+      ticket.id,
+      { status: 'failed' },
+      `Ollama katkaisi ajon, eikä uutta yritystä voitu lisätä jonoon:\n\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``
+    );
+    return true;
+  }
 
   ctx.log.add(
     'status',
