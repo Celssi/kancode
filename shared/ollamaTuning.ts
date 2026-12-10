@@ -92,6 +92,22 @@ export function ollamaKeepAlive(env: Env): string {
 /** Below this context window the Claude Code prompt and tools barely fit. */
 export const MIN_OLLAMA_CONTEXT = 32_768;
 
+const DEFAULT_OLLAMA_CONTEXT_WINDOW = 65_536;
+
+/**
+ * The local model's context window (KANCODE_OLLAMA_CONTEXT_WINDOW, default
+ * 64k). It must match Ollama's num_ctx: Claude Code does not know a local
+ * model's window and would let the conversation fill it, and llama-server
+ * then cuts the reply off mid tool call ("unexpected end of JSON input"). Pure.
+ */
+export function ollamaContextWindow(env: Env): number {
+  const raw = env.KANCODE_OLLAMA_CONTEXT_WINDOW?.trim();
+  const n = raw ? Number.parseInt(raw, 10) : NaN;
+  return Number.isFinite(n) && n >= MIN_OLLAMA_CONTEXT
+    ? n
+    : DEFAULT_OLLAMA_CONTEXT_WINDOW;
+}
+
 /**
  * Whether the risk assessment runs in its own session, so the implementer
  * gets only the plan and not the whole assessment transcript. On for Ollama

@@ -5,6 +5,7 @@ import type {
   Ticket,
 } from './types.ts';
 import { MAX_CONCURRENT_RUNS } from './types.ts';
+import { ollamaContextWindow } from './ollamaTuning.ts';
 
 /** The installation's model choices, one per backend. */
 export type LlmSettings = Pick<AppSettings, 'cloudModel' | 'localModel'>;
@@ -166,6 +167,12 @@ export function llmEnvOverrides(
   } else if (config.provider === 'ollama') {
     // Ollama runs via the Claude Agent SDK default cap (32k) is easy to hit on long turns.
     env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = DEFAULT_OLLAMA_MAX_OUTPUT_TOKENS;
+  }
+  if (config.provider === 'ollama') {
+    // Compact before the conversation fills num_ctx and the reply is cut off.
+    env.CLAUDE_CODE_AUTO_COMPACT_WINDOW =
+      deploymentEnv.CLAUDE_CODE_AUTO_COMPACT_WINDOW?.trim() ||
+      String(ollamaContextWindow(deploymentEnv));
   }
   return env;
 }

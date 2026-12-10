@@ -36,7 +36,28 @@ describe('resolveLlmConfig', () => {
       ANTHROPIC_BASE_URL: 'http://127.0.0.1:11434',
       ANTHROPIC_AUTH_TOKEN: 'ollama',
       CLAUDE_CODE_MAX_OUTPUT_TOKENS: '65536',
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '65536',
     });
+  });
+
+  test('ollama compact window follows KANCODE_OLLAMA_CONTEXT_WINDOW', () => {
+    const env = {
+      KANCODE_RUNNER_EXECUTOR: 'local',
+      KANCODE_OLLAMA_CONTEXT_WINDOW: '131072',
+    };
+    const overrides = llmEnvOverrides(resolveLlmConfig(env), env);
+    assert.equal(overrides.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '131072');
+    const tiny = { ...env, KANCODE_OLLAMA_CONTEXT_WINDOW: '1000' };
+    assert.equal(
+      llmEnvOverrides(resolveLlmConfig(tiny), tiny)
+        .CLAUDE_CODE_AUTO_COMPACT_WINDOW,
+      '65536'
+    );
+  });
+
+  test('cloud runs get no compact window', () => {
+    const overrides = llmEnvOverrides(resolveLlmConfig({}), {});
+    assert.equal(overrides.CLAUDE_CODE_AUTO_COMPACT_WINDOW, undefined);
   });
 
   test('cloud model setting picks the Claude model', () => {

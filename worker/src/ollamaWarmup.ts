@@ -6,6 +6,7 @@ import {
 } from '../../shared/llm.ts';
 import {
   MIN_OLLAMA_CONTEXT,
+  ollamaContextWindow,
   ollamaKeepAlive,
 } from '../../shared/ollamaTuning.ts';
 
@@ -72,6 +73,11 @@ export function createOllamaWarmer(env: Env) {
         warnedContext = true;
         console.error(
           `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla. Claude Code -kehote ja työkalut tarvitsevat vähintään ${MIN_OLLAMA_CONTEXT}; aseta OLLAMA_CONTEXT_LENGTH tai num_ctx Modelfileen.`
+        );
+      } else if (length !== null && length < ollamaContextWindow(env)) {
+        warnedContext = true;
+        console.error(
+          `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla, mutta KANCODE_OLLAMA_CONTEXT_WINDOW on ${ollamaContextWindow(env)}. Keskustelu täyttää kontekstin ennen tiivistystä, ja työkalukutsut katkeavat; aseta ne samoiksi.`
         );
       } else if (length !== null) {
         warnedContext = true;

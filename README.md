@@ -44,6 +44,7 @@ Jonossa oleva ajo saa `runnerExecutor`-leiman (local vs cloud); vain sama ympär
 - **Katselmoinnin korjauskierroksia on oletuksena 1** (`KANCODE_OLLAMA_REVIEW_FIX_ROUNDS`, `0` = vain katselmointi). Reviewer ei aja testejä uudelleen, ja toteuttajaa ohjeistetaan ajamaan vain kohdennettuja tarkistuksia. Korjauksen jälkeen epäonnistuneet tarkistukset ajetaan ensin ja muut vasta niiden mentyä läpi.
 - **Ajo vapauttaa jonon heti PR:n jälkeen,** joten seuraava ajo ei odota 20 s:n CI-viivettä. Paikallinen dispatcher kuuntelee jonoa (`onSnapshot`) ja käynnistää ajot heti; varapollaus 5 min välein (`KANCODE_DISPATCH_INTERVAL_MS`) säästää Firestoren kiintiötä.
 - **Dispatcher pitää mallin ladattuna** (`keep_alive`, oletuksena `-1`, `KANCODE_OLLAMA_KEEP_ALIVE`) ja varoittaa, jos ladatun mallin konteksti on alle 32k. Silloin aseta `OLLAMA_CONTEXT_LENGTH` tai `num_ctx`.
+- **Kontekstin koko kerrotaan Claude Codelle** (`KANCODE_OLLAMA_CONTEXT_WINDOW`, oletus 65536 → `CLAUDE_CODE_AUTO_COMPACT_WINDOW`), jotta keskustelu tiivistetään ennen kuin se täyttää mallin `num_ctx`:n. Muuten llama-server katkaisee vastauksen kesken työkalukutsun ("invalid tool call arguments … unexpected end of JSON input"). Pidä arvo samana kuin mallin `num_ctx`; dispatcher varoittaa, jos ladattu konteksti on pienempi.
 - **Ajon stdout ja stderr menevät tiedostoon** `$TMPDIR/kancode-logs/<runId>.log` (`KANCODE_RUNNER_LOG_DIR`).
 
 ## GitHub App
