@@ -163,6 +163,11 @@ export function useAttentionTickets() {
   );
 }
 
+/** All tickets from all projects, for the "all projects" board view. */
+export function useAllTickets() {
+  return useCollection<Ticket>(query(collection(db, 'tickets')), 'all-tickets');
+}
+
 /** Every queued or running run, oldest first. */
 export function useActiveRuns() {
   return useCollection<ActiveRun>(

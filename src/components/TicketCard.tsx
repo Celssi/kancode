@@ -90,10 +90,12 @@ function StatusBadge({
 export function TicketCard({
   ticket,
   activeRun,
+  projectName,
   onOpen,
 }: {
   ticket: Ticket;
   activeRun?: ActiveRunSlice | null;
+  projectName?: string;
   onOpen: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -104,6 +106,7 @@ export function TicketCard({
       ref={setNodeRef}
       ticket={ticket}
       activeRun={activeRun}
+      projectName={projectName}
       placeholder={isDragging}
       onClick={() => onOpen(ticket.id)}
       {...listeners}
@@ -200,6 +203,14 @@ function RiskBadge({ ticket }: { ticket: Ticket }) {
   );
 }
 
+function ProjectBadge({ projectName }: { projectName: string }) {
+  return (
+    <Badge size="sm" variant="outline" colorPalette="purple">
+      {projectName}
+    </Badge>
+  );
+}
+
 function Age({ ticket }: { ticket: Ticket }) {
   return (
     <Text fontSize="xs" color="fg.subtle" ms="auto" flexShrink={0}>
@@ -211,14 +222,17 @@ function Age({ ticket }: { ticket: Ticket }) {
 function CardBadges({
   ticket,
   activeRun,
+  projectName,
 }: {
   ticket: Ticket;
   activeRun?: ActiveRunSlice | null;
+  projectName?: string;
 }) {
   const reviewBlocked = ticket.status === 'review' && ticket.review?.blocking;
   const images = ticket.attachments?.length ?? 0;
   return (
     <HStack mt={2} gap={1.5} flexWrap="wrap" align="center">
+      {projectName ? <ProjectBadge projectName={projectName} /> : null}
       <StatusBadge ticket={ticket} activeRun={activeRun} />
       <PrBadge ticket={ticket} />
       <DeployBadge ticket={ticket} />
@@ -264,11 +278,15 @@ const CardFace = forwardRef<
   {
     ticket: Ticket;
     activeRun?: ActiveRunSlice | null;
+    projectName?: string;
     placeholder?: boolean;
     lifted?: boolean;
   } & Omit<HTMLAttributes<HTMLDivElement>, 'color'>
->(function CardFace({ ticket, activeRun, placeholder, lifted, ...rest }, ref) {
-  const badges = hasCardBadges(ticket);
+>(function CardFace(
+  { ticket, activeRun, projectName, placeholder, lifted, ...rest },
+  ref
+) {
+  const badges = hasCardBadges(ticket) || !!projectName;
   return (
     <Box
       ref={ref}
@@ -296,7 +314,11 @@ const CardFace = forwardRef<
       {badges ? (
         <>
           <CardTitle ticket={ticket} />
-          <CardBadges ticket={ticket} activeRun={activeRun} />
+          <CardBadges
+            ticket={ticket}
+            activeRun={activeRun}
+            projectName={projectName}
+          />
         </>
       ) : (
         // Without badges, a row of its own for the age would leave an empty

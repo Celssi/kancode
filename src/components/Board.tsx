@@ -60,6 +60,7 @@ function Column({
   column,
   tickets,
   activeRunByTicketId,
+  projectNameById,
   onOpen,
   onAdd,
   registerRef,
@@ -69,6 +70,7 @@ function Column({
   column: ColumnDef;
   tickets: Ticket[];
   activeRunByTicketId: Map<string, ActiveRunSlice>;
+  projectNameById?: Map<string, string>;
   onOpen: (id: string) => void;
   onAdd?: () => void;
   registerRef: (el: HTMLDivElement | null) => void;
@@ -133,6 +135,7 @@ function Column({
             key={ticket.id}
             ticket={ticket}
             activeRun={activeRunByTicketId.get(ticket.id)}
+            projectName={projectNameById?.get(ticket.projectId)}
             onOpen={onOpen}
           />
         ))}
@@ -170,11 +173,13 @@ function scrollToColumn(
 export function Board({
   tickets,
   activeRunByTicketId,
+  projectNameById,
   onOpen,
   onAdd,
 }: {
   tickets: Ticket[];
   activeRunByTicketId: Map<string, ActiveRunSlice>;
+  projectNameById?: Map<string, string>;
   onOpen: (id: string) => void;
   onAdd: (status: 'backlog' | 'todo') => void;
 }) {
@@ -324,6 +329,7 @@ export function Board({
               column={column}
               tickets={byColumn(column.id)}
               activeRunByTicketId={activeRunByTicketId}
+              projectNameById={projectNameById}
               dragged={dragged}
               onOpen={onOpen}
               registerRef={el => {

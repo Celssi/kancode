@@ -3,7 +3,7 @@
 import { Box, Button, HStack } from '@chakra-ui/react';
 import { LuKanban, LuLayoutDashboard } from 'react-icons/lu';
 
-export type HomeView = 'dashboard' | 'board';
+export type HomeView = 'dashboard' | 'board' | 'board-all';
 
 export function ViewToggle({
   value,
@@ -36,6 +36,18 @@ export function ViewToggle({
         <LuKanban />
         <Box as="span" display={{ base: 'none', sm: 'inline' }}>
           Kanban
+        </Box>
+      </Button>
+      <Button
+        size="sm"
+        variant={value === 'board-all' ? 'solid' : 'ghost'}
+        colorPalette={value === 'board-all' ? 'purple' : 'gray'}
+        onClick={() => onChange('board-all')}
+        borderRadius="sm"
+      >
+        <LuKanban />
+        <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+          Kaikki
         </Box>
       </Button>
     </HStack>
