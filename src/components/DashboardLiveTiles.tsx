@@ -16,8 +16,10 @@ export function DashboardLiveTiles({
   live: ActiveRunStats;
   ollama: boolean;
 }) {
+  // The cost tile shows only with a cost; all tiles fit one row on desktop.
+  const tiles = live.costUsd > 0 ? 5 : 4;
   return (
-    <SimpleGrid columns={{ base: 2, md: 4 }} gap={3}>
+    <SimpleGrid columns={{ base: 2, md: 3, lg: tiles }} gap={3}>
       <DashboardTile label="Agenttiajoja" value={String(live.count)} />
       <DashboardTile
         label={ollama ? 'Agenttivuorot' : 'Agenttikierrokset'}
