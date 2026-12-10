@@ -1,11 +1,17 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useRef } from 'react';
 import { Button, Dialog, HStack, Portal, Text } from '@chakra-ui/react';
 
 /**
  * A confirmation dialog that replaces `window.confirm`. The parent controls
  * `open`; `onConfirm` and `onCancel` decide what happens after the choice.
+ *
+ * `Dialog.ActionTrigger` closes the dialog right after its own `onClick`,
+ * which would run `onCancel` after `onConfirm` for the confirm path. The
+ * `confirmed` ref marks that path so the follow-up close is not treated as a
+ * cancel.
  */
 export function ConfirmDialog({
   open,
@@ -26,10 +32,29 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const confirmed = useRef(false);
+
+  const confirm = () => {
+    confirmed.current = true;
+    onConfirm();
+  };
+
+  const cancel = () => {
+    confirmed.current = false;
+    onCancel();
+  };
+
   return (
     <Dialog.Root
       open={open}
-      onOpenChange={e => !e.open && onCancel()}
+      onOpenChange={e => {
+        if (e.open) return;
+        if (confirmed.current) {
+          confirmed.current = false;
+          return;
+        }
+        cancel();
+      }}
       size="sm"
       placement="center"
       motionPreset="slide-in-bottom"
@@ -52,14 +77,14 @@ export function ConfirmDialog({
             ) : null}
             <Dialog.Footer>
               <HStack w="full" justify="flex-end" gap={2}>
-                <Button variant="ghost" size="sm" onClick={onCancel}>
+                <Button variant="ghost" size="sm" onClick={cancel}>
                   {cancelLabel}
                 </Button>
                 <Dialog.ActionTrigger
                   asChild
                   colorPalette={destructive ? 'red' : undefined}
                 >
-                  <Button size="sm" onClick={onConfirm}>
+                  <Button size="sm" onClick={confirm}>
                     {confirmLabel}
                   </Button>
                 </Dialog.ActionTrigger>
