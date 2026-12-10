@@ -2,7 +2,13 @@
 
 import { Badge, Box, Heading, HStack, Stack, Text } from '@chakra-ui/react';
 import type { Run, Ticket } from '@shared/types';
-import { formatShortDateTime, STATUS_COLOR, STATUS_LABEL } from '@/lib/board';
+import {
+  formatShortDateTime,
+  RUN_STATUS_COLOR,
+  RUN_STATUS_LABEL,
+  STATUS_COLOR,
+  STATUS_LABEL,
+} from '@/lib/board';
 import { formatDuration } from '@/lib/runHistory';
 import type { QueueEntry } from '@/lib/queue';
 import { QueueRunCard } from '@/components/QueueRunCard';
@@ -99,18 +105,6 @@ export function RecentRunRow({
   const duration = run.finishedAt
     ? Math.max(0, run.finishedAt - run.startedAt)
     : 0;
-  const outcome =
-    run.status === 'succeeded'
-      ? 'Onnistui'
-      : run.status === 'failed'
-        ? 'Epäonnistui'
-        : run.status;
-  const color =
-    run.status === 'succeeded'
-      ? 'green'
-      : run.status === 'failed'
-        ? 'red'
-        : 'gray';
   return (
     <HStack
       as="button"
@@ -132,8 +126,8 @@ export function RecentRunRow({
           <RunLiveMetrics run={run} durationMs={duration} running={false} />
         </Text>
       </Box>
-      <Badge colorPalette={color} flexShrink={0}>
-        {outcome}
+      <Badge colorPalette={RUN_STATUS_COLOR[run.status]} flexShrink={0}>
+        {RUN_STATUS_LABEL[run.status]}
       </Badge>
       <Text
         fontSize="xs"

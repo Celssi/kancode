@@ -14,26 +14,14 @@ import { LuChevronDown, LuChevronRight } from 'react-icons/lu';
 import type { Run } from '@shared/types';
 import { formatRunCostLabel } from '@shared/runCost';
 import { useRunEvents, useRuns } from '@/lib/firestore';
-import { formatDateTime, PHASE_LABEL, RUN_KIND_LABEL } from '@/lib/board';
+import {
+  formatDateTime,
+  PHASE_LABEL,
+  RUN_KIND_LABEL,
+  RUN_STATUS_COLOR,
+  RUN_STATUS_LABEL,
+} from '@/lib/board';
 import { formatDuration, runDurationMs, runTotals } from '@/lib/runHistory';
-
-const STATUS_LABEL: Record<Run['status'], string> = {
-  queued: 'Jonossa',
-  running: 'Käynnissä',
-  succeeded: 'Onnistui',
-  needs_input: 'Kysyi',
-  needs_approval: 'Odotti lupaa',
-  failed: 'Epäonnistui',
-};
-
-const STATUS_COLOR: Record<Run['status'], string> = {
-  queued: 'gray',
-  running: 'blue',
-  succeeded: 'green',
-  needs_input: 'orange',
-  needs_approval: 'orange',
-  failed: 'red',
-};
 
 const PAGE = 10;
 
@@ -116,12 +104,12 @@ export function RunLog({
         onClick={onToggle}
       >
         {open ? <LuChevronDown /> : <LuChevronRight />}
-        <Badge colorPalette={STATUS_COLOR[run.status]}>
+        <Badge colorPalette={RUN_STATUS_COLOR[run.status]}>
           {active ? <Spinner size="xs" /> : null}
           {RUN_KIND_LABEL[run.kind]} ·{' '}
           {run.status === 'running'
             ? PHASE_LABEL[run.phase]
-            : STATUS_LABEL[run.status]}
+            : RUN_STATUS_LABEL[run.status]}
         </Badge>
         <Text color="fg.muted">
           {formatDateTime(run.startedAt)}

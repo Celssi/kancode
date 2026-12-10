@@ -2,6 +2,7 @@ import type {
   Priority,
   RiskLevel,
   RiskThreshold,
+  Run,
   RunKind,
   Ticket,
   TicketStatus,
@@ -128,6 +129,25 @@ export const STATUS_COLOR: Record<TicketStatus, string> = {
   needs_approval: 'orange',
   review: 'purple',
   done: 'green',
+  failed: 'red',
+};
+
+/** A finished or active run's outcome, worded as history. */
+export const RUN_STATUS_LABEL: Record<Run['status'], string> = {
+  queued: 'Jonossa',
+  running: 'Käynnissä',
+  succeeded: 'Onnistui',
+  needs_input: 'Kysyi',
+  needs_approval: 'Odotti lupaa',
+  failed: 'Epäonnistui',
+};
+
+export const RUN_STATUS_COLOR: Record<Run['status'], string> = {
+  queued: 'gray',
+  running: 'blue',
+  succeeded: 'green',
+  needs_input: 'orange',
+  needs_approval: 'orange',
   failed: 'red',
 };
 
