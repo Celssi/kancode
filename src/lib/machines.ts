@@ -24,6 +24,8 @@ export interface MachineView {
   kind: 'local' | 'cloud';
   /** Local: fresh heartbeat. Cloud: always available. */
   online: boolean;
+  /** Why an online local machine takes no runs (Ollama, model). */
+  problems: string[];
   heartbeatAt: number | null;
   /** Runs executing on this node now, oldest first. */
   running: QueueEntry[];
@@ -55,6 +57,7 @@ export function buildMachines(input: {
   const { runners, running, recent, now, windowMs } = input;
   const since = now - windowMs;
   const heartbeats = new Map(runners.map(r => [r.runnerId, r.heartbeatAt]));
+  const problemsOf = new Map(runners.map(r => [r.runnerId, r.problems ?? []]));
   const ids = new Set<string>([CLOUD_NODE_ID]);
   for (const runner of runners) {
     if (runner.heartbeatAt >= since) ids.add(runner.runnerId);
@@ -86,6 +89,7 @@ export function buildMachines(input: {
         id === CLOUD_NODE_ID ||
         localRunnerOnline(heartbeatAt === null ? null : { heartbeatAt }, now),
       heartbeatAt,
+      problems: problemsOf.get(id) ?? [],
       running: mine,
       stats: summarizeFinishedRuns(finished),
       utilization: Math.min(1, busyMs / windowMs),

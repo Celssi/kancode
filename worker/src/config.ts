@@ -1,8 +1,18 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 export const RUN_ID = process.env.RUN_ID ?? '';
-export const WORKDIR = process.env.WORKDIR || '/workspace/repo';
+/**
+ * Where the repo is checked out. Cloud Run mounts /workspace; a local runner
+ * (a Mac has no writable /workspace) defaults to the temp directory.
+ */
+export const WORKDIR =
+  process.env.WORKDIR ||
+  (process.env.KANCODE_RUNNER_EXECUTOR === 'local'
+    ? join(tmpdir(), 'kancode-repo')
+    : '/workspace/repo');
 export const APP_URL = process.env.APP_URL || 'https://kancode.celssi.fi';
 const FIREBASE_PROJECT = process.env.FIREBASE_PROJECT_ID || 'kancode-celssi';
 

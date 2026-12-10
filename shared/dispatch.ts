@@ -106,6 +106,12 @@ export async function dispatchQueuedRuns(
       (me === null || ((doc.get('runnerId') as string | null) ?? me) === me)
   ).length;
 
+  // A machine that reports problems (no Ollama, no model) takes nothing.
+  if (me !== null) {
+    const self = await db.collection(RUNNERS_COLLECTION).doc(me).get();
+    if ((self.get('problems') as string[] | undefined)?.length) return;
+  }
+
   const queued = await db
     .collection('runs')
     .where('status', '==', 'queued')
@@ -130,9 +136,10 @@ export async function dispatchQueuedRuns(
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const claimed = await db.runTransaction(async tx => {
       const fresh = await tx.get(doc.ref);
-      if (fresh.get('status') !== 'queued') return false;
-      if (me !== null && !(await claimLocally(db, tx, fresh, me))) {
-        return false;
+      if (fresh.get('status') !== 'queued') return 'skip';
+      if (me !== null) {
+        const local = await claimLocally(db, tx, fresh, me, limit);
+        if (local !== 'claim') return local;
       }
       tx.update(doc.ref, {
         status: 'running',
@@ -142,9 +149,10 @@ export async function dispatchQueuedRuns(
         runnerSecretHash: hash,
         ...(me !== null ? { runnerId: me } : {}),
       });
-      return true;
+      return 'claim';
     });
-    if (!claimed) continue;
+    if (claimed === 'full') return;
+    if (claimed !== 'claim') continue;
     running++;
     await db
       .collection('tickets')
@@ -169,16 +177,27 @@ export async function dispatchQueuedRuns(
 }
 
 /**
- * The local part of a claim, inside the claim transaction: skips a run whose
- * chain is pinned to another machine that is online, else stamps this
- * machine on the ticket (and pins the chain's parent). Reads before writes.
+ * The local part of a claim, inside the claim transaction. 'full' when this
+ * machine already runs its limit: the count is read in the transaction, so
+ * the dispatcher, the web server and a finishing run on one machine cannot
+ * start two runs side by side. 'skip' when the run's chain is pinned to
+ * another machine that is online. Else stamps this machine on the ticket
+ * (and pins the chain's parent). Reads before writes.
  */
 async function claimLocally(
   db: Firestore,
   tx: Transaction,
   run: DocumentSnapshot,
-  me: string
-): Promise<boolean> {
+  me: string,
+  limit: number
+): Promise<'claim' | 'skip' | 'full'> {
+  const mine = await tx.get(
+    db
+      .collection('runs')
+      .where('status', '==', 'running')
+      .where('runnerId', '==', me)
+  );
+  if (mine.size >= limit) return 'full';
   const ticketRef = db.collection('tickets').doc(run.get('ticketId') as string);
   const ticketSnap = await tx.get(ticketRef);
   const ownerId = ticketSnap.exists
@@ -203,10 +222,10 @@ async function claimLocally(
   const decision = ownerRef
     ? pinDecision({ pinned, me, pinnedOnline })
     : 'claim';
-  if (decision === 'skip') return false;
+  if (decision === 'skip') return 'skip';
   if (ticketSnap.exists) tx.update(ticketRef, { localRunnerId: me });
   if (decision === 'claim_and_pin' && ownerRef && ownerSnap?.exists) {
     tx.update(ownerRef, { localRunnerId: me });
   }
-  return true;
+  return 'claim';
 }

@@ -26,8 +26,20 @@ function machineState(machine: MachineView) {
   if (machine.running.some(entry => !entry.stale)) {
     return { label: 'Työssä', palette: 'purple' } as const;
   }
+  if (machine.online && machine.problems.length > 0) {
+    return { label: 'Ei valmis', palette: 'orange' } as const;
+  }
   if (machine.online) return { label: 'Vapaana', palette: 'green' } as const;
   return { label: 'Ei yhteyttä', palette: 'gray' } as const;
+}
+
+/** What an idle card says: offline, not ready (and why) or waiting. */
+function idleText(machine: MachineView): string {
+  if (!machine.online) return 'Kone ei vastaa.';
+  if (machine.problems.length > 0) {
+    return `Ei ota ajoja: ${machine.problems.join(' ')}`;
+  }
+  return 'Odottaa seuraavaa ajoa.';
 }
 
 function machineName(machine: MachineView): string {
@@ -123,6 +135,56 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** The node's 24 h numbers: runs, success, speed, output, cost or turns. */
+function MachineStats({ machine }: { machine: MachineView }) {
+  const { stats } = machine;
+  return (
+    <SimpleGrid columns={3} gap={2}>
+      <Stat label="Ajot" value={String(stats.count)} />
+      <Stat
+        label="Onnistui"
+        value={
+          stats.successRate != null
+            ? `${Math.round(stats.successRate * 100)} %`
+            : '—'
+        }
+      />
+      <Stat
+        label="Kesto (med.)"
+        value={
+          stats.medianDurationMs != null
+            ? formatDuration(stats.medianDurationMs)
+            : '—'
+        }
+      />
+      <Stat
+        label="Nopeus (med.)"
+        value={
+          stats.medianOutputTokPerSec != null
+            ? formatTokPerSec(stats.medianOutputTokPerSec)
+            : '—'
+        }
+      />
+      <Stat
+        label="Output"
+        value={
+          stats.outputTokens > 0 ? formatTokenCount(stats.outputTokens) : '—'
+        }
+      />
+      <Stat
+        label={machine.kind === 'cloud' ? 'Kustannus' : 'Kierrokset'}
+        value={
+          machine.kind === 'cloud'
+            ? stats.costUsd > 0
+              ? formatUsd(stats.costUsd)
+              : '—'
+            : String(stats.turns)
+        }
+      />
+    </SimpleGrid>
+  );
+}
+
 function MachineCard({
   machine,
   titleOf,
@@ -133,7 +195,6 @@ function MachineCard({
   onOpenRun: (entry: QueueEntry) => void;
 }) {
   const state = machineState(machine);
-  const { stats } = machine;
   const percent = Math.round(machine.utilization * 100);
   return (
     <Stack
@@ -171,8 +232,11 @@ function MachineCard({
           ))}
         </Stack>
       ) : (
-        <Text fontSize="sm" color="fg.subtle">
-          {machine.online ? 'Odottaa seuraavaa ajoa.' : 'Kone ei vastaa.'}
+        <Text
+          fontSize="sm"
+          color={machine.problems.length > 0 ? 'orange.fg' : 'fg.subtle'}
+        >
+          {idleText(machine)}
         </Text>
       )}
 
@@ -192,49 +256,7 @@ function MachineCard({
         </Box>
       </Box>
 
-      <SimpleGrid columns={3} gap={2}>
-        <Stat label="Ajot" value={String(stats.count)} />
-        <Stat
-          label="Onnistui"
-          value={
-            stats.successRate != null
-              ? `${Math.round(stats.successRate * 100)} %`
-              : '—'
-          }
-        />
-        <Stat
-          label="Kesto (med.)"
-          value={
-            stats.medianDurationMs != null
-              ? formatDuration(stats.medianDurationMs)
-              : '—'
-          }
-        />
-        <Stat
-          label="Nopeus (med.)"
-          value={
-            stats.medianOutputTokPerSec != null
-              ? formatTokPerSec(stats.medianOutputTokPerSec)
-              : '—'
-          }
-        />
-        <Stat
-          label="Output"
-          value={
-            stats.outputTokens > 0 ? formatTokenCount(stats.outputTokens) : '—'
-          }
-        />
-        <Stat
-          label={machine.kind === 'cloud' ? 'Kustannus' : 'Kierrokset'}
-          value={
-            machine.kind === 'cloud'
-              ? stats.costUsd > 0
-                ? formatUsd(stats.costUsd)
-                : '—'
-              : String(stats.turns)
-          }
-        />
-      </SimpleGrid>
+      <MachineStats machine={machine} />
     </Stack>
   );
 }

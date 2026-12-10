@@ -386,6 +386,11 @@ export interface LocalRunnerStatus {
   /** KANCODE_RUNNER_ID, or the machine's host name. */
   runnerId: string;
   heartbeatAt: number;
+  /**
+   * Why this machine cannot run agents (Ollama down, model missing). While
+   * set, it claims nothing, so a broken machine does not fail the queue.
+   */
+  problems?: string[];
   /** The runner's CLAUDE_MODEL: what an empty local model setting means. */
   defaultModel: string | null;
   /** Models installed in the local Ollama. */

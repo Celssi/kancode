@@ -16,12 +16,12 @@ const startEnv = runnerDeploymentEnv(process.env);
 const FALLBACK_MS = dispatchIntervalMs(startEnv);
 const warm = createOllamaWarmer(startEnv);
 // Only a local dispatcher announces itself: it is what the toggle routes to.
+let settings: AppSettings | null = null;
 const announce =
   deploymentRunnerExecutor(startEnv) === 'local'
-    ? createPresenceWriter(db, startEnv)
+    ? createPresenceWriter(db, startEnv, () => settings)
     : null;
-
-let settings: AppSettings | null = null;
+let lastProblems = '';
 
 const dispatch = coalesce(async () => {
   // Re-read .env.local each time so edits apply without a restart.
@@ -73,7 +73,20 @@ setInterval(() => {
   void dispatch();
 }, FALLBACK_MS);
 
+/** Heartbeat; logs readiness changes and dispatches once the machine is fixed. */
+async function heartbeat(present: NonNullable<typeof announce>) {
+  const problems = (await present()).join(' ');
+  if (problems === lastProblems) return;
+  console.error(
+    problems
+      ? `Kone ei ota ajoja: ${problems}`
+      : 'Kone on valmis ottamaan ajoja.'
+  );
+  lastProblems = problems;
+  if (!problems) void dispatch();
+}
+
 if (announce) {
-  void announce();
-  setInterval(() => void announce(), PRESENCE_INTERVAL_MS);
+  void heartbeat(announce);
+  setInterval(() => void heartbeat(announce), PRESENCE_INTERVAL_MS);
 }
