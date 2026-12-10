@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { Run } from '../../shared/types.ts';
 import {
   buildMachines,
+  coveredMs,
   CLOUD_NODE_ID,
   machineIdOf,
   phaseIndex,
@@ -100,7 +101,8 @@ test('buildMachines groups work and stats per node', () => {
   assert.equal(b?.running.length, 1);
   assert.equal(a?.stats.count, 2);
   assert.equal(a?.stats.successRate, 0.5);
-  assert.equal(a?.utilization, 2 / 24);
+  // a1 and a2 ran at the same time: one hour of busy time.
+  assert.equal(a?.utilization, 1 / 24);
   assert.equal(cloud?.stats.costUsd, 2);
   assert.equal(cloud?.online, true);
 });
@@ -109,4 +111,21 @@ test('phaseIndex follows the track', () => {
   assert.equal(phaseIndex('starting'), 0);
   assert.equal(phaseIndex('implementing'), 4);
   assert.equal(phaseIndex('done'), -1);
+});
+
+test('coveredMs counts overlapping runs once and clips to the window', () => {
+  assert.equal(
+    coveredMs(
+      [
+        [0, 10],
+        [5, 15],
+        [20, 30],
+        [-10, 2],
+      ],
+      0,
+      25
+    ),
+    20
+  );
+  assert.equal(coveredMs([], 0, 10), 0);
 });

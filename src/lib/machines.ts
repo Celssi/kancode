@@ -66,16 +66,14 @@ export function buildMachines(input: {
     const finished = recent.filter(
       run => run.finishedAt != null && machineIdOf(run) === id
     );
-    const busyMs = finished.reduce(
-      (sum, run) =>
-        sum +
-        Math.max(0, (run.finishedAt ?? 0) - Math.max(run.startedAt, since)),
-      0
-    );
     const mine = running.filter(entry => machineIdOf(entry.run) === id);
-    const liveMs = mine.reduce(
-      (sum, entry) => sum + Math.min(entry.elapsedMs, windowMs),
-      0
+    const busyMs = coveredMs(
+      [
+        ...finished.map(run => [run.startedAt, run.finishedAt ?? 0] as const),
+        ...mine.map(entry => [now - entry.elapsedMs, now] as const),
+      ],
+      since,
+      now
     );
     const heartbeatAt = heartbeats.get(id) ?? null;
     return {
@@ -87,7 +85,7 @@ export function buildMachines(input: {
       heartbeatAt,
       running: mine,
       stats: summarizeFinishedRuns(finished),
-      utilization: Math.min(1, (busyMs + liveMs) / windowMs),
+      utilization: Math.min(1, busyMs / windowMs),
     };
   });
 
@@ -98,6 +96,29 @@ export function buildMachines(input: {
       Number(a.kind === 'cloud') - Number(b.kind === 'cloud') ||
       a.id.localeCompare(b.id)
   );
+}
+
+/**
+ * Time covered by the intervals inside [from, to], overlaps counted once:
+ * a restarted or stale run must not double the busy time. Pure.
+ */
+export function coveredMs(
+  intervals: readonly (readonly [number, number])[],
+  from: number,
+  to: number
+): number {
+  const clipped = intervals
+    .map(([start, end]) => [Math.max(start, from), Math.min(end, to)] as const)
+    .filter(([start, end]) => end > start)
+    .toSorted((a, b) => a[0] - b[0]);
+  let total = 0;
+  let reached = from;
+  for (const [start, end] of clipped) {
+    if (end <= reached) continue;
+    total += end - Math.max(start, reached);
+    reached = end;
+  }
+  return total;
 }
 
 /** How far along the step track a phase is, 0-based; -1 if not on it. Pure. */
