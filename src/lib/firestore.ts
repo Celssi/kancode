@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -20,7 +20,7 @@ import { db } from '@/lib/firebase';
 import type { ActiveRun } from '@/lib/queue';
 import {
   APP_SETTINGS_PATH,
-  LOCAL_RUNNER_PATH,
+  RUNNERS_COLLECTION,
   newTicket,
   type AppSettings,
   type LocalRunnerStatus,
@@ -196,20 +196,21 @@ export function useAppSettings(): AppSettings {
   return settings;
 }
 
-/** `runners/local`, live; null until the local dispatcher has written it. */
-export function useLocalRunner(): LocalRunnerStatus | null {
-  const [status, setStatus] = useState<LocalRunnerStatus | null>(null);
-  useEffect(
-    () =>
-      onSnapshot(
-        doc(db, LOCAL_RUNNER_PATH),
-        snap =>
-          setStatus((snap.data() as LocalRunnerStatus | undefined) ?? null),
-        error => console.error('Listening local runner failed', error)
-      ),
-    []
+/** Every local machine's heartbeat (`runners/*`), live; online or not. */
+export function useLocalRunners(): LocalRunnerStatus[] {
+  const docs = useCollection<LocalRunnerStatus & { id: string }>(
+    collection(db, RUNNERS_COLLECTION),
+    RUNNERS_COLLECTION
   );
-  return status;
+  // The document id is the runner id; older heartbeats lack the field.
+  return useMemo(
+    () =>
+      (docs ?? NO_ITEMS).map(runner => ({
+        ...runner,
+        runnerId: runner.runnerId ?? runner.id,
+      })),
+    [docs]
+  );
 }
 
 export function useRunEvents(runId: string | null) {

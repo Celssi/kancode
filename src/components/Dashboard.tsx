@@ -43,6 +43,7 @@ export function Dashboard({
           view={data.view}
           appSettings={appSettings}
           stats24h={data.stats24h}
+          machines={data.machines}
           liveStats={summarizeActiveRuns(
             data.view.running.map(entry => ({
               run: entry.run,

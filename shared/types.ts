@@ -189,6 +189,11 @@ export interface Ticket {
   splitIntoTicketIds?: string[];
   /** One git branch for every part of a split chain (parent ticket id + title). */
   splitSharedBranch?: string | null;
+  /**
+   * The local machine (`runners/{id}`) that last claimed a run of this
+   * ticket. On a split parent it pins the parts to that machine.
+   */
+  localRunnerId?: string | null;
   /** Agent-proposed parts while risk approval is pending; cleared when split applies. */
   splitProposal?: TicketDraft[] | null;
   /** Other connected repos the agent may read as examples. `owner/repo`. */
@@ -300,6 +305,8 @@ export interface Run {
   executionName: string | null;
   /** Set at enqueue; only that deployment's dispatcher may claim the run. */
   runnerExecutor?: 'cloud_run' | 'local';
+  /** The local machine that claimed the run (`runners/{id}`). */
+  runnerId?: string | null;
   /** sha256 of the execution's secret for GitHub tokens (`runnerAuth.ts`). */
   runnerSecretHash?: string | null;
   startedAt: number;
@@ -367,8 +374,10 @@ export interface AppSettings {
 
 export const APP_SETTINGS_PATH = 'settings/app';
 
-/** `runners/local`: written by the local dispatcher on every tick. */
+/** `runners/{runnerId}`: each local dispatcher's heartbeat, once a minute. */
 export interface LocalRunnerStatus {
+  /** KANCODE_RUNNER_ID, or the machine's host name. */
+  runnerId: string;
   heartbeatAt: number;
   /** The runner's CLAUDE_MODEL: what an empty local model setting means. */
   defaultModel: string | null;
@@ -376,4 +385,4 @@ export interface LocalRunnerStatus {
   models: string[];
 }
 
-export const LOCAL_RUNNER_PATH = 'runners/local';
+export const RUNNERS_COLLECTION = 'runners';

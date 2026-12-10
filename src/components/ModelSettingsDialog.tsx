@@ -3,15 +3,23 @@
 import { useState } from 'react';
 import { Button, Field, NativeSelect, Stack } from '@chakra-ui/react';
 import { AGENT_MODELS, type AppSettings } from '@shared/types';
-import { DEFAULT_ANTHROPIC_MODEL } from '@shared/llm';
-import { useLocalRunner } from '@/lib/firestore';
+import { DEFAULT_ANTHROPIC_MODEL, onlineRunners } from '@shared/llm';
+import { useLocalRunners } from '@/lib/firestore';
+import { useNow } from '@/hooks/useNow';
 import { api } from '@/lib/apiClient';
 import { showError } from '@/lib/notify';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AppDialog } from '@/components/ui/app-dialog';
 
-/** The local model choices: installed models plus the saved one. Pure. */
-function localOptions(installed: string[], saved: string): string[] {
+/**
+ * The local model choices: models installed on every online machine (a run
+ * may land on any of them), plus the saved one. Pure.
+ */
+function localOptions(perMachine: string[][], saved: string): string[] {
+  const [first = [], ...rest] = perMachine;
+  const installed = first.filter(name =>
+    rest.every(models => models.includes(name))
+  );
   return saved && !installed.includes(saved)
     ? [saved, ...installed]
     : installed;
@@ -31,14 +39,18 @@ export function ModelSettingsDialog({
   onClose: () => void;
   settings: AppSettings;
 }) {
-  const runner = useLocalRunner();
+  const now = useNow(60_000);
+  const runners = onlineRunners(useLocalRunners(), now);
   const [cloudModel, setCloudModel] = useState(
     settings.cloudModel ?? DEFAULT_ANTHROPIC_MODEL
   );
   const [localModel, setLocalModel] = useState(settings.localModel ?? '');
   const [saving, setSaving] = useState(false);
-  const installed = localOptions(runner?.models ?? [], localModel);
-  const localDefault = runner?.defaultModel ?? 'lokaalin CLAUDE_MODEL';
+  const installed = localOptions(
+    runners.map(runner => runner.models ?? []),
+    localModel
+  );
+  const localDefault = runners[0]?.defaultModel ?? 'lokaalin CLAUDE_MODEL';
 
   const save = async () => {
     setSaving(true);
@@ -104,8 +116,8 @@ export function ModelSettingsDialog({
             <NativeSelect.Indicator />
           </NativeSelect.Root>
           <Field.HelperText>
-            Ollama-malli, kun ajot menevät lokaaliin. Lista tulee koneen
-            Ollamasta, kun lokaali runner on käynnissä.
+            Ollama-malli, kun ajot menevät lokaaliin. Listassa ovat mallit,
+            jotka löytyvät jokaisen käynnissä olevan koneen Ollamasta.
           </Field.HelperText>
         </Field.Root>
       </Stack>

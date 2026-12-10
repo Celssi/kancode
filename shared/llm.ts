@@ -85,6 +85,14 @@ export function localRunnerOnline(
   return now - status.heartbeatAt < LOCAL_RUNNER_ONLINE_MS;
 }
 
+/** The local machines whose heartbeat is fresh, by id. Pure. */
+export function onlineRunners<T extends Pick<LocalRunnerStatus, 'heartbeatAt'>>(
+  statuses: readonly T[],
+  now: number
+): T[] {
+  return statuses.filter(status => localRunnerOnline(status, now));
+}
+
 /**
  * Resolved LLM settings for agent runs and server-side Claude calls. The
  * deployment decides the backend; the installation settings pick its model:

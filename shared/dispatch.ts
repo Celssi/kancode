@@ -1,14 +1,31 @@
 import { budgetAllowsRuns } from './budget.ts';
 import { errorMessage } from './errors.ts';
 import { transitionTicket } from './flow.ts';
-import { dispatchClaimsRun, maxConcurrentRuns, type Env } from './llm.ts';
+import {
+  deploymentRunnerExecutor,
+  dispatchClaimsRun,
+  localRunnerOnline,
+  maxConcurrentRuns,
+  type Env,
+} from './llm.ts';
 import { notifyTicket } from './notify.ts';
 import { orderQueue } from './queue.ts';
-import type { Firestore } from 'firebase-admin/firestore';
+import type {
+  DocumentSnapshot,
+  Firestore,
+  Transaction,
+} from 'firebase-admin/firestore';
 import { docOf } from './firestore.ts';
 import type { StartRunnerJob } from './jobs.ts';
 import { newRunnerSecret } from './runnerAuth.ts';
-import { runStillActive, type Run } from './types.ts';
+import { localRunnerId } from './runnerId.ts';
+import { pinDecision, pinOwnerId } from './runnerPin.ts';
+import {
+  RUNNERS_COLLECTION,
+  runStillActive,
+  type LocalRunnerStatus,
+  type Run,
+} from './types.ts';
 
 /** How many queued runs are read to pick the next ones from. */
 const QUEUE_WINDOW = 50;
@@ -17,6 +34,10 @@ const QUEUE_WINDOW = 50;
  * Starts queued runs while there is room. Safe to call from anywhere
  * (API routes, webhooks, the runner when it finishes): claiming a run is a
  * transaction, so two callers never start the same run.
+ *
+ * Locally several machines share the queue. Each counts only its own running
+ * runs against the limit and stamps `runnerId` on what it claims. Parts of a
+ * split chain follow the machine pinned on the parent (`runnerPin.ts`).
  */
 export async function dispatchQueuedRuns(
   db: Firestore,
@@ -25,6 +46,8 @@ export async function dispatchQueuedRuns(
 ): Promise<void> {
   const limit = maxConcurrentRuns(env);
   const now = Date.now();
+  const me =
+    deploymentRunnerExecutor(env) === 'local' ? localRunnerId(env) : null;
   const active = await db
     .collection('runs')
     .where('status', '==', 'running')
@@ -75,7 +98,13 @@ export async function dispatchQueuedRuns(
       );
     })
   );
-  let running = activeMine.length - stale.length;
+  // The limit is per machine; runs from before runner ids count as ours.
+  const staleIds = new Set(stale.map(doc => doc.id));
+  let running = activeMine.filter(
+    doc =>
+      !staleIds.has(doc.id) &&
+      (me === null || ((doc.get('runnerId') as string | null) ?? me) === me)
+  ).length;
 
   const queued = await db
     .collection('runs')
@@ -102,12 +131,16 @@ export async function dispatchQueuedRuns(
     const claimed = await db.runTransaction(async tx => {
       const fresh = await tx.get(doc.ref);
       if (fresh.get('status') !== 'queued') return false;
+      if (me !== null && !(await claimLocally(db, tx, fresh, me))) {
+        return false;
+      }
       tx.update(doc.ref, {
         status: 'running',
         phase: 'starting',
         startedAt: Date.now(),
         heartbeatAt: Date.now(),
         runnerSecretHash: hash,
+        ...(me !== null ? { runnerId: me } : {}),
       });
       return true;
     });
@@ -133,4 +166,47 @@ export async function dispatchQueuedRuns(
       running--;
     }
   }
+}
+
+/**
+ * The local part of a claim, inside the claim transaction: skips a run whose
+ * chain is pinned to another machine that is online, else stamps this
+ * machine on the ticket (and pins the chain's parent). Reads before writes.
+ */
+async function claimLocally(
+  db: Firestore,
+  tx: Transaction,
+  run: DocumentSnapshot,
+  me: string
+): Promise<boolean> {
+  const ticketRef = db.collection('tickets').doc(run.get('ticketId') as string);
+  const ticketSnap = await tx.get(ticketRef);
+  const ownerId = ticketSnap.exists
+    ? pinOwnerId({
+        splitFromTicketId: ticketSnap.get('splitFromTicketId') as
+          string | undefined,
+      })
+    : null;
+  const ownerRef = ownerId ? db.collection('tickets').doc(ownerId) : null;
+  const ownerSnap = ownerRef ? await tx.get(ownerRef) : null;
+  const pinned = ownerSnap?.exists
+    ? ((ownerSnap.get('localRunnerId') as string | null | undefined) ?? null)
+    : null;
+  let pinnedOnline = false;
+  if (pinned && pinned !== me) {
+    const status = await tx.get(db.collection(RUNNERS_COLLECTION).doc(pinned));
+    pinnedOnline = localRunnerOnline(
+      status.data() as LocalRunnerStatus | undefined,
+      Date.now()
+    );
+  }
+  const decision = ownerRef
+    ? pinDecision({ pinned, me, pinnedOnline })
+    : 'claim';
+  if (decision === 'skip') return false;
+  if (ticketSnap.exists) tx.update(ticketRef, { localRunnerId: me });
+  if (decision === 'claim_and_pin' && ownerRef && ownerSnap?.exists) {
+    tx.update(ownerRef, { localRunnerId: me });
+  }
+  return true;
 }

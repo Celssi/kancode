@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Box, Button, HStack } from '@chakra-ui/react';
 import { LuCloud, LuLaptop } from 'react-icons/lu';
 import type { AppSettings } from '@shared/types';
-import { localRunnerOnline, runTargetFor } from '@shared/llm';
-import { useLocalRunner } from '@/lib/firestore';
+import { onlineRunners, runTargetFor } from '@shared/llm';
+import { useLocalRunners } from '@/lib/firestore';
 import { useNow } from '@/hooks/useNow';
 import { api } from '@/lib/apiClient';
 import { showError } from '@/lib/notify';
@@ -13,15 +13,17 @@ import { showError } from '@/lib/notify';
 type Target = 'cloud_run' | 'local';
 
 /**
- * Lokaali / Pilvi: where new and queued runs go. Shown while the local
- * runner is up, and while it is selected, so a dead Mac can be switched off.
+ * Lokaali / Pilvi: where new and queued runs go. Shown while a local runner
+ * is up, and while it is selected, so dead Macs can be switched off. Any
+ * online machine may take a local run.
  */
 export function RunnerTargetToggle({ settings }: { settings: AppSettings }) {
-  const status = useLocalRunner();
+  const runners = useLocalRunners();
   const now = useNow(15_000);
   const [pending, setPending] = useState<Target | null>(null);
   const target = pending ?? runTargetFor(settings);
-  const online = localRunnerOnline(status, now);
+  const machines = onlineRunners(runners, now).length;
+  const online = machines > 0;
   if (!online && target !== 'local') return null;
 
   const select = async (next: Target) => {
@@ -73,7 +75,11 @@ export function RunnerTargetToggle({ settings }: { settings: AppSettings }) {
     >
       {option(
         'local',
-        online ? 'Lokaali' : 'Lokaali (ei yhteyttä)',
+        online
+          ? machines > 1
+            ? `Lokaali (${machines})`
+            : 'Lokaali'
+          : 'Lokaali (ei yhteyttä)',
         <LuLaptop />
       )}
       {option('cloud_run', 'Pilvi', <LuCloud />)}

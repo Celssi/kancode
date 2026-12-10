@@ -20,6 +20,8 @@ import {
 import type { QueueEntry, QueueView } from '@/lib/queue';
 import type { ActiveRunStats, FinishedRunStats } from '@/lib/runHistory';
 import { DashboardLiveMetrics } from '@/components/DashboardLiveMetrics';
+import { DashboardMachines } from '@/components/DashboardMachines';
+import type { MachineView } from '@/lib/machines';
 import { DashboardStats24h } from '@/components/DashboardStats24h';
 import {
   AttentionCard,
@@ -32,6 +34,7 @@ export function DashboardContent({
   view,
   appSettings,
   stats24h,
+  machines,
   liveStats,
   metricsUpdatedAt,
   liveNow,
@@ -48,6 +51,7 @@ export function DashboardContent({
   view: QueueView;
   appSettings: AppSettings;
   stats24h: FinishedRunStats | null;
+  machines: MachineView[];
   liveStats: ActiveRunStats;
   metricsUpdatedAt: number | null;
   liveNow: number;
@@ -92,6 +96,12 @@ export function DashboardContent({
           value={String(stats24h?.count ?? 0)}
         />
       </SimpleGrid>
+
+      <DashboardMachines
+        machines={machines}
+        titleOf={titleOf}
+        onOpenRun={onOpenRun}
+      />
 
       <DashboardLiveMetrics
         live={liveStats}

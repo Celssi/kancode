@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Run } from '../../shared/types.ts';
+import {
+  buildMachines,
+  CLOUD_NODE_ID,
+  machineIdOf,
+  phaseIndex,
+} from './machines.ts';
+import type { QueueEntry } from './queue.ts';
+
+const HOUR = 60 * 60 * 1000;
+const now = 100 * HOUR;
+
+function run(partial: Partial<Run>): Run {
+  return {
+    id: 'r',
+    ticketId: 't',
+    projectId: 'p',
+    kind: 'implement',
+    status: 'succeeded',
+    phase: 'done',
+    context: '',
+    costUsd: 0,
+    turns: 0,
+    summary: '',
+    error: null,
+    executionName: null,
+    startedAt: now - 2 * HOUR,
+    finishedAt: now - HOUR,
+    ...partial,
+  };
+}
+
+test('machineIdOf: cloud, stamped machine, legacy local', () => {
+  assert.equal(machineIdOf({ runnerExecutor: 'cloud_run' }), CLOUD_NODE_ID);
+  assert.equal(machineIdOf({}), CLOUD_NODE_ID);
+  assert.equal(
+    machineIdOf({ runnerExecutor: 'local', runnerId: 'mac-b' }),
+    'mac-b'
+  );
+  assert.equal(machineIdOf({ runnerExecutor: 'local' }), 'local');
+});
+
+test('buildMachines groups work and stats per node', () => {
+  const live: QueueEntry = {
+    run: run({
+      id: 'live',
+      status: 'running',
+      phase: 'implementing',
+      runnerExecutor: 'local',
+      runnerId: 'mac-b',
+      finishedAt: null,
+      startedAt: now - HOUR,
+    }),
+    position: null,
+    elapsedMs: HOUR,
+    stale: false,
+  };
+  const machines = buildMachines({
+    runners: [
+      {
+        runnerId: 'mac-a',
+        heartbeatAt: now - 1000,
+        defaultModel: null,
+        models: [],
+      },
+      {
+        runnerId: 'mac-b',
+        heartbeatAt: now - 1000,
+        defaultModel: null,
+        models: [],
+      },
+      {
+        runnerId: 'old',
+        heartbeatAt: now - 48 * HOUR,
+        defaultModel: null,
+        models: [],
+      },
+    ],
+    running: [live],
+    recent: [
+      run({ id: 'a1', runnerExecutor: 'local', runnerId: 'mac-a' }),
+      run({
+        id: 'a2',
+        runnerExecutor: 'local',
+        runnerId: 'mac-a',
+        status: 'failed',
+      }),
+      run({ id: 'c1', runnerExecutor: 'cloud_run', costUsd: 2 }),
+    ],
+    now,
+    windowMs: 24 * HOUR,
+  });
+  assert.deepEqual(
+    machines.map(m => m.id),
+    ['mac-b', 'mac-a', CLOUD_NODE_ID]
+  );
+  const [b, a, cloud] = machines;
+  assert.equal(b?.running.length, 1);
+  assert.equal(a?.stats.count, 2);
+  assert.equal(a?.stats.successRate, 0.5);
+  assert.equal(a?.utilization, 2 / 24);
+  assert.equal(cloud?.stats.costUsd, 2);
+  assert.equal(cloud?.online, true);
+});
+
+test('phaseIndex follows the track', () => {
+  assert.equal(phaseIndex('starting'), 0);
+  assert.equal(phaseIndex('implementing'), 4);
+  assert.equal(phaseIndex('done'), -1);
+});

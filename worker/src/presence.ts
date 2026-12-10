@@ -1,7 +1,8 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { resolveLlmConfig, type Env } from '../../shared/llm.ts';
+import { localRunnerId } from '../../shared/runnerId.ts';
 import {
-  LOCAL_RUNNER_PATH,
+  RUNNERS_COLLECTION,
   type LocalRunnerStatus,
 } from '../../shared/types.ts';
 
@@ -24,11 +25,12 @@ const MODELS_REFRESH_MS = 60_000;
 export const PRESENCE_INTERVAL_MS = 60_000;
 
 /**
- * Announces the local dispatcher in `runners/local` so both web instances can
- * show the Lokaali / Pilvi toggle and offer the installed Ollama models.
- * Never throws.
+ * Announces this machine's dispatcher in `runners/{runnerId}` so the web
+ * instances can show the Lokaali / Pilvi toggle, the machines on the
+ * dashboard and the installed Ollama models. Never throws.
  */
 export function createPresenceWriter(db: Firestore, env: Env) {
+  const runnerId = localRunnerId(env);
   let models: string[] = [];
   let modelsAt = 0;
 
@@ -53,12 +55,14 @@ export function createPresenceWriter(db: Firestore, env: Env) {
   return async function announce(): Promise<void> {
     await refreshModels();
     const status: LocalRunnerStatus = {
+      runnerId,
       heartbeatAt: Date.now(),
       defaultModel: env.CLAUDE_MODEL?.trim() || null,
       models,
     };
     await db
-      .doc(LOCAL_RUNNER_PATH)
+      .collection(RUNNERS_COLLECTION)
+      .doc(runnerId)
       .set(status)
       .catch(error => console.error('Presence write failed', error));
   };

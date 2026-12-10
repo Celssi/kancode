@@ -3,6 +3,7 @@ import { errorMessage } from '../../shared/errors.ts';
 import { createRunnerStarter, runnerDeploymentEnv } from '../../shared/jobs.ts';
 import { deploymentRunnerExecutor } from '../../shared/llm.ts';
 import { APP_SETTINGS_PATH, type AppSettings } from '../../shared/types.ts';
+import { localRunnerId } from '../../shared/runnerId.ts';
 import { coalesce } from './coalesce.ts';
 import { db } from './config.ts';
 import { createOllamaWarmer, dispatchIntervalMs } from './ollamaWarmup.ts';
@@ -44,7 +45,7 @@ function keepListening(
 }
 
 console.error(
-  `Kancode local dispatcher (executor=${startEnv.KANCODE_RUNNER_EXECUTOR ?? 'cloud_run'}, fallback poll ${FALLBACK_MS}ms)`
+  `Kancode local dispatcher (executor=${startEnv.KANCODE_RUNNER_EXECUTOR ?? 'cloud_run'}, runner ${localRunnerId(startEnv)}, fallback poll ${FALLBACK_MS}ms)`
 );
 
 // Queued runs: a new run, or one moved here by the toggle, starts at once.

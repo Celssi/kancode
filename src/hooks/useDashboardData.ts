@@ -5,9 +5,11 @@ import type { Project, Ticket } from '@shared/types';
 import {
   useActiveRuns,
   useAttentionTickets,
+  useLocalRunners,
   useRecentRuns,
   useTicketsById,
 } from '@/lib/firestore';
+import { buildMachines, type MachineView } from '@/lib/machines';
 import { buildQueue, type QueueView } from '@/lib/queue';
 import { summarizeFinishedRuns, type FinishedRunStats } from '@/lib/runHistory';
 
@@ -18,6 +20,7 @@ export function useDashboardData(projects: Project[], now: number) {
   const runs = useActiveRuns();
   const attention = useAttentionTickets();
   const recent = useRecentRuns(since);
+  const runners = useLocalRunners();
 
   const view = useMemo(
     () => (runs ? buildQueue(runs, now) : null),
@@ -54,6 +57,18 @@ export function useDashboardData(projects: Project[], now: number) {
     [recent]
   );
 
+  const machines: MachineView[] = useMemo(
+    () =>
+      buildMachines({
+        runners,
+        running: view?.running ?? [],
+        recent: recent ?? [],
+        now,
+        windowMs: DAY_MS,
+      }),
+    [runners, view, recent, now]
+  );
+
   const attentionSorted = useMemo(() => {
     if (!attention) return null;
     return attention.toSorted((a, b) => b.updatedAt - a.updatedAt);
@@ -73,6 +88,7 @@ export function useDashboardData(projects: Project[], now: number) {
     attentionSorted: attentionSorted as Ticket[] | null,
     finishedRecent,
     stats24h,
+    machines,
     titleOf,
     projectName,
     staleCount: view?.running.filter(e => e.stale).length ?? 0,
