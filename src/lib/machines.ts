@@ -60,7 +60,10 @@ export function buildMachines(input: {
     if (runner.heartbeatAt >= since) ids.add(runner.runnerId);
   }
   for (const entry of running) ids.add(machineIdOf(entry.run));
-  for (const run of recent) ids.add(machineIdOf(run));
+  // Queued runs have no machine yet: they must not conjure a card.
+  for (const run of recent) {
+    if (run.finishedAt != null) ids.add(machineIdOf(run));
+  }
 
   const machines = [...ids].map((id): MachineView => {
     const finished = recent.filter(

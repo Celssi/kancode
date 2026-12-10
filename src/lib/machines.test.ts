@@ -89,6 +89,12 @@ test('buildMachines groups work and stats per node', () => {
         status: 'failed',
       }),
       run({ id: 'c1', runnerExecutor: 'cloud_run', costUsd: 2 }),
+      run({
+        id: 'q1',
+        runnerExecutor: 'local',
+        status: 'queued',
+        finishedAt: null,
+      }),
     ],
     now,
     windowMs: 24 * HOUR,
