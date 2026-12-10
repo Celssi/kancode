@@ -2,6 +2,12 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  async rewrites() {
+    // Before public/sw.js, so the response carries this deploy's revision.
+    return {
+      beforeFiles: [{ source: '/sw.js', destination: '/api/pwa-sw' }],
+    };
+  },
   turbopack: {
     root: process.cwd(),
   },

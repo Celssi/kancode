@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "node scripts/update-cache-version.js kancode && next build --turbopack",
-    "build:docker": "node scripts/update-cache-version.js kancode && next build --turbopack",
+    "build": "next build --turbopack",
+    "build:docker": "next build --turbopack",
     "start": "next start",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -19,7 +19,6 @@
     "check:full": "npm run check && npm run build",
     "runner:local": "node --env-file=.env.local worker/src/dispatchLoop.ts",
     "sync-firestore-rules": "node scripts/sync-firestore-rules.js",
-    "update-cache": "node scripts/update-cache-version.js kancode",
     "generate:pwa": "python3 scripts/generate-icons.py",
     "prepare": "[ ! -f scripts/install-git-hooks.js ] || node scripts/install-git-hooks.js",
     "dev:local": "concurrently -k -n web,runner -c blue,magenta \"npm:dev\" \"npm:runner:local\""
