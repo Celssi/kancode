@@ -187,8 +187,20 @@ export function hasCardBadges(ticket: Ticket): boolean {
   return (ticket.referenceRepos?.length ?? 0) > 0;
 }
 
-/** Whether the user may drop a ticket into a column by hand. */
-export function canDrop(ticket: Ticket, target: ColumnDef): boolean {
+/**
+ * Whether the user may drop a ticket into a column by hand. With
+ * `projectIds`, the tickets shown on the board (e.g. the all projects
+ * board), a ticket may only be dragged while its own project is on the
+ * board, so a drag never moves a ticket between projects.
+ */
+export function canDrop(
+  ticket: Ticket,
+  target: ColumnDef,
+  projectIds?: ReadonlySet<string>
+): boolean {
+  if (projectIds && !projectIds.has(ticket.projectId)) {
+    return false;
+  }
   const from = columnOf(ticket.status);
   if (from.id === target.id) return false;
   // Only Kancode moves tickets into In progress and Review.

@@ -97,6 +97,18 @@ test('canDrop: active and queued tickets stay put', () => {
   assert.equal(canDrop(queued, column('backlog')), false);
 });
 
+test('canDrop: the all projects board keeps a ticket in its project', () => {
+  const other = ticket({ projectId: 'p2' });
+  const shown = new Set(['p1']);
+  assert.equal(canDrop(other, column('todo'), shown), false);
+  // With the ticket's own project on the board it is an ordinary move.
+  const both = new Set(['p1', 'p2']);
+  assert.equal(canDrop(ticket(), column('todo'), both), true);
+  assert.equal(canDrop(other, column('todo'), both), true);
+  // Without any project on the board, nothing is draggable.
+  assert.equal(canDrop(other, column('todo'), new Set()), false);
+});
+
 test('timeAgo in Finnish', () => {
   const now = Date.UTC(2026, 10, 27, 12, 0, 0);
   assert.equal(timeAgo(now - 30_000, now), 'juuri nyt');

@@ -39,6 +39,7 @@ import {
   useTickets,
 } from '@/lib/firestore';
 import { Board } from '@/components/Board';
+import { BoardAll } from '@/components/BoardAll';
 import { Dashboard } from '@/components/Dashboard';
 import type { HomeView } from '@/components/ViewToggle';
 import { ProjectSwitcher } from '@/components/ProjectSwitcher';
@@ -54,7 +55,9 @@ const NO_PROJECTS: Project[] = [];
 function useHomeView() {
   const [view, setView] = useState<HomeView>(() => {
     if (typeof window === 'undefined') return 'dashboard';
-    return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'dashboard';
+    const stored = localStorage.getItem(VIEW_KEY);
+    if (stored === 'board' || stored === 'board-all') return stored;
+    return 'dashboard';
   });
   const selectView = useCallback((next: HomeView) => {
     setView(next);
@@ -195,17 +198,21 @@ function Brand({
 }
 
 function MainContent({
+  view,
   loading,
   hasProjects,
   tickets,
-  onConnect,
+  filter,
   activeRunByTicketId,
+  onConnect,
   onOpen,
   onAdd,
 }: {
+  view: HomeView;
   loading: boolean;
   hasProjects: boolean;
   tickets: Ticket[];
+  filter: import('@/lib/board').TicketFilter;
   activeRunByTicketId: Map<string, ActiveRunSlice>;
   onConnect: () => void;
   onOpen: (id: string) => void;
@@ -219,6 +226,18 @@ function MainContent({
     );
   }
   if (!hasProjects) return <NoProjects onConnect={onConnect} />;
+
+  if (view === 'board-all') {
+    return (
+      <BoardAll
+        filter={filter}
+        activeRunByTicketId={activeRunByTicketId}
+        onOpen={onOpen}
+        onAdd={onAdd}
+      />
+    );
+  }
+
   return (
     <Board
       tickets={tickets}
@@ -329,6 +348,7 @@ function HomePageMain({
   projects,
   projectList,
   appSettings,
+  filter,
   board,
   onConnect,
   onOpenTicket,
@@ -337,6 +357,7 @@ function HomePageMain({
   projects: Project[] | null;
   projectList: Project[];
   appSettings: AppSettings;
+  filter: import('@/lib/board').TicketFilter;
   board: {
     loading: boolean;
     tickets: Ticket[];
@@ -361,9 +382,11 @@ function HomePageMain({
   }
   return (
     <MainContent
+      view={view}
       loading={board.loading}
       hasProjects={projectList.length > 0}
       tickets={board.tickets}
+      filter={filter}
       activeRunByTicketId={board.activeRunByTicketId}
       onConnect={onConnect}
       onOpen={board.onOpen}
@@ -459,6 +482,7 @@ export default function HomePage() {
           projects={projects}
           projectList={projectList}
           appSettings={appSettings}
+          filter={filter}
           onConnect={connect.show}
           onOpenTicket={openTicketFromProject}
           board={{
