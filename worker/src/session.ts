@@ -7,7 +7,11 @@ import {
 } from '../../shared/ollamaTuning.ts';
 import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
-import { isRetryableOllamaError, retryPlan } from './llmRetry.ts';
+import {
+  isImageInputError,
+  isRetryableOllamaError,
+  retryPlan,
+} from './llmRetry.ts';
 import type { AgentLimits } from './limits.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 
@@ -99,6 +103,7 @@ export class AgentSession {
         prompt,
         before: sessionBeforePrompt?.sessionId ?? null,
         failed: outcome?.sessionId ?? null,
+        imageError: isImageInputError(outcome?.summary ?? ''),
       });
       outcome = await runAgent({
         cwd: this.cwd,

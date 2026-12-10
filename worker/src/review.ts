@@ -19,6 +19,7 @@ import {
 import { totalsFromModelUsage } from '../../shared/tokenUsage.ts';
 import type { EventLog } from './events.ts';
 import { formatAgentErrors, isRetryableOllamaError } from './llmRetry.ts';
+import { blockImageReads } from './agent.ts';
 
 const MAX_BUDGET_USD = Number(process.env.MAX_REVIEW_BUDGET_USD || '6');
 
@@ -198,7 +199,10 @@ async function reviewChangesOnce(options: {
       mcpServers: { kancode },
       disallowedTools: ['Edit', 'Write', 'NotebookEdit', 'AskUserQuestion'],
       ...(options.llmProvider === 'ollama'
-        ? { includePartialMessages: true }
+        ? {
+            includePartialMessages: true,
+            hooks: { PreToolUse: [blockImageReads] },
+          }
         : {}),
     },
   });

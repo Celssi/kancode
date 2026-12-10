@@ -2,6 +2,7 @@ import {
   createSdkMcpServer,
   query,
   tool,
+  type HookCallbackMatcher,
   type McpServerConfig,
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ import {
 import type { InFlightMetrics } from './lifecycle.ts';
 import type { EventLog } from './events.ts';
 import { agentEnv } from './childEnv.ts';
-import { formatAgentErrors } from './llmRetry.ts';
+import { formatAgentErrors, isImagePath } from './llmRetry.ts';
 
 export const AGENT_RULES = `You are running inside Kancode, an autonomous software delivery pipeline. You are implementing one kanban ticket in a fresh clone of the repository, on a dedicated branch, with no human watching in real time.
 
@@ -36,6 +37,29 @@ How to work:
 - If the ticket is genuinely ambiguous in a way that blocks a correct implementation, call the kancode ask_user tool with one concise question, then stop. Do not ask about things you can decide sensibly yourself.
 
 When you finish, your final message becomes the pull request description: write it in the same language as the ticket, in markdown, with a short summary of what changed and why, and how it was verified.`;
+
+/**
+ * Local text-only models answer an image with a 500 and the conversation stays
+ * broken, so Read on an image file is refused before it reaches the model.
+ */
+export const blockImageReads: HookCallbackMatcher = {
+  matcher: 'Read',
+  hooks: [
+    async input => {
+      if (input.hook_event_name !== 'PreToolUse') return {};
+      const path = (input.tool_input as { file_path?: unknown }).file_path;
+      if (typeof path !== 'string' || !isImagePath(path)) return {};
+      return {
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason:
+            'This local model cannot view images. Do not open image files; use the code, file names and text instead.',
+        },
+      };
+    },
+  ],
+};
 
 /** Local runs: Kancode's own verify runs the full suite, so keep runs short. */
 export const LOCAL_AGENT_NOTE = `Kancode runs the project's full checks after you finish and sends you any failures to fix. While working, run only fast, targeted checks for what you changed (a single test file, a type check), not the whole build and test suite.`;
@@ -228,6 +252,9 @@ export async function runAgent(options: {
       disallowedTools: options.assess
         ? ['AskUserQuestion', 'Edit', 'Write', 'NotebookEdit', 'Bash']
         : ['AskUserQuestion'],
+      ...(provider === 'ollama'
+        ? { hooks: { PreToolUse: [blockImageReads] } }
+        : {}),
       ...(options.resume ? { resume: options.resume } : {}),
       ...(captureStreamUsage ? { includePartialMessages: true } : {}),
     },

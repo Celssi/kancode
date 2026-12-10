@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isRetryableOllamaError, RETRY_NUDGE, retryPlan } from './llmRetry.ts';
+import {
+  isImageInputError,
+  isImagePath,
+  isRetryableOllamaError,
+  RETRY_NUDGE,
+  retryPlan,
+} from './llmRetry.ts';
 
 test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {
   assert.equal(
@@ -36,4 +42,35 @@ test('retryPlan continues the broken conversation, then starts clean', () => {
     resume: null,
     prompt: 'fix it',
   });
+});
+
+test('isImagePath matches files Read sends as images', () => {
+  assert.equal(isImagePath('/repo/public/icon-512.PNG'), true);
+  assert.equal(isImagePath('shot.jpeg'), true);
+  assert.equal(isImagePath('logo.svg'), false);
+  assert.equal(isImagePath('src/image.ts'), false);
+});
+
+test('an image error starts the next attempt clean', () => {
+  assert.equal(
+    isImageInputError(
+      'API Error: 500 image input is not supported - hint: if this is unexpected, you may need to provide the mmproj.'
+    ),
+    true
+  );
+  assert.equal(
+    isImageInputError('API Error: 500 llama-server returned'),
+    false
+  );
+  assert.deepEqual(
+    retryPlan({
+      attempt: 2,
+      attempts: 4,
+      prompt: 'p',
+      before: 's0',
+      failed: 's1',
+      imageError: true,
+    }),
+    { resume: null, prompt: 'p' }
+  );
 });

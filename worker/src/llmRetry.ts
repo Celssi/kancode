@@ -12,6 +12,16 @@ export function isRetryableOllamaError(detail: string): boolean {
   );
 }
 
+/** Files the Read tool hands to the model as images, which text-only local models reject. Pure. */
+export function isImagePath(path: string): boolean {
+  return /\.(png|jpe?g|gif|webp|bmp)$/i.test(path.trim());
+}
+
+/** The local model got an image it cannot take; that conversation stays broken. Pure. */
+export function isImageInputError(detail: string): boolean {
+  return /image input is not supported|mmproj/i.test(detail);
+}
+
 export function formatAgentErrors(errors: string[] | undefined): string {
   return (errors ?? []).join('\n').trim();
 }
@@ -25,7 +35,8 @@ export const RETRY_NUDGE =
  * the session as it was before the prompt. Middle attempts continue the
  * conversation that broke off, so the agent keeps what it already read.
  * The last attempt starts clean in case that conversation is what keeps
- * breaking. Pure.
+ * breaking. An image error starts clean at once: the image stays in any
+ * resumed conversation. Pure.
  */
 export function retryPlan(options: {
   attempt: number;
@@ -33,10 +44,13 @@ export function retryPlan(options: {
   prompt: string;
   before: string | null;
   failed: string | null;
+  /** The last error came from an image in the conversation: start clean. */
+  imageError?: boolean;
 }): { resume: string | null; prompt: string } {
   const { attempt, attempts, prompt, before, failed } = options;
   if (attempt <= 1) return { resume: before, prompt };
-  if (attempt >= attempts) return { resume: null, prompt };
+  if (attempt >= attempts || options.imageError)
+    return { resume: null, prompt };
   if (failed) return { resume: failed, prompt: RETRY_NUDGE };
   return { resume: before, prompt };
 }
