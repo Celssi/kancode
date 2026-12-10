@@ -79,7 +79,7 @@ Projektin asetuksissa voi lisäksi antaa agentille omia MCP-palvelimia (HTTP, SS
 
 ## Ajastettu tikitys (Cloud Scheduler)
 
-Webhookit ja päättyvät ajot vievät jonoa eteenpäin. `POST /api/tick` paikkaa sen, mitä ne eivät huomaa: jumiutuneet ajot (ei heartbeatia 75 minuuttiin) merkitään epäonnistuneiksi ja jonossa olevat käynnistetään. Lisäksi PR:t, joiden CI on ollut odotustilassa yli 30 minuuttia, ja yli 10 minuuttia odottaneet deployt luetaan GitHubista, ja vanhentuneet OAuth-tokenit poistetaan. Reitti hyväksyy vain Googlen allekirjoittaman OIDC-tokenin palvelutililtä `kancode-scheduler@celssi.iam.gserviceaccount.com` (vaihdettavissa ympäristömuuttujalla `TICK_SERVICE_ACCOUNT`). Kertaluontoinen asennus:
+Webhookit ja päättyvät ajot vievät jonoa eteenpäin. `POST /api/tick` paikkaa sen, mitä ne eivät huomaa: jumiutuneet ajot (ei heartbeatia 10 minuuttiin) merkitään epäonnistuneiksi ja jonossa olevat käynnistetään. Lisäksi PR:t, joiden CI on ollut odotustilassa yli 30 minuuttia, ja yli 10 minuuttia odottaneet deployt luetaan GitHubista, ja vanhentuneet OAuth-tokenit poistetaan. Reitti hyväksyy vain Googlen allekirjoittaman OIDC-tokenin palvelutililtä `kancode-scheduler@celssi.iam.gserviceaccount.com` (vaihdettavissa ympäristömuuttujalla `TICK_SERVICE_ACCOUNT`). Kertaluontoinen asennus:
 
 ```bash
 gcloud iam service-accounts create kancode-scheduler --project=celssi

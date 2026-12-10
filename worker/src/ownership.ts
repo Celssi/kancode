@@ -1,3 +1,23 @@
+import { STALE_RUN_MS } from '../../shared/types.ts';
+
+const DEFAULT_HEARTBEAT_MS = 60_000;
+/** At most a third of the dead-run limit, so two missed beats are survived. */
+const MAX_HEARTBEAT_MS = Math.floor(STALE_RUN_MS / 3);
+
+/**
+ * How often the runner writes its heartbeat (and live metrics). The timer
+ * runs on the event loop, which stays free during long work: shell commands
+ * are async child processes and the agent's tools run in the SDK's own
+ * process. Pure.
+ */
+export function heartbeatIntervalMs(env: {
+  KANCODE_LIVE_METRICS_INTERVAL_MS?: string;
+}): number {
+  const raw = env.KANCODE_LIVE_METRICS_INTERVAL_MS?.trim();
+  if (!raw) return DEFAULT_HEARTBEAT_MS;
+  return Math.min(MAX_HEARTBEAT_MS, Math.max(15_000, Number(raw) || 0));
+}
+
 /**
  * What a runner may still write. The run is its own while its status is
  * `running`: a cancel, the dead-run check or a newer run end that. The

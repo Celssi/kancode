@@ -335,8 +335,11 @@ export interface RunEvent {
 export const MAX_ATTEMPTS = 4;
 /** Max runs executing at the same time. */
 export const MAX_CONCURRENT_RUNS = 2;
-/** A running run with no heartbeat for this long is dead. */
-export const STALE_RUN_MS = 75 * 60 * 1000;
+/**
+ * A running run with no heartbeat for this long is dead. The runner beats
+ * every minute (worker/src/ownership.ts `heartbeatIntervalMs`).
+ */
+export const STALE_RUN_MS = 10 * 60 * 1000;
 
 /** Queued runs always block the ticket. Running runs block until the heartbeat goes stale. */
 export function runStillActive(

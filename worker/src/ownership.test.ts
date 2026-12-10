@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runOwnership, terminateAction } from './ownership.ts';
+import { STALE_RUN_MS } from '../../shared/types.ts';
+import {
+  heartbeatIntervalMs,
+  runOwnership,
+  terminateAction,
+} from './ownership.ts';
 
 test('a running run owns itself and the ticket that points at it', () => {
   assert.deepEqual(
@@ -42,5 +47,17 @@ test('SIGTERM lets a finished run complete its follow-up work', () => {
 test('SIGTERM after a cancel exits without writing', () => {
   for (const status of ['failed', 'queued', undefined]) {
     assert.equal(terminateAction(status), 'exit');
+  }
+});
+
+test('the heartbeat beats once a minute by default', () => {
+  assert.equal(heartbeatIntervalMs({}), 60_000);
+});
+
+test('the heartbeat stays well inside the dead-run limit', () => {
+  for (const raw of ['1', '30000', '3600000', 'x']) {
+    const ms = heartbeatIntervalMs({ KANCODE_LIVE_METRICS_INTERVAL_MS: raw });
+    assert.ok(ms >= 15_000, raw);
+    assert.ok(ms * 3 <= STALE_RUN_MS, raw);
   }
 });

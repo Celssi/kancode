@@ -10,6 +10,7 @@ import type { AgentLimits } from './limits.ts';
 import type { Env } from '../../shared/llm.ts';
 import type { RunTotals } from './session.ts';
 import {
+  heartbeatIntervalMs,
   OwnershipLost,
   runAbort,
   runOwnership,
@@ -142,8 +143,6 @@ export async function transitionOwnTicket(
   await afterTransition(db, ctx.run.ticketId, patch, comment);
 }
 
-const DEFAULT_LIVE_METRICS_MS = 60_000;
-
 function effectiveMetrics(ctx: RunContext) {
   const inflight = ctx.inFlight;
   return {
@@ -181,18 +180,12 @@ async function heartbeat(ctx: RunContext) {
   if (!owns.run && !ctx.finishing) abandonRun(ctx);
 }
 
-/** The heartbeat stays well under the dead-run limit, whatever the env says. */
-const MAX_LIVE_METRICS_MS = 5 * 60_000;
-
 /** Push current metrics to Firestore on a fixed interval while a run is active. */
 export function startLiveProgressSync(
   ctx: RunContext,
   env: NodeJS.ProcessEnv = process.env
 ): () => void {
-  const raw = env.KANCODE_LIVE_METRICS_INTERVAL_MS?.trim();
-  const intervalMs = raw
-    ? Math.min(MAX_LIVE_METRICS_MS, Math.max(15_000, Number(raw) || 0))
-    : DEFAULT_LIVE_METRICS_MS;
+  const intervalMs = heartbeatIntervalMs(env);
   const beat = () =>
     void heartbeat(ctx).catch(error =>
       console.error('Run heartbeat failed', error)
