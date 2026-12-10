@@ -99,7 +99,6 @@ export class AgentSession {
     for (let attempt = 1; attempt <= attempts; attempt++) {
       const plan = retryPlan({
         attempt,
-        attempts,
         prompt,
         before: sessionBeforePrompt?.sessionId ?? null,
         failed: outcome?.sessionId ?? null,

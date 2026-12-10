@@ -39,7 +39,7 @@ Jonossa oleva ajo saa `runnerExecutor`-leiman (local vs cloud); vain sama ympär
 
 - **Checkout säilyy ajojen välillä:** yksi hakemisto per repo (`$WORKDIR-repos/<owner>__<repo>`), joka päivitetään `fetch` + `reset` -komennoilla. Ignoroidut tiedostot, kuten `node_modules`, säilyvät, ja viiterepot päivitetään samalla tavalla. Käytössä vain, kun ajoja on yksi kerrallaan; pois päältä asetuksella `KANCODE_REUSE_CHECKOUT=0`.
 - **Setup ohitetaan,** kun setup-komennot ja lukkotiedostot (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `go.sum` …) ovat samat kuin edellisessä onnistuneessa setupissa. Leima on tiedostossa `.git/kancode-setup-hash`.
-- **Uusintayritys jatkaa katkennutta keskustelua** eikä aloita alusta. Vasta viimeinen yritys alkaa puhtaalta pöydältä.
+- **Uusintayritys jatkaa katkennutta keskustelua** eikä aloita alusta. Työkalu-JSONin 500 jää samaan ajoon: tikettiä ei merkitä epäonnistuneeksi eikä keskustelua aloiteta alusta. Puhtaalta pöydältä aloitetaan vain, kun malli sai kuvan, jota se ei voi lukea.
 - **Riskiarvio ajetaan omassa sessiossaan,** ja toteuttaja saa vain suunnitelman. Asetus `KANCODE_OLLAMA_SEPARATE_ASSESS=0` palauttaa yhteisen session.
 - **Katselmoinnin korjauskierroksia on oletuksena 1** (`KANCODE_OLLAMA_REVIEW_FIX_ROUNDS`, `0` = vain katselmointi). Reviewer ei aja testejä uudelleen, ja toteuttajaa ohjeistetaan ajamaan vain kohdennettuja tarkistuksia. Korjauksen jälkeen epäonnistuneet tarkistukset ajetaan ensin ja muut vasta niiden mentyä läpi.
 - **Ajo vapauttaa jonon heti PR:n jälkeen,** joten seuraava ajo ei odota 20 s:n CI-viivettä. Paikallinen dispatcher kuuntelee jonoa (`onSnapshot`) ja käynnistää ajot heti; varapollaus 5 min välein (`KANCODE_DISPATCH_INTERVAL_MS`) säästää Firestoren kiintiötä.

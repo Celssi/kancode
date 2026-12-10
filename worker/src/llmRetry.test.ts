@@ -8,6 +8,11 @@ import {
   retryPlan,
 } from './llmRetry.ts';
 
+test('retry nudge points a broken Bash call at Write and Edit', () => {
+  assert.match(RETRY_NUDGE, /Write and Edit/);
+  assert.match(RETRY_NUDGE, /no heredoc/);
+});
+
 test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {
   assert.equal(
     isRetryableOllamaError(
@@ -24,8 +29,8 @@ test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {
   );
 });
 
-test('retryPlan continues the broken conversation, then starts clean', () => {
-  const base = { attempts: 4, prompt: 'fix it', before: 's0', failed: null };
+test('retryPlan keeps resuming the conversation that broke off', () => {
+  const base = { prompt: 'fix it', before: 's0', failed: null };
   assert.deepEqual(retryPlan({ ...base, attempt: 1 }), {
     resume: 's0',
     prompt: 'fix it',
@@ -38,9 +43,9 @@ test('retryPlan continues the broken conversation, then starts clean', () => {
     resume: 's0',
     prompt: 'fix it',
   });
-  assert.deepEqual(retryPlan({ ...base, attempt: 4, failed: 's3' }), {
-    resume: null,
-    prompt: 'fix it',
+  assert.deepEqual(retryPlan({ ...base, attempt: 8, failed: 's7' }), {
+    resume: 's7',
+    prompt: RETRY_NUDGE,
   });
 });
 
@@ -65,7 +70,6 @@ test('an image error starts the next attempt clean', () => {
   assert.deepEqual(
     retryPlan({
       attempt: 2,
-      attempts: 4,
       prompt: 'p',
       before: 's0',
       failed: 's1',

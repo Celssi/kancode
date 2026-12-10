@@ -28,29 +28,26 @@ export function formatAgentErrors(errors: string[] | undefined): string {
 
 /** Sent when a retry continues the conversation that broke off. */
 export const RETRY_NUDGE =
-  'Your previous response broke off because of a malformed tool call or a server error. Continue the task from where you stopped; your file changes so far are still in the working tree. Keep tool call arguments short and valid JSON.';
+  'Your previous response broke off because of a malformed tool call or a server error. Continue the task from where you stopped; your file changes so far are still in the working tree. Write files with the Write and Edit tools, and use Bash only for a short one-line command with no heredoc and no file contents. Keep every tool call argument short and valid JSON.';
 
 /**
  * How retry `attempt` (1-based) of a prompt runs. The first attempt resumes
- * the session as it was before the prompt. Middle attempts continue the
- * conversation that broke off, so the agent keeps what it already read.
- * The last attempt starts clean in case that conversation is what keeps
- * breaking. An image error starts clean at once: the image stays in any
- * resumed conversation. Pure.
+ * the session as it was before the prompt. Later attempts continue the
+ * conversation that broke off, so the agent keeps what it already read and
+ * the files it already changed. An image error starts clean at once: the
+ * image stays in any resumed conversation. Pure.
  */
 export function retryPlan(options: {
   attempt: number;
-  attempts: number;
   prompt: string;
   before: string | null;
   failed: string | null;
   /** The last error came from an image in the conversation: start clean. */
   imageError?: boolean;
 }): { resume: string | null; prompt: string } {
-  const { attempt, attempts, prompt, before, failed } = options;
+  const { attempt, prompt, before, failed } = options;
   if (attempt <= 1) return { resume: before, prompt };
-  if (attempt >= attempts || options.imageError)
-    return { resume: null, prompt };
+  if (options.imageError) return { resume: null, prompt };
   if (failed) return { resume: failed, prompt: RETRY_NUDGE };
   return { resume: before, prompt };
 }

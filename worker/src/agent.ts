@@ -12,6 +12,7 @@ import {
   type RunPhase,
   type TicketDraft,
 } from '../../shared/types.ts';
+import { errorMessage } from '../../shared/errors.ts';
 import { agentSdkEffort } from '../../shared/ollamaTuning.ts';
 import type { Env } from '../../shared/llm.ts';
 import type { LlmProvider } from '../../shared/types.ts';
@@ -61,8 +62,14 @@ export const blockImageReads: HookCallbackMatcher = {
   ],
 };
 
-/** Local runs: Kancode's own verify runs the full suite, so keep runs short. */
-export const LOCAL_AGENT_NOTE = `Kancode runs the project's full checks after you finish and sends you any failures to fix. While working, run only fast, targeted checks for what you changed (a single test file, a type check), not the whole build and test suite.`;
+/**
+ * Local runs: Kancode's own verify runs the full suite, so keep runs short.
+ * Bash arguments must stay short: llama-server drops the turn when a tool
+ * call's JSON is cut off, which long heredocs do.
+ */
+export const LOCAL_AGENT_NOTE = `Kancode runs the project's full checks after you finish and sends you any failures to fix. While working, run only fast, targeted checks for what you changed (a single test file, a type check), not the whole build and test suite.
+
+Write and edit files with the Write and Edit tools. Use Bash only for a short command: one line, no embedded source. Do not put file contents in a shell command (no heredocs, no cat or tee into a file, no python -c or node -e that contains the file). A long Bash argument is cut off and the turn fails.`;
 
 /** The implementer's system prompt suffix for the provider. Pure. */
 export function agentRules(provider: LlmProvider, appendRules: string): string {
@@ -260,81 +267,94 @@ export async function runAgent(options: {
     },
   });
 
-  for await (const message of stream) {
-    if (message.type === 'system' && message.subtype === 'init') {
-      outcome.sessionId = message.session_id;
-    } else if (
-      message.type === 'assistant' &&
-      message.parent_tool_use_id === null
-    ) {
-      mainAssistantFrames += 1;
-      for (const block of message.message.content) {
-        if (block.type === 'text') log.add('text', block.text);
-        if (block.type === 'tool_use') {
-          log.add(
-            'tool',
-            describeTool(block.name, block.input as Record<string, unknown>)
-          );
+  // The SDK throws "Claude Code returned an error result" when llama-server
+  // rejects a tool call, after the session id is already known. Returning
+  // that as an outcome lets the run retry the same conversation instead of
+  // failing the ticket.
+  try {
+    for await (const message of stream) {
+      if (message.type === 'system' && message.subtype === 'init') {
+        outcome.sessionId = message.session_id;
+      } else if (
+        message.type === 'assistant' &&
+        message.parent_tool_use_id === null
+      ) {
+        mainAssistantFrames += 1;
+        for (const block of message.message.content) {
+          if (block.type === 'text') log.add('text', block.text);
+          if (block.type === 'tool_use') {
+            log.add(
+              'tool',
+              describeTool(block.name, block.input as Record<string, unknown>)
+            );
+          }
         }
-      }
-      const streamUsage = tokensFromApiUsage(message.message.usage);
-      if (streamUsage.inputTokens) streamInputTokens = streamUsage.inputTokens;
-      if (streamUsage.outputTokens) {
-        streamOutputTokens = streamUsage.outputTokens;
-      }
-      options.onLiveMetrics?.({
-        turns: mainAssistantFrames,
-        inputTokens: streamInputTokens || streamUsage.inputTokens,
-        outputTokens: streamOutputTokens || streamUsage.outputTokens,
-      });
-    } else if (message.type === 'stream_event' && captureStreamUsage) {
-      const slice = usageFromStreamEvent(message.event);
-      if (message.event.type === 'message_start' && slice.inputTokens) {
-        streamInputTokens = slice.inputTokens;
-      }
-      if (slice.outputTokens) {
-        streamOutputTokens = slice.outputTokens;
-      }
-      if (slice.inputTokens || slice.outputTokens) {
+        const streamUsage = tokensFromApiUsage(message.message.usage);
+        if (streamUsage.inputTokens)
+          streamInputTokens = streamUsage.inputTokens;
+        if (streamUsage.outputTokens) {
+          streamOutputTokens = streamUsage.outputTokens;
+        }
         options.onLiveMetrics?.({
           turns: mainAssistantFrames,
-          inputTokens: streamInputTokens,
-          outputTokens: streamOutputTokens,
+          inputTokens: streamInputTokens || streamUsage.inputTokens,
+          outputTokens: streamOutputTokens || streamUsage.outputTokens,
         });
+      } else if (message.type === 'stream_event' && captureStreamUsage) {
+        const slice = usageFromStreamEvent(message.event);
+        if (message.event.type === 'message_start' && slice.inputTokens) {
+          streamInputTokens = slice.inputTokens;
+        }
+        if (slice.outputTokens) {
+          streamOutputTokens = slice.outputTokens;
+        }
+        if (slice.inputTokens || slice.outputTokens) {
+          options.onLiveMetrics?.({
+            turns: mainAssistantFrames,
+            inputTokens: streamInputTokens,
+            outputTokens: streamOutputTokens,
+          });
+        }
+      } else if (message.type === 'result') {
+        outcome.costUsd = message.total_cost_usd;
+        outcome.turns = message.num_turns;
+        const tokens = totalsFromModelUsage(message.modelUsage);
+        outcome.inputTokens = tokens.inputTokens;
+        outcome.outputTokens = tokens.outputTokens;
+        options.onLiveMetrics?.({
+          inputTokens: tokens.inputTokens,
+          outputTokens: tokens.outputTokens,
+          turns: message.num_turns,
+          costUsd: message.total_cost_usd,
+        });
+        const errText = formatAgentErrors(
+          'errors' in message ? message.errors : undefined
+        );
+        if (message.subtype === 'success') {
+          outcome.summary = message.result;
+          outcome.isError = Boolean(message.is_error);
+          if (outcome.isError && !outcome.summary) outcome.summary = errText;
+        } else {
+          outcome.isError = true;
+          outcome.summary = errText || message.subtype;
+        }
+        log.add(
+          outcome.isError ? 'error' : 'result',
+          outcome.isError
+            ? (outcome.summary || `Agentti pysähtyi: ${message.subtype}`).slice(
+                0,
+                500
+              )
+            : 'Agentti valmis.'
+        );
       }
-    } else if (message.type === 'result') {
-      outcome.costUsd = message.total_cost_usd;
-      outcome.turns = message.num_turns;
-      const tokens = totalsFromModelUsage(message.modelUsage);
-      outcome.inputTokens = tokens.inputTokens;
-      outcome.outputTokens = tokens.outputTokens;
-      options.onLiveMetrics?.({
-        inputTokens: tokens.inputTokens,
-        outputTokens: tokens.outputTokens,
-        turns: message.num_turns,
-        costUsd: message.total_cost_usd,
-      });
-      const errText = formatAgentErrors(
-        'errors' in message ? message.errors : undefined
-      );
-      if (message.subtype === 'success') {
-        outcome.summary = message.result;
-        outcome.isError = Boolean(message.is_error);
-        if (outcome.isError && !outcome.summary) outcome.summary = errText;
-      } else {
-        outcome.isError = true;
-        outcome.summary = errText || message.subtype;
-      }
-      log.add(
-        outcome.isError ? 'error' : 'result',
-        outcome.isError
-          ? (outcome.summary || `Agentti pysähtyi: ${message.subtype}`).slice(
-              0,
-              500
-            )
-          : 'Agentti valmis.'
-      );
     }
+  } catch (error) {
+    const detail = errorMessage(error);
+    const logged = outcome.isError;
+    outcome.isError = true;
+    if (!outcome.summary) outcome.summary = detail;
+    if (!logged) log.add('error', (outcome.summary || detail).slice(0, 500));
   }
   outcome.question = question;
   outcome.risk = risk;
