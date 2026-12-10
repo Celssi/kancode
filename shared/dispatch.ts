@@ -21,6 +21,7 @@ import { newRunnerSecret } from './runnerAuth.ts';
 import { localRunnerId } from './runnerId.ts';
 import { pinDecision, pinOwnerId } from './runnerPin.ts';
 import { occupiedSlots, type RunSlot } from './runSlots.ts';
+import { runsToFail } from './staleRuns.ts';
 import {
   RUNNERS_COLLECTION,
   runStillActive,
@@ -68,8 +69,14 @@ export async function dispatchQueuedRuns(
     dispatchClaimsRun(docOf<Run>(doc), env)
   );
   // Runs whose runner stopped reporting are failed; each in its own
-  // transaction, so they can be closed at the same time.
-  const stale = activeMine.filter(doc => !runStillActive(slotOf(doc), now));
+  // transaction, so they can be closed at the same time. The cloud tick
+  // closes every stale run, including local ones no machine reports back.
+  const stale = runsToFail(
+    active.docs.map(doc => ({ doc, ...slotOf(doc) })),
+    env,
+    now,
+    me
+  ).map(run => run.doc);
   await Promise.all(
     stale.map(doc => {
       const ticketRef = db
