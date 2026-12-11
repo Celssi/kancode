@@ -15,6 +15,7 @@ import {
 } from '@shared/dependencies';
 import { continuationEnqueueOptions } from '@shared/continuation';
 import { docOf } from '@shared/firestore';
+import { reviewFixContext } from '@shared/reviewFix';
 import { splitChainImplementContext } from '@shared/splitChain';
 import { loadSplitChainContext } from '@shared/splitChainContext';
 import { createSplitChain, mayProposeAutoSplit } from '@shared/splitApply';
@@ -69,6 +70,44 @@ export async function startTicket(
   if (!runId) throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
   await dispatch();
   return { runId, waitingFor: [] };
+}
+
+/**
+ * Sends the review's findings to the agent on the same branch
+ * (`address_review`, like a GitHub comment): no restart, so risk, CI state
+ * and the Ollama retry count stay. The ticket must still be in review with
+ * a blocking review and no active run.
+ */
+export async function addressReviewFindings(
+  db: Firestore,
+  ticketId: string
+): Promise<{ runId: string | null }> {
+  const loaded = await loadTicket(db, ticketId);
+  if (!loaded) throw new HttpError(404, 'Tikettiä ei löydy.');
+  const { ticket } = loaded;
+  if (ticket.status !== 'review') {
+    throw new HttpError(409, 'Tiketti ei ole katselmoinnissa.');
+  }
+  if (!ticket.review?.blocking) {
+    throw new HttpError(409, 'Katselmoinnissa ei ole estäviä löydöksiä.');
+  }
+  if (ticket.currentRunId) {
+    throw new HttpError(409, 'Tiketillä on jo käynnissä oleva ajo.');
+  }
+  const runId = await enqueueRun(db, ticketId, 'address_review', {
+    context: reviewFixContext(ticket.review),
+    countsAttempt: false,
+  });
+  if (runId) {
+    await addComment(
+      db,
+      ticketId,
+      'system',
+      'Katselmoinnin löydökset lähetetty agentille.'
+    );
+    await dispatch();
+  }
+  return { runId };
 }
 
 /**

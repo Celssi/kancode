@@ -1,9 +1,12 @@
 'use client';
 
-import { Badge, Box, HStack, Stack, Text } from '@chakra-ui/react';
-import { LuShieldAlert, LuShieldCheck } from 'react-icons/lu';
+import { Badge, Box, Button, HStack, Stack, Text } from '@chakra-ui/react';
+import { LuShieldAlert, LuShieldCheck, LuWrench } from 'react-icons/lu';
 import type { ReviewSeverity, TicketReview } from '@shared/types';
 import { timeAgo } from '@/lib/board';
+import { api } from '@/lib/apiClient';
+import { showError } from '@/lib/notify';
+import { toaster } from '@/components/ui/toaster-instance';
 
 const SEVERITY: Record<ReviewSeverity, { label: string; color: string }> = {
   blocker: { label: 'Estävä', color: 'red' },
@@ -12,8 +15,20 @@ const SEVERITY: Record<ReviewSeverity, { label: string; color: string }> = {
   nit: { label: 'Kosmeettinen', color: 'gray' },
 };
 
-/** The automated code review of the ticket's PR. */
-export function ReviewPanel({ review }: { review: TicketReview }) {
+/**
+ * The automated code review of the ticket's PR. With a blocking review and
+ * no active run, the owner can send the findings to the agent on the same
+ * branch; risk, CI state and the retry counts stay.
+ */
+export function ReviewPanel({
+  review,
+  ticketId,
+  activeRun,
+}: {
+  review: TicketReview;
+  ticketId: string;
+  activeRun: boolean;
+}) {
   const ok = !review.blocking;
   return (
     <Box
@@ -43,10 +58,32 @@ export function ReviewPanel({ review }: { review: TicketReview }) {
         {review.summary}
       </Text>
       {!ok ? (
-        <Text fontSize="xs" color="orange.fg" mt={1.5}>
-          Automaattinen merge on estetty. Tarkista PR ja mergeä käsin tai aja
-          agentti uudelleen.
-        </Text>
+        <Stack gap={2} mt={1.5}>
+          <Text fontSize="xs" color="orange.fg">
+            Automaattinen merge on estetty. Tarkista PR ja mergeä käsin tai aja
+            agentti uudelleen.
+          </Text>
+          {!activeRun ? (
+            <Button
+              size="xs"
+              variant="outline"
+              colorPalette="orange"
+              alignSelf="flex-start"
+              onClick={async () => {
+                try {
+                  await api(`/api/tickets/${ticketId}/address-review`, {});
+                  toaster.success({
+                    title: 'Katselmoinnin löydökset lähetetty agentille',
+                  });
+                } catch (error) {
+                  showError('Löydösten lähetys epäonnistui', error);
+                }
+              }}
+            >
+              <LuWrench /> Korjaa löydökset
+            </Button>
+          ) : null}
+        </Stack>
       ) : null}
       {review.findings.length > 0 ? (
         <Stack gap={2} mt={3}>
