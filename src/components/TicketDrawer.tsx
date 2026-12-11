@@ -933,7 +933,13 @@ function Details({
   return (
     <>
       <RiskSection ticket={ticket} run={run} onOpenTicket={onOpenTicket} />
-      {ticket.review ? <ReviewPanel review={ticket.review} /> : null}
+      {ticket.review ? (
+        <ReviewPanel
+          review={ticket.review}
+          ticketId={ticket.id}
+          activeRun={active}
+        />
+      ) : null}
       {editing ? (
         <Editor
           ticket={ticket}
