@@ -13,6 +13,7 @@ import {
   formatShortDateTime,
   hasCardBadges,
   isQueued,
+  testGateVisible,
   repoLabel,
   sortTickets,
   timeAgo,
@@ -216,6 +217,14 @@ test('hasCardBadges: every badge the card can show counts', () => {
     { status: 'review', prNumber: 7 },
     { risk: { level: 'high' } } as Partial<Ticket>,
     { status: 'review', review: { blocking: true } } as Partial<Ticket>,
+    {
+      status: 'review',
+      testGateHold: {
+        reason: 'Testit muuttuivat.',
+        files: ['src/a.test.ts'],
+        skips: [],
+      },
+    },
     { attachments: [{}] } as Partial<Ticket>,
     { referenceRepos: ['Celssi/paperi'] },
   ];
@@ -225,6 +234,31 @@ test('hasCardBadges: every badge the card can show counts', () => {
   assert.equal(
     hasCardBadges(
       ticket({ status: 'done', risk: { level: 'critical' } } as Partial<Ticket>)
+    ),
+    false
+  );
+});
+
+test('testGateVisible shows a real hold and hides it once the ticket is done', () => {
+  const hold = {
+    reason: 'Testit muuttuivat.',
+    files: ['src/a.test.ts'],
+    skips: [],
+  };
+  assert.equal(
+    testGateVisible(ticket({ status: 'review', testGateHold: hold })),
+    true
+  );
+  assert.equal(
+    testGateVisible(ticket({ status: 'done', testGateHold: hold })),
+    false
+  );
+  assert.equal(
+    testGateVisible(
+      ticket({
+        status: 'review',
+        testGateHold: { reason: '', files: [], skips: [] },
+      })
     ),
     false
   );

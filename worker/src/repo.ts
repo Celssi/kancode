@@ -1,9 +1,15 @@
-import { mkdir, rm, writeFile, access } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { referenceDir } from '../../shared/referenceRepos.ts';
 import { errorMessage } from '../../shared/errors.ts';
 import type { Ticket } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
 import { must, sh } from './shell.ts';
+
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
 
 function exists(file: string): Promise<boolean> {
   return access(file).then(
@@ -276,6 +282,48 @@ export class RepoSession {
 
   async headSha(): Promise<string> {
     return (await this.git('rev-parse HEAD')).trim();
+  }
+
+  /**
+   * The run's diff against the commit it started from. `git diff` exits 1
+   * when there are changes, and the runner's command capture keeps only the
+   * last 20k characters, so both outputs are written to files.
+   */
+  async diffSince(sha: string): Promise<{ nameStatus: string; patch: string }> {
+    if (!/^[0-9a-f]{7,64}$/i.test(sha)) {
+      throw new Error('Virheellinen lähtöcommit.');
+    }
+    const stamp = `${process.pid}-${sha.slice(0, 12)}`;
+    const nameFile = join(tmpdir(), `kancode-names-${stamp}`);
+    const patchFile = join(tmpdir(), `kancode-patch-${stamp}`);
+    try {
+      const names = await sh(
+        `git -c core.quotepath=false diff -z --name-status --find-renames ${sha} HEAD > ${shellQuote(nameFile)}`,
+        { cwd: this.dir, login: false }
+      );
+      if (names.code > 1) {
+        throw new Error(
+          `git diff --name-status epäonnistui:\n${names.output.slice(-500)}`
+        );
+      }
+      const patch = await sh(
+        `git -c core.quotepath=false diff -U0 --no-color --find-renames ${sha} HEAD > ${shellQuote(patchFile)}`,
+        { cwd: this.dir, login: false }
+      );
+      if (patch.code > 1) {
+        throw new Error(`git diff epäonnistui:\n${patch.output.slice(-500)}`);
+      }
+      const [nameStatus, patchText] = await Promise.all([
+        readFile(nameFile, 'utf8'),
+        readFile(patchFile, 'utf8'),
+      ]);
+      return { nameStatus, patch: patchText };
+    } finally {
+      await Promise.all([
+        rm(nameFile, { force: true }),
+        rm(patchFile, { force: true }),
+      ]);
+    }
   }
 
   /** Commits every change. Returns false when there was nothing to commit. */

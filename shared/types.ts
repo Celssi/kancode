@@ -154,6 +154,26 @@ export function blockingFindings(findings: ReviewFinding[]): ReviewFinding[] {
   );
 }
 
+/** One added skip or suppression a fix_ci run introduced. */
+export interface TestGateSkip {
+  path: string;
+  /** The added line, trimmed. */
+  line: string;
+}
+
+/**
+ * A fix_ci run changed existing tests or added skips or suppressions.
+ * Auto-merge stays held until a person merges the PR.
+ */
+export interface TestGateHold {
+  /** Finnish explanation, including the files and skips. */
+  reason: string;
+  /** Existing test files the run modified or deleted. */
+  files: string[];
+  /** Skip or suppression lines the run added. */
+  skips: TestGateSkip[];
+}
+
 /** Max review → fix rounds before the PR is opened anyway (without auto-merge). */
 export const MAX_REVIEW_FIX_ROUNDS = 2;
 
@@ -179,6 +199,11 @@ export interface Ticket {
   attachments?: TicketAttachment[];
   /** The latest automated code review of the PR. */
   review?: TicketReview | null;
+  /**
+   * Set when a fix_ci run weakened tests or checks. Auto-merge is held
+   * even when CI is green and the review approved.
+   */
+  testGateHold?: TestGateHold | null;
   /** The risk assessment made before the implementation. */
   risk?: TicketRisk | null;
   /** Tickets in the same project that must be done before this one starts. */

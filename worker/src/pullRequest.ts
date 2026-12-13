@@ -1,5 +1,9 @@
 import { errorMessage } from '../../shared/errors.ts';
 import { splitRepo } from '../../shared/github.ts';
+import {
+  appendTestGateNote,
+  preserveTestGateNote,
+} from '../../shared/testGate.ts';
 import { repoOctokit } from './githubAccess.ts';
 import {
   isPullFollowUp,
@@ -99,16 +103,52 @@ export async function publishPullRequest(options: {
     }
   }
   await options.persist(pull);
-  // Follow-up runs keep the original description.
+  // Follow-up runs keep the original description. A resumed run replaces
+  // it, but a test-gate warning already on the PR stays.
   if (!created && !isPullFollowUp(options.kind)) {
+    const { data } = await octokit.pulls.get({
+      owner,
+      repo,
+      pull_number: pull.number,
+    });
     await octokit.pulls.update({
       owner,
       repo,
       pull_number: pull.number,
-      body,
+      body: preserveTestGateNote(data.body ?? '', body),
     });
   }
   return pull;
+}
+
+/** Adds the test-gate reason to the PR description. Failure is logged. */
+export async function noteTestGateOnPull(
+  project: Project,
+  pullNumber: number,
+  note: string,
+  log: EventLog
+): Promise<void> {
+  const { owner, repo } = splitRepo(project.repoFullName);
+  await repoOctokit()
+    .then(async octokit => {
+      const { data } = await octokit.pulls.get({
+        owner,
+        repo,
+        pull_number: pullNumber,
+      });
+      await octokit.pulls.update({
+        owner,
+        repo,
+        pull_number: pullNumber,
+        body: appendTestGateNote(data.body ?? '', note),
+      });
+    })
+    .catch(error =>
+      log.add(
+        'error',
+        `Testiportin merkintä PR:ään epäonnistui: ${errorMessage(error)}`
+      )
+    );
 }
 
 /** Answers on the PR's conversation. Failure is logged, not thrown. */

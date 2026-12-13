@@ -40,6 +40,7 @@ import {
   type AppSettings,
   type Project,
   type Run,
+  type TestGateHold,
   type Ticket,
 } from '../../shared/types.ts';
 import { attachmentsForAgent } from '../../shared/attachments.ts';
@@ -64,10 +65,16 @@ import {
 } from './lifecycle.ts';
 import { commitMessage, conflictContext, ticketPrompt } from './prompt.ts';
 import {
+  noteTestGateOnPull,
   postPullComment,
   postReview,
   publishPullRequest,
 } from './pullRequest.ts';
+import {
+  assessRunDiff,
+  settleTestGateHold,
+  testGateLogLine,
+} from '../../shared/testGate.ts';
 import { cloneReference, RepoSession } from './repo.ts';
 import {
   referenceToken,
@@ -216,20 +223,64 @@ async function loadPriorWork(
   }
 }
 
+/**
+ * The fix_ci diff against the run's starting commit. A clean run keeps an
+ * earlier hold; a run that touched tests records a new one. The ticket is
+ * still in progress here, so CI cannot merge before the hold is saved.
+ */
+async function fixCiGate(
+  repo: RepoSession,
+  baseSha: string,
+  ticket: Ticket,
+  log: EventLog
+): Promise<{ stored: TestGateHold | null; tripped: boolean }> {
+  const assessment = assessRunDiff({
+    kind: 'fix_ci',
+    ...(await repo.diffSince(baseSha)),
+  });
+  if (assessment.hold) {
+    log.add('status', testGateLogLine(assessment).slice(0, 500));
+  }
+  return {
+    stored: settleTestGateHold(ticket.testGateHold, assessment),
+    tripped: assessment.hold,
+  };
+}
+
 /** The agent asked a question: save the work and wait for the answer. */
 async function askUser(
   ctx: RunContext,
   repo: RepoSession,
   ticket: Ticket,
-  question: string
+  project: Project,
+  question: string,
+  baseSha: string | null = null
 ) {
   if (
     await repo.commitAll(`WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}`)
   ) {
     await repo.push();
   }
+  // A fix_ci pause can already have weakened tests. Record that before the
+  // ticket leaves in_progress, or the next green CI would merge it.
+  const gate = baseSha ? await fixCiGate(repo, baseSha, ticket, ctx.log) : null;
+  if (gate?.tripped && gate.stored && ticket.prNumber) {
+    await noteTestGateOnPull(
+      project,
+      ticket.prNumber,
+      gate.stored.reason,
+      ctx.log
+    );
+  }
   await addComment(db, ticket.id, 'agent', question);
-  await transitionOwnTicket(ctx, { status: 'needs_input' });
+  await transitionOwnTicket(
+    ctx,
+    {
+      status: 'needs_input',
+      ...(gate ? { testGateHold: gate.stored } : {}),
+    },
+    gate?.tripped && gate.stored ? gate.stored.reason : undefined
+  );
   await finishRun(ctx, {
     status: 'needs_input',
     phase: 'done',
@@ -323,7 +374,7 @@ async function assessOutcome(
   // The assessment may not change the tree; drop anything it left behind.
   await repo.discardChanges();
   if (outcome.question) {
-    await askUser(ctx, repo, ticket, outcome.question);
+    await askUser(ctx, repo, ticket, project, outcome.question);
     return null;
   }
   if (!outcome.risk) {
@@ -526,7 +577,14 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
     })
   );
   if (first.question) {
-    await askUser(ctx, repo, ticket, first.question);
+    await askUser(
+      ctx,
+      repo,
+      ticket,
+      project,
+      first.question,
+      run.kind === 'fix_ci' ? baseSha : null
+    );
     return stopWip;
   }
   if (first.isError) {
@@ -595,13 +653,25 @@ async function executeRun(ctx: RunContext): Promise<() => void> {
     await postReview(project, pull.number, reviewText, log);
     await addComment(db, ticket.id, 'agent', reviewText);
   }
-  await transitionOwnTicket(ctx, {
-    status: 'review',
-    ciState: 'pending',
-    review,
-    prNumber: pull.number,
-    prUrl: pull.html_url,
-  });
+  // Still in progress until the transition below, so a green check on this
+  // push cannot merge before a test-gate hold is stored with it.
+  const gate =
+    run.kind === 'fix_ci' ? await fixCiGate(repo, baseSha, ticket, log) : null;
+  if (gate?.tripped && gate.stored) {
+    await noteTestGateOnPull(project, pull.number, gate.stored.reason, log);
+  }
+  await transitionOwnTicket(
+    ctx,
+    {
+      status: 'review',
+      ciState: 'pending',
+      review,
+      prNumber: pull.number,
+      prUrl: pull.html_url,
+      ...(gate ? { testGateHold: gate.stored } : {}),
+    },
+    gate?.tripped && gate.stored ? gate.stored.reason : undefined
+  );
   log.add('status', `PR #${pull.number}: ${pull.html_url}`);
   await finishRun(ctx, { status: 'succeeded', phase: 'done', summary });
 

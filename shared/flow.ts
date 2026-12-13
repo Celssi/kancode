@@ -10,6 +10,7 @@ import { decideDeployState, finishDeploy, startDeploy } from './deploy.ts';
 import { notifyDeploy, notifyTicket } from './notify.ts';
 import { pickEventTicket } from './ticketMatch.ts';
 import { runTargetFor } from './llm.ts';
+import { testGateHoldsMerge } from './testGate.ts';
 import {
   APP_SETTINGS_PATH,
   MAX_ATTEMPTS,
@@ -401,6 +402,12 @@ export function decideCiAction(input: {
   mergePolicy: MergePolicy;
   attempts: number;
   conflict?: boolean;
+  /**
+   * A fix_ci run changed existing tests or added skips. Auto-merge is held
+   * the same way as a blocking review. Implementation and address_review
+   * runs do not set this.
+   */
+  testGateHold?: boolean;
 }): CiAction {
   if (input.conflict) {
     return input.attempts >= MAX_ATTEMPTS ? 'give_up' : 'resolve_conflicts';
@@ -410,8 +417,27 @@ export function decideCiAction(input: {
     return input.attempts >= MAX_ATTEMPTS ? 'give_up' : 'fix';
   }
   // Success, or a repository without CI.
-  if (input.reviewBlocking) return 'hold_for_review';
+  if (input.reviewBlocking || input.testGateHold) return 'hold_for_review';
   return input.mergePolicy === 'auto' ? 'merge' : 'ready_for_manual_merge';
+}
+
+const REVIEW_HOLD =
+  'CI on vihreä, mutta katselmoinnissa jäi korjaamattomia löydöksiä. Tarkista PR ja mergeä käsin.';
+
+/** The ticket comment for a green PR that is not merged automatically. Pure. */
+export function ciActionComment(
+  action: 'hold_for_review' | 'ready_for_manual_merge',
+  ticket: Pick<Ticket, 'review' | 'testGateHold'>
+): string {
+  if (action === 'ready_for_manual_merge') {
+    return 'CI on vihreä – valmis mergettäväksi.';
+  }
+  const gate = testGateHoldsMerge(ticket.testGateHold)
+    ? (ticket.testGateHold?.reason.trim() ?? '')
+    : '';
+  if (ticket.review?.blocking && gate) return `${REVIEW_HOLD}\n\n${gate}`;
+  if (gate) return gate;
+  return REVIEW_HOLD;
 }
 
 /**
@@ -573,6 +599,7 @@ export async function evaluateTicketCi(
     mergePolicy: project.mergePolicy,
     attempts: ticket.attempts ?? 0,
     conflict,
+    testGateHold: testGateHoldsMerge(ticket.testGateHold),
   });
   const ticketRef = db.collection('tickets').doc(ticketId);
   if (action === 'resolve_conflicts') {
@@ -646,7 +673,7 @@ async function actOnCi(
         db,
         ticketId,
         'system',
-        'CI on vihreä, mutta katselmoinnissa jäi korjaamattomia löydöksiä. Tarkista PR ja mergeä käsin.'
+        ciActionComment('hold_for_review', context.ticket)
       );
       return true;
     case 'ready_for_manual_merge':
@@ -654,7 +681,7 @@ async function actOnCi(
         db,
         ticketId,
         'system',
-        'CI on vihreä – valmis mergettäväksi.'
+        ciActionComment('ready_for_manual_merge', context.ticket)
       );
       return true;
     case 'give_up':

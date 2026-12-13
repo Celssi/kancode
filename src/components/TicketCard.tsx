@@ -20,6 +20,7 @@ import { isWaiting } from '@shared/dependencies';
 import {
   hasCardBadges,
   isQueued,
+  testGateVisible,
   RISK_COLOR,
   RISK_LABEL,
   timeAgo,
@@ -241,6 +242,11 @@ function CardBadges({
       {reviewBlocked ? (
         <Badge size="sm" colorPalette="orange" variant="subtle">
           Katselmointi: korjattavaa
+        </Badge>
+      ) : null}
+      {testGateVisible(ticket) ? (
+        <Badge size="sm" colorPalette="orange" variant="subtle">
+          Testit: tarkistettava
         </Badge>
       ) : null}
       {images > 0 ? (

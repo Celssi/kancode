@@ -67,7 +67,11 @@ export function ticketPrompt(input: {
   }
   if (run.kind === 'fix_ci') {
     parts.push(
-      `The pull request for this ticket is open and CI FAILED. Your job now is to make CI pass. The branch already contains the earlier implementation. Failure report:\n\n${run.context}`
+      `The pull request for this ticket is open and CI FAILED. Your job now is to make CI pass. The branch already contains the earlier implementation.
+
+Fix the root cause in production code. Do not make CI pass by weakening or deleting tests, skipping tests (\`.skip\`, \`.only\`, \`xit\`, \`xdescribe\`), or loosening lint or type checks (\`eslint-disable\`, \`oxlint-disable\`, \`@ts-expect-error\`, \`@ts-ignore\`). If this run modifies or deletes existing test files, or adds those skips or suppressions, Kancode stops automatic merge and leaves the pull request for a person to review and merge.
+
+Failure report:\n\n${run.context}`
     );
   } else if (run.kind === 'address_review') {
     parts.push(

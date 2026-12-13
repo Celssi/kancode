@@ -4,6 +4,7 @@ import {
   approvedContext,
   ciClaimRollback,
   closedPullTransition,
+  ciActionComment,
   decideCiAction,
   hasConflicts,
   nextAttempts,
@@ -34,6 +35,30 @@ test('blocking review findings hold the merge', () => {
     decideCiAction({ ...base, reviewBlocking: true }),
     'hold_for_review'
   );
+});
+
+test('a fix_ci test-gate hold stops auto-merge and records the files', () => {
+  assert.equal(
+    decideCiAction({ ...base, testGateHold: true }),
+    'hold_for_review'
+  );
+  assert.equal(decideCiAction({ ...base, testGateHold: false }), 'merge');
+  assert.equal(
+    decideCiAction({ ...base, state: 'failure', testGateHold: true }),
+    'fix'
+  );
+  const reason =
+    'Automaattinen merge on pysäytetty.\n\nMuokatut tai poistetut testitiedostot:\n- `src/a.test.ts`';
+  const comment = ciActionComment('hold_for_review', {
+    review: null,
+    testGateHold: {
+      reason,
+      files: ['src/a.test.ts'],
+      skips: [],
+    },
+  });
+  assert.match(comment, /src\/a\.test\.ts/);
+  assert.doesNotMatch(comment, /katselmoinnissa/);
 });
 
 test('pending CI waits', () => {

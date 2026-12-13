@@ -55,6 +55,7 @@ import {
   STATUS_LABEL,
   formatDateTime,
   isQueued,
+  testGateVisible,
   timeAgo,
 } from '@/lib/board';
 import {
@@ -70,6 +71,7 @@ import { showError } from '@/lib/notify';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Markdown } from '@/components/Markdown';
 import { ReviewPanel } from '@/components/ReviewPanel';
+import { TestGatePanel } from '@/components/TestGatePanel';
 import { RiskPanel } from '@/components/RiskPanel';
 import { AddFilesButton, TicketImages } from '@/components/Attachments';
 import {
@@ -933,6 +935,9 @@ function Details({
   return (
     <>
       <RiskSection ticket={ticket} run={run} onOpenTicket={onOpenTicket} />
+      {testGateVisible(ticket) && ticket.testGateHold ? (
+        <TestGatePanel hold={ticket.testGateHold} />
+      ) : null}
       {ticket.review ? (
         <ReviewPanel
           review={ticket.review}

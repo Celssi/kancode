@@ -43,6 +43,8 @@ test('fix_ci prompt carries the CI report instead of prior work', () => {
   });
   assert.match(prompt, /CI FAILED[\s\S]*REPORT/);
   assert.match(prompt, /Setup output[\s\S]*npm ci failed/);
+  assert.match(prompt, /Do not make CI pass by weakening or deleting tests/);
+  assert.match(prompt, /stops automatic merge/);
   assert.doesNotMatch(prompt, /PRIOR/);
 });
 

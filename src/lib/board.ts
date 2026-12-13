@@ -11,6 +11,7 @@ import type {
 // Relative, so node --test can run this file without the path alias.
 export { RISK_LABEL } from '../../shared/types.ts';
 import { isWaiting } from '../../shared/dependencies.ts';
+import { testGateHoldsMerge } from '../../shared/testGate.ts';
 
 export const RISK_COLOR: Record<RiskLevel, string> = {
   low: 'green',
@@ -157,6 +158,16 @@ export function isQueued(ticket: Ticket): boolean {
 }
 
 /**
+ * The test-gate warning is shown until the ticket is done. A hold with no
+ * files or skips is not one.
+ */
+export function testGateVisible(
+  ticket: Pick<Ticket, 'status' | 'testGateHold'>
+): boolean {
+  return ticket.status !== 'done' && testGateHoldsMerge(ticket.testGateHold);
+}
+
+/**
  * Whether the card shows any badge under the title. Without one, the age
  * sits beside the title so the title stays vertically centred on the card.
  */
@@ -183,6 +194,7 @@ export function hasCardBadges(ticket: Ticket): boolean {
     return true;
   }
   if (ticket.status === 'review' && ticket.review?.blocking) return true;
+  if (testGateVisible(ticket)) return true;
   if ((ticket.attachments?.length ?? 0) > 0) return true;
   return (ticket.referenceRepos?.length ?? 0) > 0;
 }
