@@ -1,5 +1,7 @@
 import type { Run } from '@shared/types';
+import { median } from '../../shared/median.ts';
 import { billableRunCostUsd } from '../../shared/runCost.ts';
+import { finishedRunCountsAsSuccess } from '../../shared/runSuccess.ts';
 
 type RunUsage = Pick<
   Run,
@@ -125,14 +127,6 @@ export interface FinishedRunStats {
   medianOutputTokPerSec: number | null;
 }
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = values.toSorted((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const upper = sorted[mid] ?? 0;
-  return sorted.length % 2 ? upper : ((sorted[mid - 1] ?? upper) + upper) / 2;
-}
-
 /** Aggregates finished runs (e.g. the last 24 h from the caller). Pure. */
 export function summarizeFinishedRuns(runs: RunUsage[]): FinishedRunStats {
   let costUsd = 0;
@@ -149,11 +143,7 @@ export function summarizeFinishedRuns(runs: RunUsage[]): FinishedRunStats {
     outputTokens += run.outputTokens ?? 0;
     const duration = Math.max(0, run.finishedAt - run.startedAt);
     durations.push(duration);
-    if (
-      run.status === 'succeeded' ||
-      run.status === 'needs_input' ||
-      run.status === 'needs_approval'
-    ) {
+    if (finishedRunCountsAsSuccess(run.status)) {
       succeeded += 1;
     }
     const rate = outputTokensPerSecond(run.outputTokens, duration);
