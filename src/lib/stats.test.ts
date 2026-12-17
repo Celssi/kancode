@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Run } from '@shared/types';
-import { formatDuration, formatUsd, summarizeRuns } from './stats.ts';
+import { formatStatsDuration, formatUsd, summarizeRuns } from './stats.ts';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -91,9 +91,10 @@ test('summarizeRuns with no runs has no rates', () => {
   assert.equal(stats.medianDurationMs, null);
 });
 
-test('formatDuration and formatUsd', () => {
-  assert.equal(formatDuration(12 * MIN), '12 min');
-  assert.equal(formatDuration(65 * MIN), '1 h 5 min');
-  assert.equal(formatDuration(120 * MIN), '2 h');
+test('formatStatsDuration and formatUsd', () => {
+  assert.equal(formatStatsDuration(12 * MIN), '12 min');
+  assert.equal(formatStatsDuration(65 * MIN), '1 h 5 min');
+  assert.equal(formatStatsDuration(120 * MIN), '2 h');
+  assert.equal(formatStatsDuration(45_000), '1 min');
   assert.equal(formatUsd(1.234), '1.23 $');
 });
