@@ -14,18 +14,10 @@ steps:
         npm ci --no-audit --no-fund
         (cd worker && npm ci --no-audit --no-fund)
         npm run check
-        # The committed rules must allow the same emails as the deployed app.
-        # (Cloud Build sources have no .git, so compare against a copy.)
-        cp firestore.rules /tmp/firestore.rules.committed
-        node scripts/sync-firestore-rules.js
-        cmp -s firestore.rules /tmp/firestore.rules.committed || {
-          echo 'firestore.rules ei vastaa KANCODE_ALLOWED_EMAILS-salaisuutta: aja npm run sync-firestore-rules ja deployaa säännöt.'
-          exit 1
-        }
+        # Committed rules use a public placeholder; the app allow-list comes
+        # from KANCODE_ALLOWED_EMAILS. Deploy rules separately after sync.
     id: Check
     waitFor: ['-']
-    secretEnv:
-      - NEXT_PUBLIC_ALLOWED_EMAILS
   - name: gcr.io/cloud-builders/docker
     entrypoint: bash
     args:
