@@ -22,12 +22,16 @@ try {
 }
 
 const allowedEmailsEnv = process.env.NEXT_PUBLIC_ALLOWED_EMAILS;
-const allowedEmails = allowedEmailsEnv
-  ? allowedEmailsEnv
-      .split(',')
-      .map(email => email.trim())
-      .filter(Boolean)
-  : ['lauri.mukkala.fi@gmail.com'];
+const allowedEmails = (allowedEmailsEnv ?? '')
+  .split(',')
+  .map(email => email.trim())
+  .filter(Boolean);
+if (allowedEmails.length === 0) {
+  console.error(
+    'Set NEXT_PUBLIC_ALLOWED_EMAILS in .env.local or the environment'
+  );
+  process.exit(1);
+}
 
 const emailsList = allowedEmails.map(email => `        '${email}'`).join(',\n');
 const nextBlock = `function isAllowedUser() {
