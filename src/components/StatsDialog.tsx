@@ -22,7 +22,7 @@ import { RUN_KIND_LABEL } from '@/lib/board';
 import { useRecentRuns, useTicketsById } from '@/lib/firestore';
 import { showError } from '@/lib/notify';
 import {
-  formatDuration,
+  formatStatsDuration,
   formatUsd,
   statsSince,
   summarizeRuns,
@@ -101,7 +101,7 @@ function Summary({
           value={
             stats.medianDurationMs === null
               ? '–'
-              : formatDuration(stats.medianDurationMs)
+              : formatStatsDuration(stats.medianDurationMs)
           }
         />
         <Tile label="Valmiit ajot" value={String(stats.finished)} />

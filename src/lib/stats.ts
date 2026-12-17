@@ -111,7 +111,7 @@ export function formatUsd(value: number): string {
 }
 
 /** "12 min" / "1 h 5 min" */
-export function formatDuration(ms: number): string {
+export function formatStatsDuration(ms: number): string {
   const minutes = Math.round(ms / 60000);
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;
