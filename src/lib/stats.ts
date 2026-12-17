@@ -1,6 +1,8 @@
 import type { Run, RunKind } from '@shared/types';
 // Relative, so node --test can run this file without the path alias.
+import { median } from '../../shared/median.ts';
 import { billableRunCostUsd } from '../../shared/runCost.ts';
+import { finishedRunCountsAsSuccess } from '../../shared/runSuccess.ts';
 import { startOfDay, startOfMonth } from '../../shared/time.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,14 +42,6 @@ function addTo(map: Map<string, CostLine>, id: string, cost: number) {
   map.set(id, line);
 }
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = values.toSorted((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const upper = sorted[mid] ?? 0;
-  return sorted.length % 2 ? upper : ((sorted[mid - 1] ?? upper) + upper) / 2;
-}
-
 const byCost = (a: CostLine, b: CostLine) => b.costUsd - a.costUsd;
 
 /** Spending and outcomes of recent runs. Pure. */
@@ -79,11 +73,7 @@ export function summarizeRuns(runs: Run[], now: number): RunStats {
     if (run.finishedAt === null) continue;
     finished += 1;
     // Stopping to ask the owner is the run doing its job.
-    if (
-      run.status === 'succeeded' ||
-      run.status === 'needs_input' ||
-      run.status === 'needs_approval'
-    ) {
+    if (finishedRunCountsAsSuccess(run.status)) {
       succeeded += 1;
     }
     durations.push(run.finishedAt - run.startedAt);
