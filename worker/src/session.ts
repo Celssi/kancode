@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
+import type { McpServerConfig } from './mcpConfig.ts';
 import { budgetAppliesInUsd, type Env } from '../../shared/llm.ts';
 import {
   ollamaPromptAttempts,

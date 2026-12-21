@@ -75,7 +75,7 @@ export function createPresenceWriter(
   async function refreshModels(): Promise<void> {
     if (Date.now() - modelsAt < MODELS_REFRESH_MS) return;
     modelsAt = Date.now();
-    const base = (resolveLlmConfig(env).anthropicBaseUrl ?? '').replace(
+    const base = (resolveLlmConfig(env).ollamaBaseUrl ?? '').replace(
       /\/+$/,
       ''
     );
@@ -104,7 +104,8 @@ export function createPresenceWriter(
       runnerId,
       problems,
       heartbeatAt: Date.now(),
-      defaultModel: env.CLAUDE_MODEL?.trim() || null,
+      defaultModel:
+        env.OLLAMA_MODEL?.trim() || env.CLAUDE_MODEL?.trim() || null,
       models,
       maxRuns: maxConcurrentRuns(env),
     };

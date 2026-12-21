@@ -16,7 +16,7 @@ test('ollama tuning defaults and overrides', () => {
     3
   );
   assert.equal(ollamaAutoRequeueMax({}), 8);
-  assert.equal(agentSdkEffort('anthropic', 'implement', {}), 'high');
+  assert.equal(agentSdkEffort('gemini', 'implement', {}), 'high');
   assert.equal(agentSdkEffort('ollama', 'implement', {}), 'xhigh');
   assert.equal(agentSdkEffort('ollama', 'review', {}), 'xhigh');
   assert.equal(
@@ -28,7 +28,7 @@ test('ollama tuning defaults and overrides', () => {
 });
 
 test('reviewFixRounds is lower on Ollama and never above the default', () => {
-  assert.equal(reviewFixRounds('anthropic', 2, {}), 2);
+  assert.equal(reviewFixRounds('gemini', 2, {}), 2);
   assert.equal(reviewFixRounds('ollama', 2, {}), 1);
   assert.equal(
     reviewFixRounds('ollama', 2, { KANCODE_OLLAMA_REVIEW_FIX_ROUNDS: '0' }),
@@ -41,7 +41,7 @@ test('reviewFixRounds is lower on Ollama and never above the default', () => {
 });
 
 test('separateAssessSession and keep-alive defaults', () => {
-  assert.equal(separateAssessSession('anthropic', {}), false);
+  assert.equal(separateAssessSession('gemini', {}), false);
   assert.equal(separateAssessSession('ollama', {}), true);
   assert.equal(
     separateAssessSession('ollama', { KANCODE_OLLAMA_SEPARATE_ASSESS: '0' }),

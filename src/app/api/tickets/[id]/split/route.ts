@@ -2,10 +2,10 @@ import { HttpError } from '@shared/errors';
 import { loadTicket } from '@shared/flow';
 import type { TicketDraft } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
-import { splitTicket } from '@/lib/server/claude';
+import { splitTicket } from '@/lib/server/gemini';
 import { route } from '@/lib/server/route';
 
-/** Claude proposes smaller tickets for a big one. Nothing is saved. */
+/** Gemini proposes smaller tickets for a big one. Nothing is saved. */
 export const POST = route<{ id: string }>({}, async ({ params }) => {
   const loaded = await loadTicket(adminDb(), params.id);
   if (!loaded) throw new HttpError(404, 'Tikettiä ei löydy.');

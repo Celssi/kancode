@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button, Field, NativeSelect, Stack } from '@chakra-ui/react';
 import { AGENT_MODELS, type AppSettings } from '@shared/types';
-import { DEFAULT_ANTHROPIC_MODEL, onlineRunners } from '@shared/llm';
+import { DEFAULT_GEMINI_MODEL, onlineRunners } from '@shared/llm';
 import { useLocalRunners } from '@/lib/firestore';
 import { useNow } from '@/hooks/useNow';
 import { api } from '@/lib/apiClient';
@@ -42,7 +42,9 @@ export function ModelSettingsDialog({
   const now = useNow(60_000);
   const runners = onlineRunners(useLocalRunners(), now);
   const [cloudModel, setCloudModel] = useState(
-    settings.cloudModel ?? DEFAULT_ANTHROPIC_MODEL
+    settings.cloudModel && !settings.cloudModel.startsWith('claude-')
+      ? settings.cloudModel
+      : DEFAULT_GEMINI_MODEL
   );
   const [localModel, setLocalModel] = useState(settings.localModel ?? '');
   const [saving, setSaving] = useState(false);
@@ -50,7 +52,7 @@ export function ModelSettingsDialog({
     runners.map(runner => runner.models ?? []),
     localModel
   );
-  const localDefault = runners[0]?.defaultModel ?? 'lokaalin CLAUDE_MODEL';
+  const localDefault = runners[0]?.defaultModel ?? 'lokaalin OLLAMA_MODEL';
 
   const save = async () => {
     setSaving(true);
@@ -96,7 +98,7 @@ export function ModelSettingsDialog({
             <NativeSelect.Indicator />
           </NativeSelect.Root>
           <Field.HelperText>
-            Claude-malli, kun ajot menevät pilveen.
+            Gemini-malli, kun ajot menevät pilveen.
           </Field.HelperText>
         </Field.Root>
         <Field.Root>

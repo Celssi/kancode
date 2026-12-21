@@ -1,9 +1,9 @@
 # Kancode
 
-Kanban-taulu, jonka tiketit Claude-agentit toteuttavat alusta loppuun: suunnittelu, koodi, testit, pull request ja merge, kun CI on vihreä.
+Kanban-taulu, jonka tiketit Gemini-agentit toteuttavat alusta loppuun: suunnittelu, koodi, testit, pull request ja merge, kun CI on vihreä.
 
 - Tuotanto: https://kancode.celssi.fi (Cloud Run `kancode`, europe-north1, GCP-projekti `celssi`)
-- Agenttiajot: Cloud Run Job `kancode-runner` (Claude Agent SDK)
+- Agenttiajot: Cloud Run Job `kancode-runner` (Gemini 4 Argon Vertexissä)
 - Data ja kirjautuminen: Firebase-projekti `kancode-celssi`
 
 ## Kehitys
@@ -21,10 +21,10 @@ Paikallinen palvelin käyttää Firestorea, Cloud Storagea ja application defaul
 |                   | Tuotanto / pilvi                             | Paikallinen dev                |
 | ----------------- | -------------------------------------------- | ------------------------------ |
 | Runner            | `KANCODE_RUNNER_EXECUTOR=cloud_run` (oletus) | `local`                        |
-| LLM               | `KANCODE_LLM_PROVIDER=anthropic`             | `ollama` (+ Ollama ≥0.40)      |
+| LLM               | `KANCODE_LLM_PROVIDER=gemini`                | `ollama` (+ Ollama ≥0.40)      |
 | Firebase / GitHub | pilvi                                        | sama pilvi (ei emulaattoreita) |
 
-Pilvessä agenttiajot käynnistyy Cloud Run Job `kancode-runner`. Paikallisesti sama UI ja Firestore, mutta runner on koneellasi ja LLM on Ollama (Claude Agent SDK ohjataan `ANTHROPIC_BASE_URL`-osoitteeseen). Aseta `.env.local` kuten `.env.example` kommentit. Käynnistä dev ja halutessasi taustalle `npm run runner:local`, tai molemmat yhdellä komennolla `npm run dev:local` (runner kuuntelee jonoa; tiketin käynnistys dispatchaa myös suoraan).
+Pilvessä agenttiajot käynnistyy Cloud Run Job `kancode-runner`, ja malli on Vertex Gemini (`gemini-4-argon`, ADC). Paikallisesti sama UI ja Firestore, mutta runner on koneellasi ja LLM on Ollama (`OLLAMA_BASE_URL`). Aseta `.env.local` kuten `.env.example` kommentit. Käynnistä dev ja halutessasi taustalle `npm run runner:local`, tai molemmat yhdellä komennolla `npm run dev:local` (runner kuuntelee jonoa; tiketin käynnistys dispatchaa myös suoraan).
 
 ```bash
 # Yksi ajo käsin (debug)
@@ -44,7 +44,7 @@ Jonossa oleva ajo saa `runnerExecutor`-leiman (local vs cloud); vain sama ympär
 - **Katselmoinnin korjauskierroksia on oletuksena 1** (`KANCODE_OLLAMA_REVIEW_FIX_ROUNDS`, `0` = vain katselmointi). Reviewer ei aja testejä uudelleen, ja toteuttajaa ohjeistetaan ajamaan vain kohdennettuja tarkistuksia. Korjauksen jälkeen epäonnistuneet tarkistukset ajetaan ensin ja muut vasta niiden mentyä läpi.
 - **Ajo vapauttaa jonon heti PR:n jälkeen,** joten seuraava ajo ei odota 20 s:n CI-viivettä. Paikallinen dispatcher kuuntelee jonoa (`onSnapshot`) ja käynnistää ajot heti; varapollaus 5 min välein (`KANCODE_DISPATCH_INTERVAL_MS`) säästää Firestoren kiintiötä.
 - **Dispatcher pitää mallin ladattuna** (`keep_alive`, oletuksena `-1`, `KANCODE_OLLAMA_KEEP_ALIVE`) ja varoittaa, jos ladatun mallin konteksti on alle 32k. Silloin aseta `OLLAMA_CONTEXT_LENGTH` tai `num_ctx`.
-- **Kontekstin koko kerrotaan Claude Codelle** (`KANCODE_OLLAMA_CONTEXT_WINDOW`, oletus 65536 → `CLAUDE_CODE_AUTO_COMPACT_WINDOW`), jotta keskustelu tiivistetään ennen kuin se täyttää mallin `num_ctx`:n. Muuten llama-server katkaisee vastauksen kesken työkalukutsun ("invalid tool call arguments … unexpected end of JSON input"). Pidä arvo samana kuin mallin `num_ctx`; dispatcher varoittaa, jos ladattu konteksti on pienempi.
+- **Kontekstin koko** (`KANCODE_OLLAMA_CONTEXT_WINDOW`, oletus 65536) pitää asettaa samaksi kuin mallin `num_ctx`. Muuten llama-server katkaisee vastauksen kesken työkalukutsun ("invalid tool call arguments … unexpected end of JSON input"). Dispatcher varoittaa, jos ladattu konteksti on pienempi.
 - **Ajon stdout ja stderr menevät tiedostoon** `$TMPDIR/kancode-logs/<runId>.log` (`KANCODE_RUNNER_LOG_DIR`).
 
 ## GitHub App

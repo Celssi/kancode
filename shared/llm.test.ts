@@ -2,87 +2,96 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   applyLlmEnv,
+  budgetAppliesInUsd,
   deploymentLlmProvider,
   deploymentRunnerExecutor,
   dispatchClaimsRun,
   maxConcurrentRuns,
   llmEnvOverrides,
   localRunnerOnline,
-  requiresAnthropicApiKey,
   resolveLlmConfig,
   runTargetFor,
 } from './llm.ts';
 
 describe('resolveLlmConfig', () => {
-  test('defaults to anthropic cloud with Opus', () => {
+  test('defaults to gemini cloud with Argon', () => {
     const config = resolveLlmConfig({});
-    assert.equal(config.provider, 'anthropic');
-    assert.equal(config.model, 'claude-opus-5-5');
-    assert.equal(requiresAnthropicApiKey(config), true);
+    assert.equal(config.provider, 'gemini');
+    assert.equal(config.model, 'gemini-4-argon');
+    assert.equal(config.geminiProject, 'celssi');
+    assert.equal(config.geminiLocation, 'eu');
+    assert.equal(budgetAppliesInUsd(config), true);
+  });
+
+  test('old anthropic provider maps to gemini', () => {
+    const config = resolveLlmConfig({ KANCODE_LLM_PROVIDER: 'anthropic' });
+    assert.equal(config.provider, 'gemini');
+    assert.equal(config.model, 'gemini-4-argon');
   });
 
   test('ollama deployment env', () => {
     const config = resolveLlmConfig({
       KANCODE_LLM_PROVIDER: 'ollama',
-      CLAUDE_MODEL: 'qwen4:latest',
-      ANTHROPIC_BASE_URL: 'http://127.0.0.1:11434',
+      OLLAMA_MODEL: 'qwen4:latest',
+      OLLAMA_BASE_URL: 'http://127.0.0.1:11434',
     });
     assert.equal(config.provider, 'ollama');
     assert.equal(config.model, 'qwen4:latest');
-    assert.equal(config.anthropicAuthToken, 'ollama');
-    assert.equal(requiresAnthropicApiKey(config), false);
+    assert.equal(config.ollamaBaseUrl, 'http://127.0.0.1:11434');
+    assert.equal(budgetAppliesInUsd(config), false);
     assert.deepEqual(llmEnvOverrides(config), {
-      ANTHROPIC_API_KEY: '',
-      ANTHROPIC_BASE_URL: 'http://127.0.0.1:11434',
-      ANTHROPIC_AUTH_TOKEN: 'ollama',
-      CLAUDE_CODE_MAX_OUTPUT_TOKENS: '65536',
-      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '65536',
+      OLLAMA_BASE_URL: 'http://127.0.0.1:11434',
     });
   });
 
-  test('ollama compact window follows KANCODE_OLLAMA_CONTEXT_WINDOW', () => {
-    const env = {
-      KANCODE_RUNNER_EXECUTOR: 'local',
-      KANCODE_OLLAMA_CONTEXT_WINDOW: '131072',
-    };
-    const overrides = llmEnvOverrides(resolveLlmConfig(env), env);
-    assert.equal(overrides.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '131072');
-    const tiny = { ...env, KANCODE_OLLAMA_CONTEXT_WINDOW: '1000' };
-    assert.equal(
-      llmEnvOverrides(resolveLlmConfig(tiny), tiny)
-        .CLAUDE_CODE_AUTO_COMPACT_WINDOW,
-      '65536'
-    );
+  test('legacy CLAUDE_MODEL still names the local Ollama model', () => {
+    const config = resolveLlmConfig({
+      KANCODE_LLM_PROVIDER: 'ollama',
+      CLAUDE_MODEL: 'qwen4:latest',
+      ANTHROPIC_BASE_URL: 'http://127.0.0.1:11434',
+    });
+    assert.equal(config.model, 'qwen4:latest');
+    assert.equal(config.ollamaBaseUrl, 'http://127.0.0.1:11434');
   });
 
-  test('cloud runs get no compact window', () => {
-    const overrides = llmEnvOverrides(resolveLlmConfig({}), {});
-    assert.equal(overrides.CLAUDE_CODE_AUTO_COMPACT_WINDOW, undefined);
+  test('cloud runs get Gemini env', () => {
+    const overrides = llmEnvOverrides(resolveLlmConfig({}));
+    assert.equal(overrides.GOOGLE_CLOUD_PROJECT, 'celssi');
+    assert.equal(overrides.GOOGLE_CLOUD_GEMINI_LOCATION, 'eu');
+    assert.equal(overrides.GEMINI_MODEL, 'gemini-4-argon');
   });
 
-  test('cloud model setting picks the Claude model', () => {
+  test('cloud model setting picks the Gemini model', () => {
     const config = resolveLlmConfig(
-      { CLAUDE_MODEL: 'ignored-in-cloud' },
+      { GEMINI_MODEL: 'ignored-in-cloud' },
+      { cloudModel: 'gemini-3.8-flash', localModel: 'qwen:latest' }
+    );
+    assert.equal(config.provider, 'gemini');
+    assert.equal(config.model, 'gemini-3.8-flash');
+  });
+
+  test('old Claude cloud models map to Argon', () => {
+    const config = resolveLlmConfig(
+      {},
       { cloudModel: 'claude-sonnet-5-5', localModel: 'qwen:latest' }
     );
-    assert.equal(config.provider, 'anthropic');
-    assert.equal(config.model, 'claude-sonnet-5-5');
+    assert.equal(config.model, 'gemini-4-argon');
   });
 
   test('local model setting wins over the runner env', () => {
-    const settings = { cloudModel: 'claude-haiku-5-5', localModel: 'qwen:x' };
-    const local = { KANCODE_RUNNER_EXECUTOR: 'local', CLAUDE_MODEL: 'env' };
+    const settings = { cloudModel: 'gemini-3.5-flash', localModel: 'qwen:x' };
+    const local = { KANCODE_RUNNER_EXECUTOR: 'local', OLLAMA_MODEL: 'env' };
     assert.equal(resolveLlmConfig(local, settings).model, 'qwen:x');
     assert.equal(resolveLlmConfig(local, { localModel: null }).model, 'env');
   });
 
   test('review model from env', () => {
     const config = resolveLlmConfig(
-      { CLAUDE_REVIEW_MODEL: 'claude-haiku-5-5' },
-      { cloudModel: 'claude-sonnet-5-5' }
+      { GEMINI_REVIEW_MODEL: 'gemini-3.8-flash' },
+      { cloudModel: 'gemini-4-argon' }
     );
-    assert.equal(config.model, 'claude-sonnet-5-5');
-    assert.equal(config.reviewModel, 'claude-haiku-5-5');
+    assert.equal(config.model, 'gemini-4-argon');
+    assert.equal(config.reviewModel, 'gemini-3.8-flash');
   });
 });
 
@@ -117,7 +126,7 @@ test('deploymentRunnerExecutor', () => {
 });
 
 test('deploymentLlmProvider defaults local to ollama', () => {
-  assert.equal(deploymentLlmProvider({}), 'anthropic');
+  assert.equal(deploymentLlmProvider({}), 'gemini');
   assert.equal(
     deploymentLlmProvider({ KANCODE_RUNNER_EXECUTOR: 'local' }),
     'ollama'
@@ -140,12 +149,11 @@ test('applyLlmEnv mutates target', () => {
   applyLlmEnv(
     resolveLlmConfig({
       KANCODE_LLM_PROVIDER: 'ollama',
-      ANTHROPIC_BASE_URL: 'http://localhost:11434',
+      OLLAMA_BASE_URL: 'http://localhost:11434',
     }),
     target
   );
-  assert.equal(target.ANTHROPIC_AUTH_TOKEN, 'ollama');
-  assert.equal(target.ANTHROPIC_BASE_URL, 'http://localhost:11434');
+  assert.equal(target.OLLAMA_BASE_URL, 'http://localhost:11434');
 });
 
 describe('maxConcurrentRuns', () => {

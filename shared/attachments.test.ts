@@ -45,7 +45,7 @@ test('attachmentsForAgent drops images for ollama only', () => {
     { contentType: 'image/png' },
     { contentType: 'application/pdf' },
   ];
-  assert.deepEqual(attachmentsForAgent(list, 'anthropic').attachments, list);
+  assert.deepEqual(attachmentsForAgent(list, 'gemini').attachments, list);
   const ollama = attachmentsForAgent(list, 'ollama');
   assert.equal(ollama.skippedImages, 1);
   assert.equal(ollama.attachments.length, 1);

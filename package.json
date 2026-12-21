@@ -24,7 +24,6 @@
     "dev:local": "concurrently -k -n web,runner -c blue,magenta \"npm:dev\" \"npm:runner:local\""
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
     "@chakra-ui/react": "^3.38.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
@@ -33,6 +32,7 @@
     "@emotion/react": "^11.14.0",
     "@google-cloud/run": "^4.2.0",
     "@google-cloud/storage": "^9.0.0",
+    "@google/genai": "^2.32.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@octokit/auth-app": "^8.3.1",
     "@octokit/rest": "^22.0.1",

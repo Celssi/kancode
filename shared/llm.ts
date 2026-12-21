@@ -5,7 +5,6 @@ import type {
   Ticket,
 } from './types.ts';
 import { MAX_CONCURRENT_RUNS } from './types.ts';
-import { ollamaContextWindow } from './ollamaTuning.ts';
 
 /** The installation's model choices, one per backend. */
 export type LlmSettings = Pick<AppSettings, 'cloudModel' | 'localModel'>;
@@ -16,7 +15,7 @@ export { LLM_PROVIDERS } from './types.ts';
 export const RUNNER_EXECUTORS = ['cloud_run', 'local'] as const;
 export type RunnerExecutor = (typeof RUNNER_EXECUTORS)[number];
 
-export const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-argon';
 const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 
 export type Env = Record<string, string | undefined>;
@@ -25,13 +24,15 @@ export interface ResolvedLlmConfig {
   provider: LlmProvider;
   model: string;
   reviewModel: string;
-  anthropicBaseUrl: string | undefined;
-  anthropicApiKey: string;
-  anthropicAuthToken: string | undefined;
+  ollamaBaseUrl: string | undefined;
+  geminiProject: string;
+  geminiLocation: string;
 }
 
 function parseProvider(raw: string | undefined): LlmProvider | null {
-  if (raw === 'anthropic' || raw === 'ollama') return raw;
+  if (raw === 'gemini' || raw === 'ollama') return raw;
+  // Old cloud value from the Claude era.
+  if (raw === 'anthropic') return 'gemini';
   return null;
 }
 
@@ -40,7 +41,7 @@ export function deploymentLlmProvider(env: Env): LlmProvider {
   if (explicit) return explicit;
   // Local offline dev expects Ollama unless overridden explicitly.
   if (deploymentRunnerExecutor(env) === 'local') return 'ollama';
-  return 'anthropic';
+  return 'gemini';
 }
 
 export function deploymentRunnerExecutor(env: Env): RunnerExecutor {
@@ -104,11 +105,17 @@ export function onlineRunners<T extends Pick<LocalRunnerStatus, 'heartbeatAt'>>(
   return statuses.filter(status => localRunnerOnline(status, now));
 }
 
+function cloudModelId(raw: string | undefined): string {
+  const value = raw?.trim() ?? '';
+  if (!value || value.startsWith('claude-')) return DEFAULT_GEMINI_MODEL;
+  return value;
+}
+
 /**
- * Resolved LLM settings for agent runs and server-side Claude calls. The
+ * Resolved LLM settings for agent runs and server-side Gemini calls. The
  * deployment decides the backend; the installation settings pick its model:
- * Claude (cloud) defaults to Opus, Ollama (local) to the runner's
- * CLAUDE_MODEL. reviewModel follows CLAUDE_REVIEW_MODEL when set. Pure.
+ * Gemini (cloud) defaults to Argon, Ollama (local) to the runner's
+ * OLLAMA_MODEL. reviewModel follows GEMINI_REVIEW_MODEL when set. Pure.
  */
 export function resolveLlmConfig(
   env: Env,
@@ -118,63 +125,46 @@ export function resolveLlmConfig(
   const model =
     provider === 'ollama'
       ? settings?.localModel?.trim() ||
+        env.OLLAMA_MODEL?.trim() ||
         env.CLAUDE_MODEL?.trim() ||
-        DEFAULT_ANTHROPIC_MODEL
-      : settings?.cloudModel?.trim() || DEFAULT_ANTHROPIC_MODEL;
-  const reviewModel = env.CLAUDE_REVIEW_MODEL?.trim() || model;
-
-  if (provider === 'ollama') {
-    return {
-      provider,
-      model,
-      reviewModel,
-      anthropicBaseUrl:
-        env.ANTHROPIC_BASE_URL?.trim() || DEFAULT_OLLAMA_BASE_URL,
-      anthropicApiKey: env.ANTHROPIC_API_KEY?.trim() ?? '',
-      anthropicAuthToken: env.ANTHROPIC_AUTH_TOKEN?.trim() || 'ollama',
-    };
-  }
+        DEFAULT_GEMINI_MODEL
+      : cloudModelId(settings?.cloudModel ?? env.GEMINI_MODEL);
+  const reviewModel =
+    env.GEMINI_REVIEW_MODEL?.trim() || env.CLAUDE_REVIEW_MODEL?.trim() || model;
 
   return {
     provider,
     model,
     reviewModel,
-    anthropicBaseUrl: env.ANTHROPIC_BASE_URL?.trim() || undefined,
-    anthropicApiKey: env.ANTHROPIC_API_KEY?.trim() ?? '',
-    anthropicAuthToken: env.ANTHROPIC_AUTH_TOKEN?.trim() || undefined,
+    ollamaBaseUrl:
+      provider === 'ollama'
+        ? env.OLLAMA_BASE_URL?.trim() ||
+          env.ANTHROPIC_BASE_URL?.trim() ||
+          DEFAULT_OLLAMA_BASE_URL
+        : undefined,
+    geminiProject:
+      env.GOOGLE_CLOUD_PROJECT?.trim() ||
+      env.RUNNER_PROJECT_ID?.trim() ||
+      'celssi',
+    geminiLocation: env.GOOGLE_CLOUD_GEMINI_LOCATION?.trim() || 'eu',
   };
 }
 
-const DEFAULT_OLLAMA_MAX_OUTPUT_TOKENS = '65536';
-
-/** Env vars the Claude Agent SDK / Anthropic client read for routing. */
+/** Env vars the runner needs for Gemini or Ollama. */
 export function llmEnvOverrides(
   config: ResolvedLlmConfig,
-  deploymentEnv: Env = process.env as Env
+  _deploymentEnv: Env = process.env as Env
 ): Record<string, string> {
-  const env: Record<string, string> = {
-    ANTHROPIC_API_KEY: config.anthropicApiKey,
-  };
-  if (config.anthropicBaseUrl) {
-    env.ANTHROPIC_BASE_URL = config.anthropicBaseUrl;
-  }
-  if (config.anthropicAuthToken) {
-    env.ANTHROPIC_AUTH_TOKEN = config.anthropicAuthToken;
-  }
-  const maxOutput = deploymentEnv.CLAUDE_CODE_MAX_OUTPUT_TOKENS?.trim();
-  if (maxOutput) {
-    env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = maxOutput;
-  } else if (config.provider === 'ollama') {
-    // Ollama runs via the Claude Agent SDK default cap (32k) is easy to hit on long turns.
-    env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = DEFAULT_OLLAMA_MAX_OUTPUT_TOKENS;
-  }
   if (config.provider === 'ollama') {
-    // Compact before the conversation fills num_ctx and the reply is cut off.
-    env.CLAUDE_CODE_AUTO_COMPACT_WINDOW =
-      deploymentEnv.CLAUDE_CODE_AUTO_COMPACT_WINDOW?.trim() ||
-      String(ollamaContextWindow(deploymentEnv));
+    return {
+      OLLAMA_BASE_URL: config.ollamaBaseUrl ?? DEFAULT_OLLAMA_BASE_URL,
+    };
   }
-  return env;
+  return {
+    GOOGLE_CLOUD_PROJECT: config.geminiProject,
+    GOOGLE_CLOUD_GEMINI_LOCATION: config.geminiLocation,
+    GEMINI_MODEL: config.model,
+  };
 }
 
 export function applyLlmEnv(
@@ -186,10 +176,6 @@ export function applyLlmEnv(
   }
 }
 
-export function requiresAnthropicApiKey(config: ResolvedLlmConfig): boolean {
-  return config.provider === 'anthropic';
-}
-
 export function budgetAppliesInUsd(config: ResolvedLlmConfig): boolean {
-  return config.provider === 'anthropic';
+  return config.provider === 'gemini';
 }

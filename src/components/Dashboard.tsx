@@ -69,7 +69,7 @@ export function Dashboard({
           })()}
           liveNow={liveNow}
           llmProvider={
-            runTargetFor(appSettings) === 'local' ? 'ollama' : 'anthropic'
+            runTargetFor(appSettings) === 'local' ? 'ollama' : 'gemini'
           }
           capacity={totalCapacity(data.machines)}
           staleCount={data.staleCount}

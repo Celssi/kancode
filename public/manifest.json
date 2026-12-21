@@ -1,7 +1,7 @@
 {
   "name": "Kancode – AI-kanban",
   "short_name": "Kancode",
-  "description": "Tiketistä mergeen Claude-agenteilla",
+  "description": "Tiketistä mergeen Gemini-agenteilla",
   "id": "/",
   "start_url": "/",
   "scope": "/",

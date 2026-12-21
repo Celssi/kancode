@@ -339,7 +339,7 @@ function NoProjects({ onConnect }: { onConnect: () => void }) {
       <Stack align="center" gap={4} textAlign="center" maxW="sm">
         <Heading size="lg">Kytke ensimmäinen repo</Heading>
         <Text color="fg.muted">
-          Kancode toteuttaa tikettisi Claude-agenteilla suoraan GitHub-repoosi:
+          Kancode toteuttaa tikettisi Gemini-agenteilla suoraan GitHub-repoosi:
           koodi, testit, PR ja merge.
         </Text>
         <Button colorPalette="purple" onClick={onConnect}>

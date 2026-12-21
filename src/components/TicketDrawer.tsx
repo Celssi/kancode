@@ -700,7 +700,7 @@ function MoreMenu({
 }
 
 /**
- * Splitting a ticket: opening asks Claude for a proposal right away, and
+ * Splitting a ticket: opening asks Gemini for a proposal right away, and
  * the dialog shows it when it arrives. Each opening gets a new key.
  */
 function useSplit(ticketId: string) {

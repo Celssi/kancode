@@ -3,7 +3,7 @@
  * (no enums), so the runner can execute it with Node's type stripping.
  */
 
-export const LLM_PROVIDERS = ['anthropic', 'ollama'] as const;
+export const LLM_PROVIDERS = ['gemini', 'ollama'] as const;
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
 export const TICKET_STATUSES = [
@@ -86,11 +86,11 @@ export interface Project {
   createdAt: number;
 }
 
-/** Cloud (Claude) models offered in the settings. */
+/** Cloud (Gemini) models offered in the settings. */
 export const AGENT_MODELS = [
-  { id: 'claude-opus-5-5', label: 'Opus 5.5' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
-  { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+  { id: 'gemini-4-argon', label: 'Gemini 4 Argon' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash' },
 ] as const;
 
 export type Priority = 'low' | 'normal' | 'high';
@@ -401,9 +401,9 @@ export interface AppSettings {
   budgetReached?: boolean;
   /** Where new and queued runs go (Lokaali / Pilvi); missing = cloud. */
   runnerTarget?: 'cloud_run' | 'local';
-  /** Claude model for cloud runs; null = Opus. */
+  /** Gemini model for cloud runs; null = Argon. */
   cloudModel?: string | null;
-  /** Ollama model for local runs; null = the runner's CLAUDE_MODEL. */
+  /** Ollama model for local runs; null = the runner's OLLAMA_MODEL. */
   localModel?: string | null;
 }
 
@@ -419,7 +419,7 @@ export interface LocalRunnerStatus {
    * set, it claims nothing, so a broken machine does not fail the queue.
    */
   problems?: string[];
-  /** The runner's CLAUDE_MODEL: what an empty local model setting means. */
+  /** The runner's OLLAMA_MODEL: what an empty local model setting means. */
   defaultModel: string | null;
   /** Models installed in the local Ollama. */
   models: string[];

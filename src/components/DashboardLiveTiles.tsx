@@ -54,7 +54,7 @@ export function DashboardLiveTiles({
         }
         hint={
           ollama
-            ? 'Vaatii token-luvut (pilvi-Claude)'
+            ? 'Vaatii token-luvut (pilvi-Gemini)'
             : 'Käynnissä olevien ajojen keskinopeus'
         }
       />

@@ -88,7 +88,7 @@ export function isImage(type: string): boolean {
 /** Ollama text models cannot consume vision input; keep documents only. */
 export function attachmentsForAgent<T extends { contentType: string }>(
   attachments: readonly T[] | undefined,
-  provider: 'anthropic' | 'ollama'
+  provider: 'gemini' | 'ollama'
 ): { attachments: T[]; skippedImages: number } {
   const all = attachments ?? [];
   if (provider !== 'ollama') {

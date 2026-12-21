@@ -1,28 +1,15 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
-  createSdkMcpServer,
-  query,
-  tool,
-} from '@anthropic-ai/claude-agent-sdk';
-import { z } from 'zod';
-import type { Env } from '../../shared/llm.ts';
-import {
-  agentSdkEffort,
-  ollamaPromptAttempts,
-} from '../../shared/ollamaTuning.ts';
-import {
   blockingFindings,
   type LlmProvider,
   type ReviewFinding,
   type Ticket,
 } from '../../shared/types.ts';
-import { totalsFromModelUsage } from '../../shared/tokenUsage.ts';
+import { ollamaPromptAttempts } from '../../shared/ollamaTuning.ts';
+import type { Env } from '../../shared/llm.ts';
 import type { EventLog } from './events.ts';
-import { runAbort } from './ownership.ts';
-import { formatAgentErrors, isRetryableOllamaError } from './llmRetry.ts';
-import { blockImageReads } from './agent.ts';
-
-const MAX_BUDGET_USD = Number(process.env.MAX_REVIEW_BUDGET_USD || '6');
+import { isRetryableOllamaError } from './llmRetry.ts';
+import { runAgentLoop, type LoopTool } from './agentLoop.ts';
 
 const REVIEWER_RULES = `You are the code reviewer in Kancode, an autonomous software delivery pipeline. Another agent implemented a kanban ticket on this branch. Its pull request is merged automatically when CI passes, unless you find blocking problems, so you are the last line of defence before production.
 
@@ -60,20 +47,26 @@ export interface ReviewResult {
   outputTokens: number;
 }
 
-const FindingSchema = {
-  severity: z.enum(['blocker', 'major', 'minor', 'nit']),
-  file: z
-    .string()
-    .nullable()
-    .describe('Path relative to the repository root, if any.'),
-  line: z
-    .number()
-    .int()
-    .nullable()
-    .describe('Line in the new version of the file, if any.'),
-  issue: z.string().describe('What is wrong and why it matters.'),
-  suggestion: z.string().nullable().describe('How to fix it, briefly.'),
-};
+function asFinding(raw: unknown): ReviewFinding | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as Record<string, unknown>;
+  const severity = row.severity;
+  if (
+    severity !== 'blocker' &&
+    severity !== 'major' &&
+    severity !== 'minor' &&
+    severity !== 'nit'
+  ) {
+    return null;
+  }
+  return {
+    severity,
+    file: typeof row.file === 'string' ? row.file : null,
+    line: typeof row.line === 'number' ? row.line : null,
+    issue: String(row.issue ?? ''),
+    suggestion: typeof row.suggestion === 'string' ? row.suggestion : null,
+  };
+}
 
 /** Reviews the branch against its base with a fresh, read-only agent. */
 export async function reviewChanges(options: {
@@ -83,11 +76,10 @@ export async function reviewChanges(options: {
   round: number;
   log: EventLog;
   model: string;
-  /** What the run may still spend; the review stays within it. */
   remainingBudgetUsd: number;
   llmProvider?: LlmProvider;
 }): Promise<ReviewResult> {
-  const provider = options.llmProvider ?? 'anthropic';
+  const provider = options.llmProvider ?? 'gemini';
   const env = process.env as Env;
   const attempts =
     provider === 'ollama' ? Math.min(3, ollamaPromptAttempts(env)) : 1;
@@ -130,35 +122,37 @@ async function reviewChangesOnce(options: {
     'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'
   > | null = null;
 
-  const kancode = createSdkMcpServer({
-    name: 'kancode',
-    version: '1.0.0',
-    tools: [
-      tool(
-        'submit_review',
-        'Submit the review result. Call exactly once, at the end.',
-        {
-          verdict: z.enum(['approved', 'changes_requested']),
-          summary: z
-            .string()
-            .describe(
-              '2–5 sentences: what the change does and your overall assessment.'
-            ),
-          findings: z.array(z.object(FindingSchema)),
+  const submit: LoopTool = {
+    spec: {
+      name: 'kancode__submit_review',
+      description: 'Submit the review result. Call exactly once, at the end.',
+      parameters: {
+        type: 'object',
+        properties: {
+          verdict: { type: 'string', enum: ['approved', 'changes_requested'] },
+          summary: { type: 'string' },
+          findings: { type: 'array', items: { type: 'object' } },
         },
-        async args => {
-          submitted = {
-            verdict: args.verdict,
-            summary: args.summary,
-            findings: args.findings,
-          };
-          return {
-            content: [{ type: 'text', text: 'Review recorded. You are done.' }],
-          };
-        }
-      ),
-    ],
-  });
+        required: ['verdict', 'summary', 'findings'],
+      },
+    },
+    run: async args => {
+      submitted = {
+        verdict:
+          args.verdict === 'changes_requested'
+            ? 'changes_requested'
+            : 'approved',
+        summary: String(args.summary ?? ''),
+        findings: Array.isArray(args.findings)
+          ? args.findings.flatMap(item => {
+              const finding = asFinding(item);
+              return finding ? [finding] : [];
+            })
+          : [],
+      };
+      return 'Review recorded. You are done.';
+    },
+  };
 
   const prompt = [
     `# Ticket under review: ${options.ticket.title}`,
@@ -171,76 +165,31 @@ async function reviewChangesOnce(options: {
     .filter(Boolean)
     .join('\n\n');
 
-  const result: ReviewResult = {
-    verdict: 'approved',
-    summary: '',
-    findings: [],
-    costUsd: 0,
-    turns: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-  };
-
-  const stream = query({
+  const loop = await runAgentLoop({
+    cwd: options.cwd,
     prompt,
-    options: {
-      cwd: options.cwd,
-      model: options.model,
-      effort: agentSdkEffort(options.llmProvider, 'review', process.env as Env),
-      permissionMode: 'bypassPermissions',
-      allowDangerouslySkipPermissions: true,
-      maxTurns: 80,
-      maxBudgetUsd: Math.min(MAX_BUDGET_USD, options.remainingBudgetUsd),
-      settingSources: ['project'],
-      systemPrompt: {
-        type: 'preset',
-        preset: 'claude_code',
-        append: reviewerRules(options.llmProvider),
-      },
-      mcpServers: { kancode },
-      abortController: runAbort,
-      disallowedTools: ['Edit', 'Write', 'NotebookEdit', 'AskUserQuestion'],
-      ...(options.llmProvider === 'ollama'
-        ? {
-            includePartialMessages: true,
-            hooks: { PreToolUse: [blockImageReads] },
-          }
-        : {}),
+    system: reviewerRules(options.llmProvider),
+    model: options.model,
+    provider: options.llmProvider,
+    maxTurns: 80,
+    extraTools: [submit],
+    allowWrite: false,
+    allowBash: true,
+    onTool: (name, args) => {
+      const detail =
+        typeof args.command === 'string'
+          ? args.command
+          : typeof args.file_path === 'string'
+            ? args.file_path
+            : '';
+      log.add(
+        'tool',
+        `katselmointi › ${name.replace(/^kancode__/, '')}${detail ? `: ${detail.slice(0, 200)}` : ''}`
+      );
     },
   });
 
-  for await (const message of stream) {
-    if (message.type === 'assistant' && message.parent_tool_use_id === null) {
-      for (const block of message.message.content) {
-        if (block.type === 'tool_use') {
-          const input = block.input as Record<string, unknown>;
-          const detail =
-            typeof input.command === 'string'
-              ? input.command
-              : typeof input.file_path === 'string'
-                ? input.file_path
-                : '';
-          log.add(
-            'tool',
-            `katselmointi › ${block.name.replace(/^mcp__kancode__/, '')}${detail ? `: ${detail.slice(0, 200)}` : ''}`
-          );
-        }
-      }
-    } else if (message.type === 'result') {
-      result.costUsd = message.total_cost_usd;
-      result.turns = message.num_turns;
-      const tokens = totalsFromModelUsage(message.modelUsage);
-      result.inputTokens = tokens.inputTokens;
-      result.outputTokens = tokens.outputTokens;
-      if (message.subtype !== 'success') {
-        const errText = formatAgentErrors(
-          'errors' in message ? message.errors : undefined
-        );
-        throw new Error(errText || message.subtype);
-      }
-    }
-  }
-
+  if (loop.isError) throw new Error(loop.text || 'Katselmointi epäonnistui.');
   const review = submitted as Omit<
     ReviewResult,
     'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'
@@ -248,12 +197,14 @@ async function reviewChangesOnce(options: {
   if (!review) {
     throw new Error('Katselmoija ei palauttanut tulosta.');
   }
-  // The verdict follows the findings, whatever the reviewer called it.
   const blocking = blockingFindings(review.findings).length > 0;
   return {
-    ...result,
+    verdict: blocking ? 'changes_requested' : 'approved',
     summary: review.summary,
     findings: review.findings,
-    verdict: blocking ? 'changes_requested' : 'approved',
+    costUsd: loop.costUsd,
+    turns: loop.turns,
+    inputTokens: loop.inputTokens,
+    outputTokens: loop.outputTokens,
   };
 }

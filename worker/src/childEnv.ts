@@ -20,8 +20,8 @@ const DENIED = new Set([
 /** Anything that looks like a secret, whatever its name. */
 const SECRET_PATTERN = /PRIVATE_KEY|SECRET|PASSWORD|CREDENTIALS|^VAPID_/i;
 
-/** Model credentials the agent session itself needs. */
-const ALLOWED_SECRETS = new Set(['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']);
+/** Model credentials the agent session itself needs. Vertex uses ADC. */
+const ALLOWED_SECRETS = new Set<string>();
 
 /** `env` without the runner's secrets. Pure. */
 export function agentEnv(

@@ -104,7 +104,7 @@ export function parsePairs(text: string): Record<string, string> {
   return pairs;
 }
 
-/** The Agent SDK's server config for a spec (its McpServerConfig). Pure. */
+/** The coding agent's MCP server config for a spec. Pure. */
 export function agentServerConfig(server: McpServerSpec) {
   if (server.type === 'stdio') {
     return {

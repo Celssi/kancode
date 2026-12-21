@@ -44,7 +44,7 @@ const appleSplashScreens = [
 
 export const metadata: Metadata = {
   title: 'Kancode',
-  description: 'Tiketistä mergeen Claude-agenteilla',
+  description: 'Tiketistä mergeen Gemini-agenteilla',
   applicationName: 'Kancode',
   manifest: '/manifest.json',
   other: {

@@ -4,7 +4,7 @@ import { Button, HStack, NativeSelect } from '@chakra-ui/react';
 import { LuUndo2 } from 'react-icons/lu';
 import type { Priority } from '@shared/types';
 
-/** Priority picker and, after a Claude refine, a button to undo it. */
+/** Priority picker and, after a Gemini refine, a button to undo it. */
 export function DraftOptions({
   priority,
   onPriority,

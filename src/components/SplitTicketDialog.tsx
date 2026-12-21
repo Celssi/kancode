@@ -114,7 +114,7 @@ export function SplitTicketDialog({
 }: {
   ticket: Ticket;
   open: boolean;
-  /** Null while Claude is still proposing. */
+  /** Null while Gemini is still proposing. */
   drafts: TicketDraft[] | null;
   onClose: () => void;
 }) {

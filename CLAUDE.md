@@ -1,6 +1,6 @@
 # Kancode
 
-AI SDLC kanban: tickets on a board are implemented end to end by Claude agents (Agent SDK) in connected GitHub repos.
+AI SDLC kanban: tickets on a board are implemented end to end by Gemini agents in connected GitHub repos.
 
 - Web app: Next.js 16 (App Router, `output: 'standalone'`), React 19, Chakra UI 3, Firebase Auth + Firestore (project `kancode-celssi`). UI text is Finnish. Mobile first; it is a PWA (`public/sw.js`, `public/manifest.json`).
 - `shared/`: data model and workflow logic used by both the web app (`@shared/*`) and the runner (relative `.ts` imports). Erasable TypeScript only – the runner runs `.ts` directly with Node 24.

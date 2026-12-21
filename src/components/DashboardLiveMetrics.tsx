@@ -11,7 +11,7 @@ function liveIntro(
   staleSync: boolean
 ): string {
   const base = ollama
-    ? 'Paikallinen Ollama ei välitä token-määriä Agent SDK:lle. Näet agenttivuorot ja lokin; tok/s toimii parhaiten pilvi-Claudella.'
+    ? 'Paikallinen Ollama ei aina välitä token-määriä. Näet agenttivuorot ja lokin; tok/s toimii parhaiten pilvi-Geminillä.'
     : 'Runner työntää metriikat Firestoreen noin minuutin välein. Tokenit päivittyvät myös streamin aikana.';
   const sync =
     age != null

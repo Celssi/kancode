@@ -4,9 +4,9 @@ import { agentLimits } from './limits.ts';
 
 test('agentLimits falls back from project to environment to defaults', () => {
   const base = agentLimits({}, {});
-  assert.equal(base.model, 'claude-opus-5-5');
-  assert.equal(base.reviewModel, 'claude-opus-5-5');
-  assert.equal(base.llm.provider, 'anthropic');
+  assert.equal(base.model, 'gemini-4-argon');
+  assert.equal(base.reviewModel, 'gemini-4-argon');
+  assert.equal(base.llm.provider, 'gemini');
   assert.equal(base.runBudgetUsd, 20);
   assert.equal(base.maxTurns, 250);
 
@@ -14,7 +14,7 @@ test('agentLimits falls back from project to environment to defaults', () => {
     {},
     {
       KANCODE_RUNNER_EXECUTOR: 'local',
-      CLAUDE_MODEL: 'env-model',
+      OLLAMA_MODEL: 'env-model',
       MAX_RUN_BUDGET_USD: '8',
       MAX_RUN_TURNS: '90',
     }
@@ -26,10 +26,10 @@ test('agentLimits falls back from project to environment to defaults', () => {
 
   const fromProject = agentLimits(
     { maxRunBudgetUsd: 3, maxTurns: 40 },
-    { CLAUDE_REVIEW_MODEL: 'reviewer' },
-    { cloudModel: 'claude-sonnet-5-5' }
+    { GEMINI_REVIEW_MODEL: 'reviewer' },
+    { cloudModel: 'gemini-3.8-flash' }
   );
-  assert.equal(fromProject.model, 'claude-sonnet-5-5');
+  assert.equal(fromProject.model, 'gemini-3.8-flash');
   assert.equal(fromProject.reviewModel, 'reviewer');
   assert.equal(fromProject.runBudgetUsd, 3);
   assert.equal(fromProject.maxTurns, 40);
@@ -47,7 +47,7 @@ test('agentLimits ignores zero, negative and broken numbers', () => {
 test('local runner uses the local model setting', () => {
   const limits = agentLimits(
     {},
-    { KANCODE_RUNNER_EXECUTOR: 'local', CLAUDE_MODEL: 'env' },
+    { KANCODE_RUNNER_EXECUTOR: 'local', OLLAMA_MODEL: 'env' },
     { localModel: 'qwen:latest' }
   );
   assert.equal(limits.llm.provider, 'ollama');

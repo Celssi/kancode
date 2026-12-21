@@ -54,16 +54,21 @@ secret() {
 for name in KANCODE_FIREBASE_API_KEY KANCODE_FIREBASE_AUTH_DOMAIN \
   KANCODE_FIREBASE_PROJECT_ID KANCODE_FIREBASE_STORAGE_BUCKET \
   KANCODE_FIREBASE_MESSAGING_SENDER_ID KANCODE_FIREBASE_APP_ID \
-  KANCODE_ALLOWED_EMAILS AUTO_DM_ANTHROPIC_API_KEY KANCODE_GITHUB_APP_ID \
+  KANCODE_ALLOWED_EMAILS KANCODE_GITHUB_APP_ID \
   KANCODE_GITHUB_APP_PRIVATE_KEY KANCODE_GITHUB_APP_SLUG \
   KANCODE_GITHUB_WEBHOOK_SECRET KANCODE_VAPID_PUBLIC_KEY \
   KANCODE_VAPID_PRIVATE_KEY; do
   secret "$name" "$WEB"
 done
 # The runner has no GitHub App key: it gets scoped tokens from the web app.
-for name in AUTO_DM_ANTHROPIC_API_KEY KANCODE_VAPID_PUBLIC_KEY \
-  KANCODE_VAPID_PRIVATE_KEY; do
+for name in KANCODE_VAPID_PUBLIC_KEY KANCODE_VAPID_PRIVATE_KEY; do
   secret "$name" "$RUNNER"
+done
+# Vertex Gemini uses the service account, not an API key.
+for sa in "$WEB" "$RUNNER"; do
+  gcloud projects add-iam-policy-binding "$PROJECT" \
+    --member "serviceAccount:$sa" --role roles/aiplatform.user \
+    --condition None --quiet >/dev/null
 done
 for name in KANCODE_GITHUB_APP_ID KANCODE_GITHUB_APP_PRIVATE_KEY; do
   gcloud secrets remove-iam-policy-binding "$name" --project "$PROJECT" \

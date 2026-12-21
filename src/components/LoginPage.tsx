@@ -74,7 +74,7 @@ export default function LoginPage({ denied }: { denied?: boolean }) {
             <Heading as="h1" size="2xl" mb={2}>
               Kancode
             </Heading>
-            <Text color="fg.muted">Tiketistä mergeen Claude-agenteilla</Text>
+            <Text color="fg.muted">Tiketistä mergeen Gemini-agenteilla</Text>
           </Box>
           {error && <Alert status="error" title={error} borderRadius="xl" />}
           <Button

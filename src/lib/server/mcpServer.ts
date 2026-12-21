@@ -13,7 +13,7 @@ import {
   type TicketComment,
 } from '@shared/types';
 import { isValidRepoName, MAX_REFERENCE_REPOS } from '@shared/referenceRepos';
-import { refineTicket, splitTicket } from '@/lib/server/claude';
+import { refineTicket, splitTicket } from '@/lib/server/gemini';
 import {
   formatDraft,
   formatDrafts,

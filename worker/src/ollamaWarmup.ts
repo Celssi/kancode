@@ -38,7 +38,7 @@ export function loadedContextLength(ps: unknown, model: string): number | null {
 
 /**
  * Keeps the local model loaded between runs and warns once when its context
- * window is too small for the Claude Code prompt. Never throws: a server
+ * window is too small for the agent prompt. Never throws: a server
  * without these endpoints (llama-server) is simply skipped.
  */
 export function createOllamaWarmer(env: Env) {
@@ -47,7 +47,7 @@ export function createOllamaWarmer(env: Env) {
   return async function warm(settings?: LlmSettings | null): Promise<void> {
     if (unsupported || deploymentLlmProvider(env) !== 'ollama') return;
     const llm = resolveLlmConfig(env, settings);
-    const base = (llm.anthropicBaseUrl ?? '').replace(/\/+$/, '');
+    const base = (llm.ollamaBaseUrl ?? '').replace(/\/+$/, '');
     if (!base) return;
     try {
       const generate = await fetch(`${base}/api/generate`, {
@@ -72,7 +72,7 @@ export function createOllamaWarmer(env: Env) {
       if (length !== null && length < MIN_OLLAMA_CONTEXT) {
         warnedContext = true;
         console.error(
-          `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla. Claude Code -kehote ja työkalut tarvitsevat vähintään ${MIN_OLLAMA_CONTEXT}; aseta OLLAMA_CONTEXT_LENGTH tai num_ctx Modelfileen.`
+          `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla. Agentin kehote ja työkalut tarvitsevat vähintään ${MIN_OLLAMA_CONTEXT}; aseta OLLAMA_CONTEXT_LENGTH tai num_ctx Modelfileen.`
         );
       } else if (length !== null && length < ollamaContextWindow(env)) {
         warnedContext = true;

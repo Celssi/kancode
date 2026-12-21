@@ -1,7 +1,7 @@
 import type { LlmProvider } from './types.ts';
 import type { Env } from './llm.ts';
 
-/** Claude Agent SDK effort; Qwen/Ollama templates may only accept `xhigh`. */
+/** Local agent effort; Qwen/Ollama templates may only accept `xhigh`. */
 export type SdkEffort = 'low' | 'medium' | 'high' | 'xhigh';
 
 const DEFAULT_PROMPT_ATTEMPTS = 8;
@@ -89,16 +89,16 @@ export function ollamaKeepAlive(env: Env): string {
   return env.KANCODE_OLLAMA_KEEP_ALIVE?.trim() || '-1';
 }
 
-/** Below this context window the Claude Code prompt and tools barely fit. */
+/** Below this context window the agent prompt and tools barely fit. */
 export const MIN_OLLAMA_CONTEXT = 32_768;
 
 const DEFAULT_OLLAMA_CONTEXT_WINDOW = 65_536;
 
 /**
  * The local model's context window (KANCODE_OLLAMA_CONTEXT_WINDOW, default
- * 64k). It must match Ollama's num_ctx: Claude Code does not know a local
- * model's window and would let the conversation fill it, and llama-server
- * then cuts the reply off mid tool call ("unexpected end of JSON input"). Pure.
+ * 64k). It must match Ollama's num_ctx: a conversation that fills the window
+ * makes llama-server cut the reply off mid tool call
+ * ("unexpected end of JSON input"). Pure.
  */
 export function ollamaContextWindow(env: Env): number {
   const raw = env.KANCODE_OLLAMA_CONTEXT_WINDOW?.trim();

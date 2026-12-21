@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
+import type { McpServerConfig } from './mcpConfig.ts';
 import { errorMessage } from '../../shared/errors.ts';
 import { docOf } from '../../shared/firestore.ts';
 import { addComment, loadTicket, transitionTicket } from '../../shared/flow.ts';

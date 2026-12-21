@@ -79,7 +79,7 @@ test('McpServerList rejects reserved and repeated names', () => {
   );
 });
 
-test('agentServerConfig maps to the Agent SDK shape', () => {
+test('agentServerConfig maps to the coding agent shape', () => {
   assert.deepEqual(agentServerConfig(http), {
     type: 'http',
     url: 'https://mcp.example.com/mcp',

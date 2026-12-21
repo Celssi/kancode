@@ -19,18 +19,14 @@ test('agentEnv drops runner secrets', () => {
   assert.deepEqual(env, { PATH: '/usr/bin', HOME: '/home/node' });
 });
 
-test('agentEnv keeps the model credentials and settings', () => {
+test('agentEnv keeps the model settings', () => {
   const env = agentEnv({
-    ANTHROPIC_API_KEY: 'sk',
-    ANTHROPIC_AUTH_TOKEN: 'ollama',
-    ANTHROPIC_BASE_URL: 'http://localhost:11434',
-    CLAUDE_CODE_MAX_OUTPUT_TOKENS: '8000',
+    OLLAMA_BASE_URL: 'http://localhost:11434',
+    GEMINI_MODEL: 'gemini-4-argon',
     UNSET: undefined,
   });
   assert.deepEqual(env, {
-    ANTHROPIC_API_KEY: 'sk',
-    ANTHROPIC_AUTH_TOKEN: 'ollama',
-    ANTHROPIC_BASE_URL: 'http://localhost:11434',
-    CLAUDE_CODE_MAX_OUTPUT_TOKENS: '8000',
+    OLLAMA_BASE_URL: 'http://localhost:11434',
+    GEMINI_MODEL: 'gemini-4-argon',
   });
 });

@@ -1,5 +1,5 @@
 import {
-  DEFAULT_ANTHROPIC_MODEL,
+  DEFAULT_GEMINI_MODEL,
   deploymentLlmProvider,
   deploymentRunnerExecutor,
   maxConcurrentRuns,
@@ -25,13 +25,16 @@ export function deploymentSummary(env: Env = process.env) {
   return {
     runnerExecutor: deploymentRunnerExecutor(env),
     llmProvider: deploymentLlmProvider(env),
-    defaultModel: env.CLAUDE_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL,
+    defaultModel:
+      env.OLLAMA_MODEL?.trim() ||
+      env.GEMINI_MODEL?.trim() ||
+      DEFAULT_GEMINI_MODEL,
     maxConcurrentRuns: maxConcurrentRuns(env),
   };
 }
 
 function envOllamaBase(env: Env): string {
-  const raw = env.ANTHROPIC_BASE_URL?.trim();
+  const raw = env.OLLAMA_BASE_URL?.trim() || env.ANTHROPIC_BASE_URL?.trim();
   if (raw) return raw.replace(/\/$/, '');
   return 'http://127.0.0.1:11434';
 }

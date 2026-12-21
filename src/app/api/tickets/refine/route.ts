@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { HttpError } from '@shared/errors';
 import { adminDb } from '@/lib/server/admin';
-import { refineTicket } from '@/lib/server/claude';
+import { refineTicket } from '@/lib/server/gemini';
 import { route } from '@/lib/server/route';
 
 const Body = z.object({

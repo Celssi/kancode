@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { reviewerRules } from './review.ts';
 
 test('the reviewer treats weakened or skipped tests as a blocker', () => {
-  const rules = reviewerRules('anthropic');
+  const rules = reviewerRules('gemini');
   assert.match(rules, /weakened, deleted or skipped/);
   assert.match(rules, /\.skip/);
   assert.match(rules, /xdescribe/);

@@ -1,31 +1,17 @@
 import {
-  createSdkMcpServer,
-  query,
-  tool,
-  type HookCallbackMatcher,
-  type McpServerConfig,
-} from '@anthropic-ai/claude-agent-sdk';
-import { z } from 'zod';
-import {
   RISK_LEVELS,
   type RiskAssessment,
   type RunPhase,
   type TicketDraft,
 } from '../../shared/types.ts';
-import { errorMessage } from '../../shared/errors.ts';
-import { agentSdkEffort } from '../../shared/ollamaTuning.ts';
-import type { Env } from '../../shared/llm.ts';
 import type { LlmProvider } from '../../shared/types.ts';
-import {
-  tokensFromApiUsage,
-  totalsFromModelUsage,
-  usageFromStreamEvent,
-} from '../../shared/tokenUsage.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 import type { EventLog } from './events.ts';
-import { runAbort } from './ownership.ts';
-import { agentEnv } from './childEnv.ts';
-import { formatAgentErrors, isImagePath } from './llmRetry.ts';
+import type { McpServerConfig } from './mcpConfig.ts';
+import { runAgentLoop, type LoopTool } from './agentLoop.ts';
+import { isImagePath } from './llmRetry.ts';
+
+export type { McpServerConfig } from './mcpConfig.ts';
 
 export const AGENT_RULES = `You are running inside Kancode, an autonomous software delivery pipeline. You are implementing one kanban ticket in a fresh clone of the repository, on a dedicated branch, with no human watching in real time.
 
@@ -44,23 +30,8 @@ When you finish, your final message becomes the pull request description: write 
  * Local text-only models answer an image with a 500 and the conversation stays
  * broken, so Read on an image file is refused before it reaches the model.
  */
-export const blockImageReads: HookCallbackMatcher = {
+export const blockImageReads = {
   matcher: 'Read',
-  hooks: [
-    async input => {
-      if (input.hook_event_name !== 'PreToolUse') return {};
-      const path = (input.tool_input as { file_path?: unknown }).file_path;
-      if (typeof path !== 'string' || !isImagePath(path)) return {};
-      return {
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason:
-            'This local model cannot view images. Do not open image files; use the code, file names and text instead.',
-        },
-      };
-    },
-  ],
 };
 
 /**
@@ -104,10 +75,128 @@ function describeTool(name: string, input: Record<string, unknown>): string {
     pick('url') ||
     pick('question') ||
     '';
-  return `${name.replace(/^mcp__kancode__/, '')}${detail ? `: ${detail.slice(0, 300)}` : ''}`;
+  return `${name.replace(/^kancode__/, '')}${detail ? `: ${detail.slice(0, 300)}` : ''}`;
 }
 
-/** Runs one Agent SDK query in the repository and streams it to the log. */
+function kancodeTools(state: {
+  question: { value: string | null };
+  risk: { value: RiskAssessment | null };
+  splitParts: { value: TicketDraft[] | null };
+  log: EventLog;
+  assess?: boolean;
+}): LoopTool[] {
+  const tools: LoopTool[] = [
+    {
+      spec: {
+        name: 'kancode__ask_user',
+        description:
+          'Ask the ticket owner a blocking question. The run pauses until they answer; stop working after calling this.',
+        parameters: {
+          type: 'object',
+          properties: {
+            question: {
+              type: 'string',
+              description:
+                'One concise question, in the language of the ticket.',
+            },
+          },
+          required: ['question'],
+        },
+      },
+      run: async args => {
+        state.question.value = String(args.question ?? '');
+        return 'Question sent to the user. Stop now and end your turn with a one-line note; the run resumes when they answer.';
+      },
+    },
+    {
+      spec: {
+        name: 'kancode__report_progress',
+        description:
+          'Report which phase you are in so the user sees progress on the kanban board.',
+        parameters: {
+          type: 'object',
+          properties: {
+            phase: {
+              type: 'string',
+              enum: ['planning', 'implementing', 'verifying'],
+            },
+            note: { type: 'string' },
+          },
+          required: ['phase', 'note'],
+        },
+      },
+      run: async args => {
+        await state.log.progress(
+          String(args.phase) as RunPhase,
+          String(args.note ?? '')
+        );
+        return 'ok';
+      },
+    },
+  ];
+
+  if (state.assess) {
+    tools.push({
+      spec: {
+        name: 'kancode__submit_risk',
+        description:
+          'Submit the risk assessment and implementation plan. Call exactly once, then stop.',
+        parameters: {
+          type: 'object',
+          properties: {
+            level: { type: 'string', enum: [...RISK_LEVELS] },
+            summary: { type: 'string' },
+            factors: { type: 'array', items: { type: 'string' } },
+            plan: { type: 'string' },
+            parts: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  priority: { type: 'string', enum: ['low', 'normal', 'high'] },
+                },
+              },
+            },
+          },
+          required: ['level', 'summary', 'factors', 'plan'],
+        },
+      },
+      run: async args => {
+        const level = RISK_LEVELS.includes(
+          args.level as (typeof RISK_LEVELS)[number]
+        )
+          ? (args.level as RiskAssessment['level'])
+          : 'medium';
+        state.risk.value = {
+          level,
+          summary: String(args.summary ?? ''),
+          factors: Array.isArray(args.factors)
+            ? args.factors.map(item => String(item))
+            : [],
+          plan: String(args.plan ?? ''),
+        };
+        if (Array.isArray(args.parts) && args.parts.length >= 2) {
+          state.splitParts.value = args.parts.slice(0, 8).map(part => {
+            const row = part as Record<string, unknown>;
+            const priority = row.priority;
+            return {
+              title: String(row.title ?? '').slice(0, 300),
+              description: String(row.description ?? '').slice(0, 20000),
+              priority:
+                priority === 'low' || priority === 'high' ? priority : 'normal',
+            };
+          });
+        }
+        return 'Assessment recorded. Stop now.';
+      },
+    });
+  }
+  return tools;
+}
+
+/** Runs one coding-agent conversation in the repository and streams it to the log. */
 export async function runAgent(options: {
   cwd: string;
   prompt: string;
@@ -115,251 +204,70 @@ export async function runAgent(options: {
   log: EventLog;
   resume?: string | null;
   model: string;
-  /** What this conversation may still spend. */
   maxBudgetUsd: number;
   maxTurns: number;
-  /** Assess the risk only: no file edits, and a submit_risk tool. */
   assess?: boolean;
-  /** The project's own MCP servers, by name. */
   mcpServers?: Record<string, McpServerConfig>;
-  /** Streamed token/cost snapshots for the dashboard between result messages. */
   onLiveMetrics?: (metrics: InFlightMetrics) => void;
   llmProvider?: LlmProvider;
 }): Promise<AgentOutcome> {
   const { log } = options;
-  let question: string | null = null;
-  let risk: RiskAssessment | null = null;
-  let splitParts: TicketDraft[] | null = null;
-
-  const assessTools = options.assess
-    ? [
-        tool(
-          'submit_risk',
-          'Submit the risk assessment and implementation plan. Call exactly once, then stop.',
-          {
-            level: z.enum(RISK_LEVELS),
-            summary: z.string().describe('Two sentences on the risk.'),
-            factors: z
-              .array(z.string())
-              .describe('What decided the level, one point each.'),
-            plan: z.string().describe('The implementation plan, markdown.'),
-            parts: z
-              .array(
-                z.object({
-                  title: z.string().min(1).max(300),
-                  description: z.string().max(20000),
-                  priority: z.enum(['low', 'normal', 'high']),
-                })
-              )
-              .min(2)
-              .max(8)
-              .optional()
-              .describe(
-                'Optional ordered split into 2–8 parts when one run is too large or scopes are independent. Omit when a single run is enough.'
-              ),
-          },
-          async args => {
-            const { parts, ...assessment } = args;
-            risk = assessment;
-            if (parts?.length) splitParts = parts;
-            return {
-              content: [
-                { type: 'text', text: 'Assessment recorded. Stop now.' },
-              ],
-            };
-          }
-        ),
-      ]
-    : [];
-
-  const kancode = createSdkMcpServer({
-    name: 'kancode',
-    version: '1.0.0',
-    tools: [
-      tool(
-        'ask_user',
-        'Ask the ticket owner a blocking question. The run pauses until they answer; stop working after calling this.',
-        {
-          question: z
-            .string()
-            .describe('One concise question, in the language of the ticket.'),
-        },
-        async args => {
-          question = args.question;
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Question sent to the user. Stop now and end your turn with a one-line note; the run resumes when they answer.',
-              },
-            ],
-          };
-        }
-      ),
-      tool(
-        'report_progress',
-        'Report which phase you are in so the user sees progress on the kanban board.',
-        {
-          phase: z.enum(['planning', 'implementing', 'verifying']),
-          note: z
-            .string()
-            .describe('One short sentence about what you are doing.'),
-        },
-        async args => {
-          await log.progress(args.phase as RunPhase, args.note);
-          return { content: [{ type: 'text', text: 'ok' }] };
-        }
-      ),
-      ...assessTools,
-    ],
-  });
-
-  const outcome: AgentOutcome = {
-    summary: '',
-    question: null,
-    costUsd: 0,
-    turns: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    sessionId: null,
-    isError: false,
-    risk: null,
-    splitParts: null,
+  const state = {
+    question: { value: null as string | null },
+    risk: { value: null as RiskAssessment | null },
+    splitParts: { value: null as TicketDraft[] | null },
+    log,
+    assess: options.assess,
   };
-
-  let mainAssistantFrames = 0;
-  let streamInputTokens = 0;
-  let streamOutputTokens = 0;
-  const captureStreamUsage = options.llmProvider === 'ollama';
-  const provider = options.llmProvider ?? 'anthropic';
-  const effort = agentSdkEffort(
-    provider,
-    options.assess ? 'assess' : 'implement',
-    process.env as Env
-  );
-
-  const stream = query({
+  const provider = options.llmProvider ?? 'gemini';
+  const result = await runAgentLoop({
+    cwd: options.cwd,
     prompt: options.prompt,
-    options: {
-      cwd: options.cwd,
-      model: options.model,
-      effort,
-      permissionMode: 'bypassPermissions',
-      allowDangerouslySkipPermissions: true,
-      // The agent runs untrusted input with every tool allowed.
-      env: agentEnv(process.env),
-      maxTurns: options.maxTurns,
-      maxBudgetUsd: options.maxBudgetUsd,
-      settingSources: ['project'],
-      systemPrompt: {
-        type: 'preset',
-        preset: 'claude_code',
-        append: agentRules(provider, options.appendRules),
-      },
-      mcpServers: { ...options.mcpServers, kancode },
-      disallowedTools: options.assess
-        ? ['AskUserQuestion', 'Edit', 'Write', 'NotebookEdit', 'Bash']
-        : ['AskUserQuestion'],
-      ...(provider === 'ollama'
-        ? { hooks: { PreToolUse: [blockImageReads] } }
-        : {}),
-      ...(options.resume ? { resume: options.resume } : {}),
-      abortController: runAbort,
-      ...(captureStreamUsage ? { includePartialMessages: true } : {}),
+    system: agentRules(provider, options.appendRules),
+    model: options.model,
+    provider,
+    maxTurns: options.maxTurns,
+    resume: options.resume,
+    extraTools: kancodeTools(state),
+    mcpServers: options.mcpServers,
+    allowWrite: !options.assess,
+    allowBash: !options.assess,
+    onText: text => log.add('text', text),
+    onTool: (name, args) => {
+      if (
+        name === 'Read' &&
+        typeof args.file_path === 'string' &&
+        isImagePath(args.file_path) &&
+        provider === 'ollama'
+      ) {
+        log.add('tool', 'Read: image skipped');
+        return;
+      }
+      log.add('tool', describeTool(name, args));
     },
   });
-
-  // The SDK throws "Claude Code returned an error result" when llama-server
-  // rejects a tool call, after the session id is already known. Returning
-  // that as an outcome lets the run retry the same conversation instead of
-  // failing the ticket.
-  try {
-    for await (const message of stream) {
-      if (message.type === 'system' && message.subtype === 'init') {
-        outcome.sessionId = message.session_id;
-      } else if (
-        message.type === 'assistant' &&
-        message.parent_tool_use_id === null
-      ) {
-        mainAssistantFrames += 1;
-        for (const block of message.message.content) {
-          if (block.type === 'text') log.add('text', block.text);
-          if (block.type === 'tool_use') {
-            log.add(
-              'tool',
-              describeTool(block.name, block.input as Record<string, unknown>)
-            );
-          }
-        }
-        const streamUsage = tokensFromApiUsage(message.message.usage);
-        if (streamUsage.inputTokens)
-          streamInputTokens = streamUsage.inputTokens;
-        if (streamUsage.outputTokens) {
-          streamOutputTokens = streamUsage.outputTokens;
-        }
-        options.onLiveMetrics?.({
-          turns: mainAssistantFrames,
-          inputTokens: streamInputTokens || streamUsage.inputTokens,
-          outputTokens: streamOutputTokens || streamUsage.outputTokens,
-        });
-      } else if (message.type === 'stream_event' && captureStreamUsage) {
-        const slice = usageFromStreamEvent(message.event);
-        if (message.event.type === 'message_start' && slice.inputTokens) {
-          streamInputTokens = slice.inputTokens;
-        }
-        if (slice.outputTokens) {
-          streamOutputTokens = slice.outputTokens;
-        }
-        if (slice.inputTokens || slice.outputTokens) {
-          options.onLiveMetrics?.({
-            turns: mainAssistantFrames,
-            inputTokens: streamInputTokens,
-            outputTokens: streamOutputTokens,
-          });
-        }
-      } else if (message.type === 'result') {
-        outcome.costUsd = message.total_cost_usd;
-        outcome.turns = message.num_turns;
-        const tokens = totalsFromModelUsage(message.modelUsage);
-        outcome.inputTokens = tokens.inputTokens;
-        outcome.outputTokens = tokens.outputTokens;
-        options.onLiveMetrics?.({
-          inputTokens: tokens.inputTokens,
-          outputTokens: tokens.outputTokens,
-          turns: message.num_turns,
-          costUsd: message.total_cost_usd,
-        });
-        const errText = formatAgentErrors(
-          'errors' in message ? message.errors : undefined
-        );
-        if (message.subtype === 'success') {
-          outcome.summary = message.result;
-          outcome.isError = Boolean(message.is_error);
-          if (outcome.isError && !outcome.summary) outcome.summary = errText;
-        } else {
-          outcome.isError = true;
-          outcome.summary = errText || message.subtype;
-        }
-        log.add(
-          outcome.isError ? 'error' : 'result',
-          outcome.isError
-            ? (outcome.summary || `Agentti pysähtyi: ${message.subtype}`).slice(
-                0,
-                500
-              )
-            : 'Agentti valmis.'
-        );
-      }
-    }
-  } catch (error) {
-    const detail = errorMessage(error);
-    const logged = outcome.isError;
-    outcome.isError = true;
-    if (!outcome.summary) outcome.summary = detail;
-    if (!logged) log.add('error', (outcome.summary || detail).slice(0, 500));
-  }
-  outcome.question = question;
-  outcome.risk = risk;
-  outcome.splitParts = splitParts;
-  return outcome;
+  options.onLiveMetrics?.({
+    turns: result.turns,
+    inputTokens: result.inputTokens,
+    outputTokens: result.outputTokens,
+    costUsd: result.costUsd,
+  });
+  log.add(
+    result.isError ? 'error' : 'result',
+    result.isError
+      ? (result.text || 'Agentti pysähtyi.').slice(0, 500)
+      : 'Agentti valmis.'
+  );
+  return {
+    summary: result.text,
+    question: state.question.value,
+    costUsd: result.costUsd,
+    turns: result.turns,
+    inputTokens: result.inputTokens,
+    outputTokens: result.outputTokens,
+    sessionId: result.sessionId,
+    isError: result.isError,
+    risk: state.risk.value,
+    splitParts: state.splitParts.value,
+  };
 }
