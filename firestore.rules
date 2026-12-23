@@ -56,9 +56,9 @@ service cloud.firestore {
         && request.resource.data.ciState == 'none'
         && request.resource.data.attempts == 0
         && request.resource.data.currentRunId == null;
-      // Run bookkeeping belongs to the server and the runner.
+      // Status changes and run bookkeeping belong to the server and the runner.
       allow update: if signedIn() && !request.resource.data.diff(resource.data)
-        .affectedKeys().hasAny(['currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk', 'testGateHold', 'blockedBy', 'splitFromTicketId', 'splitIntoTicketIds', 'splitSharedBranch', 'deploy', 'runnerTarget', 'localRunnerId']);
+        .affectedKeys().hasAny(['status', 'currentRunId', 'attempts', 'prUrl', 'prNumber', 'branch', 'ciState', 'attachments', 'review', 'risk', 'testGateHold', 'blockedBy', 'splitFromTicketId', 'splitIntoTicketIds', 'splitSharedBranch', 'deploy', 'runnerTarget', 'localRunnerId']);
 
       // Comments are written by the server only (ticketActions.ts), so a
       // client cannot post as the agent or the system.
@@ -103,6 +103,11 @@ service cloud.firestore {
 
       match /events/{eventId} {
         allow read: if signedIn();
+      }
+
+      // Per-run GitHub token secret hash. Admin SDK only.
+      match /private/{docId} {
+        allow read, write: if false;
       }
     }
   }

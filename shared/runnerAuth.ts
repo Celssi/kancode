@@ -4,7 +4,7 @@ import { runStillActive, type Run } from './types.ts';
 
 /**
  * The runner holds no GitHub App key. Each execution gets a random secret
- * when it is dispatched (only its hash is stored on the run) and trades it
+ * when it is dispatched (only its hash is stored, in a server-only doc) and trades it
  * at the web app for installation tokens scoped to the run's repositories.
  * The agent can read the runner's environment, so the secret is worth no
  * more than the run's own repos, and only while the run is going.

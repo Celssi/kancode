@@ -339,7 +339,10 @@ export interface Run {
   runnerId?: string | null;
   /** The ticket chose the target: the toggle does not move this run. */
   targetFromTicket?: boolean;
-  /** sha256 of the execution's secret for GitHub tokens (`runnerAuth.ts`). */
+  /**
+   * Legacy field: new runs store the hash in `runs/{id}/private/auth`.
+   * Kept optional so in-flight runs from before the move still authenticate.
+   */
   runnerSecretHash?: string | null;
   startedAt: number;
   finishedAt: number | null;

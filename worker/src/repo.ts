@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { referenceDir } from '../../shared/referenceRepos.ts';
 import { errorMessage } from '../../shared/errors.ts';
-import type { Ticket } from '../../shared/types.ts';
+import type { Project, Ticket } from '../../shared/types.ts';
 import type { EventLog } from './events.ts';
+import { conflictContext } from './prompt.ts';
 import { must, sh } from './shell.ts';
 
 function shellQuote(value: string): string {
@@ -391,4 +392,21 @@ export class RepoSession {
       );
     }
   }
+}
+
+/** Merges the base branch for a conflict fix; returns the agent's context. */
+export async function mergeBaseBranch(
+  repo: RepoSession,
+  project: Project,
+  log: EventLog
+): Promise<string> {
+  await log.phase('setup', `Yhdistetään ${project.defaultBranch}`);
+  const conflicts = await repo.mergeBase(project.defaultBranch);
+  log.add(
+    'status',
+    conflicts.length
+      ? `Konflikteja ${conflicts.length} tiedostossa`
+      : 'Yhdistäminen onnistui ilman konflikteja'
+  );
+  return conflictContext(conflicts);
 }

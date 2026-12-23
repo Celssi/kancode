@@ -7,6 +7,7 @@ import { ModelSettingsDialog } from '@/components/ModelSettingsDialog';
 import { NewTicketDialog } from '@/components/NewTicketDialog';
 import { ProjectSettingsDialog } from '@/components/ProjectSettingsDialog';
 import { QueueDialog } from '@/components/QueueDialog';
+import { HelpDialog } from '@/components/HelpDialog';
 import { StatsDialog } from '@/components/StatsDialog';
 import { TicketDrawer } from '@/components/TicketDrawer';
 
@@ -24,6 +25,7 @@ export function HomePageDialogs({
   queue,
   tokens,
   models,
+  help,
   selectProject,
   openTicketById,
 }: {
@@ -42,6 +44,7 @@ export function HomePageDialogs({
   queue: DialogState;
   tokens: DialogState;
   models: DialogState;
+  help: DialogState;
   selectProject: (id: string) => void;
   openTicketById: (id: string | null) => void;
 }) {
@@ -109,6 +112,11 @@ export function HomePageDialogs({
           settings={appSettings}
         />
       ) : null}
+      <HelpDialog
+        key={`help:${help.key}`}
+        open={help.open}
+        onClose={help.hide}
+      />
       <ProjectSettingsDialog
         key={`settings:${settings.key}:${project?.id}`}
         project={project}

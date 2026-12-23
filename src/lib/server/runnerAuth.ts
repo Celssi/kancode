@@ -20,8 +20,14 @@ export async function authorizedRun(
 ): Promise<Run & { heartbeatAt?: number | null }> {
   const header = request.headers.get('authorization') ?? '';
   const secret = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  const snap = await adminDb().collection('runs').doc(runId).get();
-  const hash = snap.get('runnerSecretHash') as string | null | undefined;
+  const runRef = adminDb().collection('runs').doc(runId);
+  const [snap, authSnap] = await Promise.all([
+    runRef.get(),
+    runRef.collection('private').doc('auth').get(),
+  ]);
+  const hash =
+    (authSnap.get('hash') as string | null | undefined) ??
+    (snap.get('runnerSecretHash') as string | null | undefined);
   if (!snap.exists || !runnerSecretMatches(hash, secret)) {
     throw new HttpError(401, 'Unauthorized');
   }

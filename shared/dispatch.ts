@@ -165,9 +165,9 @@ export async function dispatchQueuedRuns(
         phase: 'starting',
         startedAt: Date.now(),
         heartbeatAt: Date.now(),
-        runnerSecretHash: hash,
         ...(me !== null ? { runnerId: me } : {}),
       });
+      tx.set(doc.ref.collection('private').doc('auth'), { hash });
       if (ticketSnap.exists) {
         tx.update(ticketRef, { status: 'in_progress', updatedAt: Date.now() });
       }

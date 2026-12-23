@@ -35,10 +35,23 @@ import {
 
 const NO_ITEMS: never[] = [];
 
+/** Client run view: the GitHub-token hash lives in a server-only subdocument. */
+function publicRun(id: string, data: DocumentData | undefined): Run {
+  const copy = data ? { ...data } : {};
+  delete copy.runnerSecretHash;
+  return { id, ...copy } as Run;
+}
+
 function useCollection<T>(
   q: Query<DocumentData> | null,
   key: string,
-  { keepPrevious = false }: { keepPrevious?: boolean } = {}
+  {
+    keepPrevious = false,
+    mapDoc,
+  }: {
+    keepPrevious?: boolean;
+    mapDoc?: (id: string, data: DocumentData) => T;
+  } = {}
 ) {
   // Results are tagged with their key, so a stale list from the previous
   // query is never shown while the new one loads, unless the caller says
@@ -53,7 +66,9 @@ function useCollection<T>(
       snap =>
         setResult({
           key,
-          items: snap.docs.map(d => ({ id: d.id, ...d.data() }) as T),
+          items: snap.docs.map(d =>
+            mapDoc ? mapDoc(d.id, d.data()) : ({ id: d.id, ...d.data() } as T)
+          ),
         }),
       error => {
         console.error(`Listening ${key} failed`, error);
@@ -110,8 +125,7 @@ export function useRun(runId: string | null | undefined): Run | null {
     if (!runId) return;
     return onSnapshot(
       doc(db, 'runs', runId),
-      snap =>
-        setRun(snap.exists() ? ({ id: snap.id, ...snap.data() } as Run) : null),
+      snap => setRun(snap.exists() ? publicRun(snap.id, snap.data()) : null),
       error => {
         console.error(`Listening run ${runId} failed`, error);
         setRun(null);
@@ -129,7 +143,8 @@ export function useRuns(ticketId: string, count = 10) {
       orderBy('startedAt', 'desc'),
       limit(count)
     ),
-    `runs:${ticketId}:${count}`
+    `runs:${ticketId}:${count}`,
+    { mapDoc: publicRun }
   );
 }
 
@@ -148,7 +163,7 @@ export function useRecentRuns(since: number | null) {
           orderBy('startedAt', 'desc')
         ),
     `recent-runs:${since}`,
-    { keepPrevious: true }
+    { keepPrevious: true, mapDoc: publicRun }
   );
 }
 
@@ -176,7 +191,8 @@ export function useActiveRuns() {
       where('status', 'in', ['queued', 'running']),
       orderBy('startedAt')
     ),
-    'active-runs'
+    'active-runs',
+    { mapDoc: (id, data) => publicRun(id, data) as ActiveRun }
   );
 }
 
@@ -318,7 +334,6 @@ export async function updateTicket(
       | 'title'
       | 'description'
       | 'priority'
-      | 'status'
       | 'order'
       | 'projectId'
       | 'referenceRepos'
