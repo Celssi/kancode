@@ -5,7 +5,7 @@ import { agentLimits } from './limits.ts';
 test('agentLimits falls back from project to environment to defaults', () => {
   const base = agentLimits({}, {});
   assert.equal(base.model, 'gemini-4-argon');
-  assert.equal(base.reviewModel, 'gemini-4-argon');
+  assert.equal(base.reviewModel, 'gemini-3.8-flash');
   assert.equal(base.llm.provider, 'gemini');
   assert.equal(base.runBudgetUsd, 20);
   assert.equal(base.maxTurns, 250);

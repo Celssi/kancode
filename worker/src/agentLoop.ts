@@ -5,6 +5,7 @@ import { resolveLlmConfig } from '../../shared/llm.ts';
 import { CODING_TOOLS, runCodingTool, type ToolSpec } from './codingTools.ts';
 import { loadMcpTools } from './mcpTools.ts';
 import type { McpServerConfig } from './mcpConfig.ts';
+import { billedOutputTokens, estimateCost, overBudget } from './cost.ts';
 import { runAbort } from './ownership.ts';
 
 export interface LoopTool {
@@ -28,15 +29,6 @@ interface SessionState {
 }
 
 const sessions = new Map<string, SessionState>();
-
-const INPUT_USD_PER_M = 2;
-const OUTPUT_USD_PER_M = 12;
-
-function estimateCost(inputTokens: number, outputTokens: number): number {
-  return (
-    (inputTokens * INPUT_USD_PER_M + outputTokens * OUTPUT_USD_PER_M) / 1e6
-  );
-}
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -73,6 +65,7 @@ async function runGeminiLoop(options: {
   prompt: string;
   tools: LoopTool[];
   maxTurns: number;
+  remainingBudgetUsd?: number;
   session: SessionState;
   onText?: (text: string) => void;
   onTool?: (name: string, args: Record<string, unknown>) => void;
@@ -107,7 +100,18 @@ async function runGeminiLoop(options: {
         turns,
         inputTokens,
         outputTokens,
-        costUsd: estimateCost(inputTokens, outputTokens),
+        costUsd: estimateCost(options.model, inputTokens, outputTokens),
+        isError: true,
+      };
+    }
+    const spent = estimateCost(options.model, inputTokens, outputTokens);
+    if (overBudget(options.remainingBudgetUsd, spent)) {
+      return {
+        text: text || 'Ajon budjetti tuli täyteen.',
+        turns,
+        inputTokens,
+        outputTokens,
+        costUsd: spent,
         isError: true,
       };
     }
@@ -125,7 +129,7 @@ async function runGeminiLoop(options: {
     });
     turns += 1;
     inputTokens += response.usageMetadata?.promptTokenCount ?? 0;
-    outputTokens += response.usageMetadata?.candidatesTokenCount ?? 0;
+    outputTokens += billedOutputTokens(response.usageMetadata ?? {});
     const content = response.candidates?.[0]?.content;
     if (content) options.session.gemini.push(content);
 
@@ -141,8 +145,20 @@ async function runGeminiLoop(options: {
         turns,
         inputTokens,
         outputTokens,
-        costUsd: estimateCost(inputTokens, outputTokens),
+        costUsd: estimateCost(options.model, inputTokens, outputTokens),
         isError: false,
+      };
+    }
+
+    const afterTurn = estimateCost(options.model, inputTokens, outputTokens);
+    if (overBudget(options.remainingBudgetUsd, afterTurn)) {
+      return {
+        text: text || 'Ajon budjetti tuli täyteen.',
+        turns,
+        inputTokens,
+        outputTokens,
+        costUsd: afterTurn,
+        isError: true,
       };
     }
 
@@ -169,7 +185,7 @@ async function runGeminiLoop(options: {
     turns,
     inputTokens,
     outputTokens,
-    costUsd: estimateCost(inputTokens, outputTokens),
+    costUsd: estimateCost(options.model, inputTokens, outputTokens),
     isError: true,
   };
 }
@@ -286,6 +302,7 @@ export async function runAgentLoop(options: {
   model: string;
   provider: LlmProvider;
   maxTurns: number;
+  remainingBudgetUsd?: number;
   resume?: string | null;
   extraTools?: LoopTool[];
   mcpServers?: Record<string, McpServerConfig>;
@@ -328,7 +345,12 @@ export async function runAgentLoop(options: {
     const result =
       options.provider === 'ollama'
         ? await runOllamaLoop({ ...options, tools, session })
-        : await runGeminiLoop({ ...options, tools, session });
+        : await runGeminiLoop({
+            ...options,
+            tools,
+            session,
+            remainingBudgetUsd: options.remainingBudgetUsd,
+          });
     return { ...result, sessionId };
   } catch (error) {
     return {

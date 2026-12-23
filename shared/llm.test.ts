@@ -18,6 +18,8 @@ describe('resolveLlmConfig', () => {
     const config = resolveLlmConfig({});
     assert.equal(config.provider, 'gemini');
     assert.equal(config.model, 'gemini-4-argon');
+    assert.equal(config.reviewModel, 'gemini-3.8-flash');
+    assert.equal(config.ticketModel, 'gemini-3.8-flash');
     assert.equal(config.geminiProject, 'celssi');
     assert.equal(config.geminiLocation, 'eu');
     assert.equal(budgetAppliesInUsd(config), true);
@@ -37,6 +39,8 @@ describe('resolveLlmConfig', () => {
     });
     assert.equal(config.provider, 'ollama');
     assert.equal(config.model, 'qwen4:latest');
+    assert.equal(config.ticketModel, 'qwen4:latest');
+    assert.equal(config.reviewModel, 'qwen4:latest');
     assert.equal(config.ollamaBaseUrl, 'http://127.0.0.1:11434');
     assert.equal(budgetAppliesInUsd(config), false);
     assert.deepEqual(llmEnvOverrides(config), {
@@ -68,6 +72,8 @@ describe('resolveLlmConfig', () => {
     );
     assert.equal(config.provider, 'gemini');
     assert.equal(config.model, 'gemini-3.8-flash');
+    assert.equal(config.reviewModel, 'gemini-3.8-flash');
+    assert.equal(config.ticketModel, 'gemini-3.8-flash');
   });
 
   test('old Claude cloud models map to Argon', () => {
@@ -92,6 +98,14 @@ describe('resolveLlmConfig', () => {
     );
     assert.equal(config.model, 'gemini-4-argon');
     assert.equal(config.reviewModel, 'gemini-3.8-flash');
+  });
+
+  test('ticket model from env', () => {
+    const config = resolveLlmConfig({
+      GEMINI_TICKET_MODEL: 'gemini-3.5-flash',
+    });
+    assert.equal(config.ticketModel, 'gemini-3.5-flash');
+    assert.equal(config.model, 'gemini-4-argon');
   });
 });
 

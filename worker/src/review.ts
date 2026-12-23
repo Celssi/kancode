@@ -8,7 +8,7 @@ import {
 import { ollamaPromptAttempts } from '../../shared/ollamaTuning.ts';
 import type { Env } from '../../shared/llm.ts';
 import type { EventLog } from './events.ts';
-import { isRetryableOllamaError } from './llmRetry.ts';
+import { isRetryableGeminiError, isRetryableOllamaError } from './llmRetry.ts';
 import { runAgentLoop, type LoopTool } from './agentLoop.ts';
 
 const REVIEWER_RULES = `You are the code reviewer in Kancode, an autonomous software delivery pipeline. Another agent implemented a kanban ticket on this branch. Its pull request is merged automatically when CI passes, unless you find blocking problems, so you are the last line of defence before production.
@@ -82,23 +82,25 @@ export async function reviewChanges(options: {
   const provider = options.llmProvider ?? 'gemini';
   const env = process.env as Env;
   const attempts =
-    provider === 'ollama' ? Math.min(3, ollamaPromptAttempts(env)) : 1;
+    provider === 'ollama' ? Math.min(3, ollamaPromptAttempts(env)) : 2;
   let lastError: Error | null = null;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       return await reviewChangesOnce({ ...options, llmProvider: provider });
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
-      if (
-        attempt === attempts ||
-        provider !== 'ollama' ||
-        !isRetryableOllamaError(lastError.message)
-      ) {
+      const retryable =
+        provider === 'ollama'
+          ? isRetryableOllamaError(lastError.message)
+          : isRetryableGeminiError(lastError.message);
+      if (attempt === attempts || !retryable) {
         throw lastError;
       }
       options.log.add(
         'status',
-        `Katselmointi katkesi Ollama-virheeseen, uusi yritys ${attempt + 1}/${attempts}…`
+        provider === 'ollama'
+          ? `Katselmointi katkesi Ollama-virheeseen, uusi yritys ${attempt + 1}/${attempts}…`
+          : `Katselmointi katkesi Gemini-virheeseen, uusi yritys ${attempt + 1}/${attempts}…`
       );
       await sleep(3000 * attempt);
     }
@@ -172,6 +174,7 @@ async function reviewChangesOnce(options: {
     model: options.model,
     provider: options.llmProvider,
     maxTurns: 80,
+    remainingBudgetUsd: options.remainingBudgetUsd,
     extraTools: [submit],
     allowWrite: false,
     allowBash: true,

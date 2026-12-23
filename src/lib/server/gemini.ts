@@ -4,6 +4,7 @@ import { resolveLlmConfig, type LlmSettings } from '@shared/llm';
 import { APP_SETTINGS_PATH, type AppSettings } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
 import { extractJsonFromText } from '@/lib/server/structuredOutput';
+import { withGeminiRetry } from '@/lib/server/geminiRetry';
 
 export class GeminiUnavailable extends Error {}
 
@@ -67,17 +68,19 @@ async function parseStructured<T extends z.ZodType>(opts: {
     project: llm.geminiProject,
     location: llm.geminiLocation,
   });
-  const response = await client.models.generateContent({
-    model: llm.model,
-    contents: opts.userContent,
-    config: {
-      systemInstruction: opts.system,
-      responseMimeType: 'application/json',
-      responseJsonSchema: z.toJSONSchema(opts.schema),
-      maxOutputTokens: opts.maxTokens,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-    },
-  });
+  const response = await withGeminiRetry(() =>
+    client.models.generateContent({
+      model: llm.ticketModel,
+      contents: opts.userContent,
+      config: {
+        systemInstruction: opts.system,
+        responseMimeType: 'application/json',
+        responseJsonSchema: z.toJSONSchema(opts.schema),
+        maxOutputTokens: opts.maxTokens,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    })
+  );
   const text = response.text?.trim();
   if (!text) throw new GeminiUnavailable('No structured output');
   try {

@@ -16,6 +16,7 @@ export const RUNNER_EXECUTORS = ['cloud_run', 'local'] as const;
 export type RunnerExecutor = (typeof RUNNER_EXECUTORS)[number];
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-argon';
+export const DEFAULT_FLASH_MODEL = 'gemini-3.8-flash';
 const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 
 export type Env = Record<string, string | undefined>;
@@ -24,6 +25,8 @@ export interface ResolvedLlmConfig {
   provider: LlmProvider;
   model: string;
   reviewModel: string;
+  /** Refine and split tickets; cheaper than the coding agent by default. */
+  ticketModel: string;
   ollamaBaseUrl: string | undefined;
   geminiProject: string;
   geminiLocation: string;
@@ -115,7 +118,9 @@ function cloudModelId(raw: string | undefined): string {
  * Resolved LLM settings for agent runs and server-side Gemini calls. The
  * deployment decides the backend; the installation settings pick its model:
  * Gemini (cloud) defaults to Argon, Ollama (local) to the runner's
- * OLLAMA_MODEL. reviewModel follows GEMINI_REVIEW_MODEL when set. Pure.
+ * OLLAMA_MODEL. reviewModel follows GEMINI_REVIEW_MODEL when set; otherwise
+ * Argon implement uses Flash for review. Ticket refine/split use
+ * GEMINI_TICKET_MODEL or Flash. Pure.
  */
 export function resolveLlmConfig(
   env: Env,
@@ -129,13 +134,23 @@ export function resolveLlmConfig(
         env.CLAUDE_MODEL?.trim() ||
         DEFAULT_GEMINI_MODEL
       : cloudModelId(settings?.cloudModel ?? env.GEMINI_MODEL);
+  const reviewOverride =
+    env.GEMINI_REVIEW_MODEL?.trim() || env.CLAUDE_REVIEW_MODEL?.trim();
   const reviewModel =
-    env.GEMINI_REVIEW_MODEL?.trim() || env.CLAUDE_REVIEW_MODEL?.trim() || model;
+    reviewOverride ||
+    (provider === 'gemini' && model === DEFAULT_GEMINI_MODEL
+      ? DEFAULT_FLASH_MODEL
+      : model);
+  const ticketModel =
+    provider === 'ollama'
+      ? model
+      : env.GEMINI_TICKET_MODEL?.trim() || DEFAULT_FLASH_MODEL;
 
   return {
     provider,
     model,
     reviewModel,
+    ticketModel,
     ollamaBaseUrl:
       provider === 'ollama'
         ? env.OLLAMA_BASE_URL?.trim() ||

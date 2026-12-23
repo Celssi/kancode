@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   isImageInputError,
   isImagePath,
+  isRetryableGeminiError,
   isRetryableOllamaError,
   RETRY_NUDGE,
   retryPlan,
@@ -11,6 +12,12 @@ import {
 test('retry nudge points a broken Bash call at Write and Edit', () => {
   assert.match(RETRY_NUDGE, /Write and Edit/);
   assert.match(RETRY_NUDGE, /no heredoc/);
+});
+
+test('isRetryableGeminiError matches transient Vertex errors', () => {
+  assert.equal(isRetryableGeminiError('429 RESOURCE_EXHAUSTED'), true);
+  assert.equal(isRetryableGeminiError('API Error: 503 UNAVAILABLE'), true);
+  assert.equal(isRetryableGeminiError('budget exceeded'), false);
 });
 
 test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {

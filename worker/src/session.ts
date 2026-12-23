@@ -9,6 +9,7 @@ import { runAgent, type AgentOutcome } from './agent.ts';
 import type { EventLog } from './events.ts';
 import {
   isImageInputError,
+  isRetryableGeminiError,
   isRetryableOllamaError,
   retryPlan,
 } from './llmRetry.ts';
@@ -91,7 +92,7 @@ export class AgentSession {
     this.onLiveMetrics?.({ inputTokens: 0, outputTokens: 0 });
     const env = process.env as Env;
     const attempts =
-      this.limits.llm.provider === 'ollama' ? ollamaPromptAttempts(env) : 1;
+      this.limits.llm.provider === 'ollama' ? ollamaPromptAttempts(env) : 2;
     const backoffMs =
       this.limits.llm.provider === 'ollama' ? ollamaRetryBackoffMs(env) : 2000;
     const sessionBeforePrompt = this.last;
@@ -129,17 +130,19 @@ export class AgentSession {
         break;
       }
       const detail = outcome.summary ?? '';
-      if (
-        attempt === attempts ||
-        this.limits.llm.provider !== 'ollama' ||
-        !isRetryableOllamaError(detail)
-      ) {
+      const retryable =
+        this.limits.llm.provider === 'ollama'
+          ? isRetryableOllamaError(detail)
+          : isRetryableGeminiError(detail);
+      if (attempt === attempts || !retryable) {
         this.last = outcome;
         break;
       }
       this.log.add(
         'status',
-        `Ollama katkaisi työkalukutsun, uusi yritys ${attempt + 1}/${attempts}…`
+        this.limits.llm.provider === 'ollama'
+          ? `Ollama katkaisi työkalukutsun, uusi yritys ${attempt + 1}/${attempts}…`
+          : `Gemini katkesi, uusi yritys ${attempt + 1}/${attempts}…`
       );
       await sleep(backoffMs * attempt);
     }

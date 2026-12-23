@@ -227,6 +227,7 @@ export async function runAgent(options: {
     model: options.model,
     provider,
     maxTurns: options.maxTurns,
+    remainingBudgetUsd: options.maxBudgetUsd,
     resume: options.resume,
     extraTools: kancodeTools(state),
     mcpServers: options.mcpServers,
