@@ -6,12 +6,9 @@ import { combineChecks } from './ci.ts';
 test('branchName slugs Finnish titles', () => {
   assert.equal(
     branchName({ id: 'abcdefghijk', title: 'Lisää kirjautuminen: Äö-testi!' }),
-    'kancode/abcdefgh-lisaa-kirjautuminen-ao-testi'
+    'kancode/abcdefgh-lisaa-kirjautuminen-ao-testi',
   );
-  assert.equal(
-    branchName({ id: 'abcdefghijk', title: '!!!' }),
-    'kancode/abcdefgh'
-  );
+  assert.equal(branchName({ id: 'abcdefghijk', title: '!!!' }), 'kancode/abcdefgh');
 });
 
 const done = (conclusion: string) => ({
@@ -22,28 +19,10 @@ const done = (conclusion: string) => ({
 
 test('combineChecks', () => {
   assert.equal(combineChecks([], []), 'none');
-  assert.equal(
-    combineChecks([done('success'), done('skipped')], []),
-    'success'
-  );
-  assert.equal(
-    combineChecks(
-      [done('success'), { name: 'b', status: 'in_progress', conclusion: null }],
-      []
-    ),
-    'pending'
-  );
-  assert.equal(
-    combineChecks(
-      [done('failure'), { name: 'b', status: 'queued', conclusion: null }],
-      []
-    ),
-    'failure'
-  );
-  assert.equal(
-    combineChecks([done('success')], [{ state: 'pending' }]),
-    'pending'
-  );
+  assert.equal(combineChecks([done('success'), done('skipped')], []), 'success');
+  assert.equal(combineChecks([done('success'), { name: 'b', status: 'in_progress', conclusion: null }], []), 'pending');
+  assert.equal(combineChecks([done('failure'), { name: 'b', status: 'queued', conclusion: null }], []), 'failure');
+  assert.equal(combineChecks([done('success')], [{ state: 'pending' }]), 'pending');
   assert.equal(combineChecks([], [{ state: 'error' }]), 'failure');
 });
 
@@ -58,10 +37,8 @@ const f = (severity: 'blocker' | 'major' | 'minor' | 'nit') => ({
 test('blockingFindings keeps blocker and major only', async () => {
   const { blockingFindings } = await import('./types.ts');
   assert.deepEqual(
-    blockingFindings([f('nit'), f('major'), f('minor'), f('blocker')]).map(
-      x => x.severity
-    ),
-    ['major', 'blocker']
+    blockingFindings([f('nit'), f('major'), f('minor'), f('blocker')]).map((x) => x.severity),
+    ['major', 'blocker'],
   );
 });
 
@@ -69,21 +46,9 @@ test('runStillActive: queued always, running until the heartbeat is stale', asyn
   const { runStillActive, STALE_RUN_MS } = await import('./types.ts');
   const now = 10 * STALE_RUN_MS;
   assert.equal(runStillActive({ status: 'queued' }, now), true);
-  assert.equal(
-    runStillActive({ status: 'running', heartbeatAt: now - 1000 }, now),
-    true
-  );
-  assert.equal(
-    runStillActive(
-      { status: 'running', heartbeatAt: now - STALE_RUN_MS - 1 },
-      now
-    ),
-    false
-  );
+  assert.equal(runStillActive({ status: 'running', heartbeatAt: now - 1000 }, now), true);
+  assert.equal(runStillActive({ status: 'running', heartbeatAt: now - STALE_RUN_MS - 1 }, now), false);
   // Without a heartbeat, the start time counts.
-  assert.equal(
-    runStillActive({ status: 'running', startedAt: now - 1000 }, now),
-    true
-  );
+  assert.equal(runStillActive({ status: 'running', startedAt: now - 1000 }, now), true);
   assert.equal(runStillActive({ status: 'failed' }, now), false);
 });

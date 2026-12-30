@@ -17,20 +17,20 @@ export function DraftOptions({
 }) {
   return (
     <HStack gap={2}>
-      <NativeSelect.Root size="sm" width="36">
+      <NativeSelect.Root size='sm' width='36'>
         <NativeSelect.Field
-          aria-label="Prioriteetti"
+          aria-label='Prioriteetti'
           value={priority}
-          onChange={e => onPriority(e.target.value as Priority)}
+          onChange={(e) => onPriority(e.target.value as Priority)}
         >
-          <option value="high">Kiireellinen</option>
-          <option value="normal">Normaali</option>
-          <option value="low">Matala</option>
+          <option value='high'>Kiireellinen</option>
+          <option value='normal'>Normaali</option>
+          <option value='low'>Matala</option>
         </NativeSelect.Field>
         <NativeSelect.Indicator />
       </NativeSelect.Root>
       {onUndoRefine ? (
-        <Button size="sm" variant="ghost" onClick={onUndoRefine}>
+        <Button size='sm' variant='ghost' onClick={onUndoRefine}>
           <LuUndo2 /> Kumoa hionta
         </Button>
       ) : null}

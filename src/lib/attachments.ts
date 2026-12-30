@@ -14,10 +14,7 @@ export function attachableFiles(list: FileList | File[] | null | undefined): {
   rejected: number;
 } {
   const all = Array.from(list ?? []);
-  const files = all.filter(
-    f =>
-      attachmentType(f.name, f.type) !== null && f.size <= MAX_ATTACHMENT_BYTES
-  );
+  const files = all.filter((f) => attachmentType(f.name, f.type) !== null && f.size <= MAX_ATTACHMENT_BYTES);
   return { files, rejected: all.length - files.length };
 }
 
@@ -28,10 +25,7 @@ async function errorMessage(response: Response, fallback: string) {
   return json?.error ?? fallback;
 }
 
-export async function uploadAttachment(
-  ticketId: string,
-  file: File
-): Promise<TicketAttachment> {
+export async function uploadAttachment(ticketId: string, file: File): Promise<TicketAttachment> {
   const token = await auth.currentUser?.getIdToken();
   if (!token) throw new Error('Kirjaudu sisään uudelleen.');
   const response = await fetch(`/api/tickets/${ticketId}/attachments`, {
@@ -51,13 +45,10 @@ export async function uploadAttachment(
 
 export async function deleteAttachment(ticketId: string, attachmentId: string) {
   const token = await auth.currentUser?.getIdToken();
-  const response = await fetch(
-    `/api/tickets/${ticketId}/attachments/${attachmentId}`,
-    {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
+  const response = await fetch(`/api/tickets/${ticketId}/attachments/${attachmentId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
   if (!response.ok) {
     throw new Error(await errorMessage(response, 'Poisto epäonnistui.'));
   }
@@ -91,7 +82,7 @@ async function loadUrl(key: string, entry: UrlEntry) {
       return;
     }
     entry.url = url;
-    entry.listeners.forEach(listener => listener());
+    entry.listeners.forEach((listener) => listener());
   } catch {
     // Forget the failure so the next viewer retries.
     if (urls.get(key) === entry && entry.viewers === 0) urls.delete(key);
@@ -122,19 +113,13 @@ function subscribeUrl(key: string, listener: () => void) {
 }
 
 /** An object URL for an attachment, fetched with the user's token. */
-export function useAttachmentUrl(
-  ticketId: string,
-  attachmentId: string
-): string | null {
+export function useAttachmentUrl(ticketId: string, attachmentId: string): string | null {
   const key = `${ticketId}/attachments/${attachmentId}`;
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeUrl(key, listener),
-    [key]
-  );
+  const subscribe = useCallback((listener: () => void) => subscribeUrl(key, listener), [key]);
   return useSyncExternalStore(
     subscribe,
     () => urls.get(key)?.url ?? null,
-    () => null
+    () => null,
   );
 }
 
@@ -142,7 +127,7 @@ async function uploadAttachmentsFrom(
   ticketId: string,
   files: File[],
   index: number,
-  failures: number
+  failures: number,
 ): Promise<number> {
   if (index >= files.length) return failures;
   const file = files[index];
@@ -156,9 +141,6 @@ async function uploadAttachmentsFrom(
 }
 
 /** Uploads files in order; returns how many failed. */
-export function uploadAttachmentsSequential(
-  ticketId: string,
-  files: File[]
-): Promise<number> {
+export function uploadAttachmentsSequential(ticketId: string, files: File[]): Promise<number> {
   return uploadAttachmentsFrom(ticketId, files, 0, 0);
 }

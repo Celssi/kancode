@@ -1,27 +1,8 @@
 'use client';
 
-import {
-  Box,
-  Button,
-  Grid,
-  HStack,
-  Spinner,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
-import {
-  LuBell,
-  LuCircle,
-  LuCircleCheck,
-  LuCircleDashed,
-  LuCircleDot,
-  LuCircleX,
-} from 'react-icons/lu';
-import {
-  ticketProgress,
-  type ProgressStep,
-  type ProgressStepState,
-} from '@shared/progress';
+import { Box, Button, Grid, HStack, Spinner, Stack, Text } from '@chakra-ui/react';
+import { LuBell, LuCircle, LuCircleCheck, LuCircleDashed, LuCircleDot, LuCircleX } from 'react-icons/lu';
+import { ticketProgress, type ProgressStep, type ProgressStepState } from '@shared/progress';
 import type { Run, Ticket } from '@shared/types';
 import { formatDateTime, formatShortDateTime } from '@/lib/board';
 import { showError } from '@/lib/notify';
@@ -60,7 +41,7 @@ function StepIcon({ step }: { step: ProgressStep }) {
     case 'failed':
       return <LuCircleX />;
     case 'current':
-      return step.id === 'deploy' ? <Spinner size="xs" /> : <LuCircleDot />;
+      return step.id === 'deploy' ? <Spinner size='xs' /> : <LuCircleDot />;
     case 'skipped':
       return <LuCircleDashed />;
     case 'upcoming':
@@ -76,26 +57,26 @@ function Step({ step }: { step: ProgressStep }) {
       aria-current={step.state === 'current' ? 'step' : undefined}
       aria-label={`${step.label}: ${STATE_TEXT[step.state]}`}
     >
-      <Box h="6px" borderRadius="full" bg={BAR_COLOR[step.state]} />
+      <Box h='6px' borderRadius='full' bg={BAR_COLOR[step.state]} />
       <HStack
         gap={1}
-        fontSize="xs"
+        fontSize='xs'
         fontWeight={step.state === 'current' ? 'semibold' : 'medium'}
         color={TEXT_COLOR[step.state]}
         minW={0}
       >
-        <Box flexShrink={0} display="inline-flex">
+        <Box flexShrink={0} display='inline-flex'>
           <StepIcon step={step} />
         </Box>
         <Text truncate>{step.label}</Text>
       </HStack>
       {step.detail ? (
-        <Text fontSize="2xs" color="fg.muted" lineClamp={2}>
+        <Text fontSize='2xs' color='fg.muted' lineClamp={2}>
           {step.detail}
         </Text>
       ) : null}
       {step.at ? (
-        <Text fontSize="2xs" color="fg.subtle" title={formatDateTime(step.at)}>
+        <Text fontSize='2xs' color='fg.subtle' title={formatDateTime(step.at)}>
           {formatShortDateTime(step.at)}
         </Text>
       ) : null}
@@ -124,25 +105,19 @@ function NotifyButton() {
     }
   };
   return (
-    <Button size="xs" variant="ghost" alignSelf="flex-start" onClick={enable}>
+    <Button size='xs' variant='ghost' alignSelf='flex-start' onClick={enable}>
       <LuBell /> Ilmoita, kun deploy valmistuu
     </Button>
   );
 }
 
 /** Steps a ticket goes through, from planning to deploy. */
-export function TicketProgress({
-  ticket,
-  activeRun,
-}: {
-  ticket: Ticket;
-  activeRun?: Run | null;
-}) {
+export function TicketProgress({ ticket, activeRun }: { ticket: Ticket; activeRun?: Run | null }) {
   const steps = ticketProgress({
     ...ticket,
     activeRun: activeRun ?? undefined,
   });
-  const deploy = steps.find(step => step.id === 'deploy');
+  const deploy = steps.find((step) => step.id === 'deploy');
   const deployAhead =
     ticket.status !== 'backlog' &&
     ticket.status !== 'todo' &&
@@ -150,14 +125,14 @@ export function TicketProgress({
   return (
     <Stack gap={2} mb={4}>
       <Grid
-        as="ol"
-        aria-label="Tiketin eteneminen"
+        as='ol'
+        aria-label='Tiketin eteneminen'
         templateColumns={`repeat(${steps.length}, minmax(0, 1fr))`}
         gap={1.5}
-        listStyleType="none"
+        listStyleType='none'
       >
-        {steps.map(step => (
-          <Box as="li" key={step.id} minW={0}>
+        {steps.map((step) => (
+          <Box as='li' key={step.id} minW={0}>
             <Step step={step} />
           </Box>
         ))}

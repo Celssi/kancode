@@ -22,13 +22,13 @@ export function useSplit(ticketId: string) {
     api<{ tickets: TicketDraft[] }>(`/api/tickets/${ticketId}/split`, {})
       .then(({ tickets }) =>
         // Ignore a proposal for a dialog that was closed or reopened.
-        setState(s => (s.key === key ? { ...s, drafts: tickets } : s))
+        setState((s) => (s.key === key ? { ...s, drafts: tickets } : s)),
       )
-      .catch(error => {
+      .catch((error) => {
         showError('Pilkkominen epäonnistui', error);
-        setState(s => (s.key === key ? { ...s, open: false } : s));
+        setState((s) => (s.key === key ? { ...s, open: false } : s));
       });
   };
-  const close = () => setState(s => ({ ...s, open: false }));
+  const close = () => setState((s) => ({ ...s, open: false }));
   return { ...state, start, close };
 }

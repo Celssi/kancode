@@ -15,17 +15,12 @@ export interface RunSlot {
  * its executor whose heartbeat is not stale. Locally only this machine's
  * runs count (`me`); runs from before runner ids count as ours. Pure.
  */
-export function occupiedSlots(
-  runs: readonly RunSlot[],
-  env: Env,
-  me: string | null,
-  now: number
-): number {
+export function occupiedSlots(runs: readonly RunSlot[], env: Env, me: string | null, now: number): number {
   return runs.filter(
-    run =>
+    (run) =>
       run.status === 'running' &&
       dispatchClaimsRun(run, env) &&
       runStillActive(run, now) &&
-      (me === null || (run.runnerId ?? me) === me)
+      (me === null || (run.runnerId ?? me) === me),
   ).length;
 }

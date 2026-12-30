@@ -1,11 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  CI_RECHECK_MS,
-  ciRecheckDue,
-  closedPullRecheckDue,
-  tickCallerAllowed,
-} from './tick.ts';
+import { CI_RECHECK_MS, ciRecheckDue, closedPullRecheckDue, tickCallerAllowed } from './tick.ts';
 
 const now = 10 * CI_RECHECK_MS;
 const review = {
@@ -35,18 +30,9 @@ test('only the scheduler account for this endpoint may tick', () => {
   };
   assert.equal(tickCallerAllowed(claims, expected), true);
   assert.equal(tickCallerAllowed(null, expected), false);
-  assert.equal(
-    tickCallerAllowed({ ...claims, email: 'other@x.iam' }, expected),
-    false
-  );
-  assert.equal(
-    tickCallerAllowed({ ...claims, aud: 'https://evil' }, expected),
-    false
-  );
-  assert.equal(
-    tickCallerAllowed({ ...claims, email_verified: false }, expected),
-    false
-  );
+  assert.equal(tickCallerAllowed({ ...claims, email: 'other@x.iam' }, expected), false);
+  assert.equal(tickCallerAllowed({ ...claims, aud: 'https://evil' }, expected), false);
+  assert.equal(tickCallerAllowed({ ...claims, email_verified: false }, expected), false);
 });
 
 test('an idle PR with a settled CI state is read for a missed close', () => {
@@ -58,16 +44,7 @@ test('an idle PR with a settled CI state is read for a missed close', () => {
 test('pending, recent, PR-less or non-review tickets are not read for a close', () => {
   assert.equal(closedPullRecheckDue(review, now), false);
   const settled = { ...review, ciState: 'success' } as const;
-  assert.equal(
-    closedPullRecheckDue({ ...settled, updatedAt: now - 1000 }, now),
-    false
-  );
-  assert.equal(
-    closedPullRecheckDue({ ...settled, prNumber: null }, now),
-    false
-  );
-  assert.equal(
-    closedPullRecheckDue({ ...settled, status: 'done' }, now),
-    false
-  );
+  assert.equal(closedPullRecheckDue({ ...settled, updatedAt: now - 1000 }, now), false);
+  assert.equal(closedPullRecheckDue({ ...settled, prNumber: null }, now), false);
+  assert.equal(closedPullRecheckDue({ ...settled, status: 'done' }, now), false);
 });

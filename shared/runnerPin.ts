@@ -5,9 +5,7 @@ import type { Ticket } from './types.ts';
  * so every part of a chain runs on one machine (shared branch, warm
  * checkout). Null for an ordinary ticket, which any machine may take. Pure.
  */
-export function pinOwnerId(
-  ticket: Pick<Ticket, 'splitFromTicketId'>
-): string | null {
+export function pinOwnerId(ticket: Pick<Ticket, 'splitFromTicketId'>): string | null {
   return ticket.splitFromTicketId ?? null;
 }
 

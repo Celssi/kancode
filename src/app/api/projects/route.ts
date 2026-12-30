@@ -33,11 +33,7 @@ export const POST = route<Record<string, never>, z.infer<typeof CreateProject>>(
     const defaultBranch = await defaultBranchOf(installationId, repoFullName);
 
     const db = adminDb();
-    const existing = await db
-      .collection('projects')
-      .where('repoFullName', '==', repoFullName)
-      .limit(1)
-      .get();
+    const existing = await db.collection('projects').where('repoFullName', '==', repoFullName).limit(1).get();
     const found = existing.docs[0];
     if (found) return { id: found.id };
 
@@ -54,5 +50,5 @@ export const POST = route<Record<string, never>, z.infer<typeof CreateProject>>(
     };
     const ref = await db.collection('projects').add(project);
     return { id: ref.id };
-  }
+  },
 );

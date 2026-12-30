@@ -17,7 +17,7 @@ export function warnIfLocalRunnerInProduction(env: Env = process.env): void {
   warnedLocalRunner = true;
   console.error(
     'KANCODE_RUNNER_EXECUTOR=local in production without KANCODE_ALLOW_LOCAL_RUNNER=1. ' +
-      'Agent runs will not start on Cloud Run; fix deployment env.'
+      'Agent runs will not start on Cloud Run; fix deployment env.',
   );
 }
 
@@ -25,10 +25,7 @@ export function deploymentSummary(env: Env = process.env) {
   return {
     runnerExecutor: deploymentRunnerExecutor(env),
     llmProvider: deploymentLlmProvider(env),
-    defaultModel:
-      env.OLLAMA_MODEL?.trim() ||
-      env.GEMINI_MODEL?.trim() ||
-      DEFAULT_GEMINI_MODEL,
+    defaultModel: env.OLLAMA_MODEL?.trim() || env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
     maxConcurrentRuns: maxConcurrentRuns(env),
   };
 }
@@ -40,10 +37,7 @@ function envOllamaBase(env: Env): string {
 }
 
 /** Best-effort check that Ollama answers on the configured base URL. */
-export async function ollamaReachable(
-  env: Env = process.env,
-  timeoutMs = 1500
-): Promise<boolean> {
+export async function ollamaReachable(env: Env = process.env, timeoutMs = 1500): Promise<boolean> {
   if (deploymentLlmProvider(env) !== 'ollama') return false;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

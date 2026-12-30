@@ -12,11 +12,8 @@ export const MAX_MCP_SERVERS = 10;
 const Name = z
   .string()
   .regex(/^[a-z0-9_-]{1,40}$/, 'Nimessä vain a–z, 0–9, - ja _.')
-  .refine(name => name !== 'kancode', 'Nimi kancode on varattu.');
-const Pairs = z.record(
-  z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,100}$/),
-  z.string().max(4000)
-);
+  .refine((name) => name !== 'kancode', 'Nimi kancode on varattu.');
+const Pairs = z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,100}$/), z.string().max(4000));
 
 export const McpServerSpec = z.discriminatedUnion('type', [
   z.object({
@@ -38,10 +35,7 @@ export type McpServerSpec = z.infer<typeof McpServerSpec>;
 export const McpServerList = z
   .array(McpServerSpec)
   .max(MAX_MCP_SERVERS)
-  .refine(
-    list => new Set(list.map(s => s.name)).size === list.length,
-    'Palvelinten nimet eivät saa toistua.'
-  );
+  .refine((list) => new Set(list.map((s) => s.name)).size === list.length, 'Palvelinten nimet eivät saa toistua.');
 
 /** A server as the browser sees it: secret values replaced by names. */
 export type McpServerView =
@@ -73,21 +67,16 @@ function secretsOf(server: McpServerSpec): Record<string, string> {
  * already stored under the same server and key, so the browser can save
  * without ever having seen it. Pure.
  */
-export function mergeSecrets(
-  saved: McpServerSpec[],
-  incoming: McpServerSpec[]
-): McpServerSpec[] {
-  const previous = new Map(saved.map(s => [s.name, secretsOf(s)]));
-  return incoming.map(server => {
+export function mergeSecrets(saved: McpServerSpec[], incoming: McpServerSpec[]): McpServerSpec[] {
+  const previous = new Map(saved.map((s) => [s.name, secretsOf(s)]));
+  return incoming.map((server) => {
     const old = previous.get(server.name) ?? {};
     const merged = Object.fromEntries(
       Object.entries(secretsOf(server))
         .map(([key, value]) => [key, value === '' ? (old[key] ?? '') : value])
-        .filter(([, value]) => value !== '')
+        .filter(([, value]) => value !== ''),
     );
-    return server.type === 'stdio'
-      ? { ...server, env: merged }
-      : { ...server, headers: merged };
+    return server.type === 'stdio' ? { ...server, env: merged } : { ...server, headers: merged };
   });
 }
 

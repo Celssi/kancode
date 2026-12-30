@@ -29,16 +29,10 @@ test('blocking review lists findings with location and fix', () => {
       ],
     },
     2,
-    true
+    true,
   );
   assert.match(text, /^### ❌/);
-  assert.match(
-    text,
-    /- \*\*🟠 Merkittävä\*\* `src\/a\.ts:12` – Virhe\n  ↳ Korjaa/
-  );
+  assert.match(text, /- \*\*🟠 Merkittävä\*\* `src\/a\.ts:12` – Virhe\n {2}↳ Korjaa/);
   assert.match(text, /- \*\*⚪ Kosmeettinen\*\* – Nimi$/m);
-  assert.match(
-    text,
-    /_2 katselmointikierrosta · automaattinen merge on estetty/
-  );
+  assert.match(text, /_2 katselmointikierrosta · automaattinen merge on estetty/);
 });

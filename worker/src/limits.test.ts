@@ -17,7 +17,7 @@ test('agentLimits falls back from project to environment to defaults', () => {
       OLLAMA_MODEL: 'env-model',
       MAX_RUN_BUDGET_USD: '8',
       MAX_RUN_TURNS: '90',
-    }
+    },
   );
   assert.equal(fromEnv.model, 'env-model');
   assert.equal(fromEnv.reviewModel, 'env-model');
@@ -27,7 +27,7 @@ test('agentLimits falls back from project to environment to defaults', () => {
   const fromProject = agentLimits(
     { maxRunBudgetUsd: 3, maxTurns: 40 },
     { GEMINI_REVIEW_MODEL: 'reviewer' },
-    { cloudModel: 'gemini-3.8-flash' }
+    { cloudModel: 'gemini-3.8-flash' },
   );
   assert.equal(fromProject.model, 'gemini-3.8-flash');
   assert.equal(fromProject.reviewModel, 'reviewer');
@@ -36,10 +36,7 @@ test('agentLimits falls back from project to environment to defaults', () => {
 });
 
 test('agentLimits ignores zero, negative and broken numbers', () => {
-  const limits = agentLimits(
-    { maxRunBudgetUsd: 0, maxTurns: -5 },
-    { MAX_RUN_BUDGET_USD: 'abc' }
-  );
+  const limits = agentLimits({ maxRunBudgetUsd: 0, maxTurns: -5 }, { MAX_RUN_BUDGET_USD: 'abc' });
   assert.equal(limits.runBudgetUsd, 20);
   assert.equal(limits.maxTurns, 250);
 });
@@ -48,7 +45,7 @@ test('local runner uses the local model setting', () => {
   const limits = agentLimits(
     {},
     { KANCODE_RUNNER_EXECUTOR: 'local', OLLAMA_MODEL: 'env' },
-    { localModel: 'qwen:latest' }
+    { localModel: 'qwen:latest' },
   );
   assert.equal(limits.llm.provider, 'ollama');
   assert.equal(limits.model, 'qwen:latest');

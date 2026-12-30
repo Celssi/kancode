@@ -74,7 +74,7 @@ export function HomePageDialogs({
       <ConnectRepoDialog
         key={`connect:${connect.key}`}
         open={connect.open}
-        connected={projectList.map(p => p.repoFullName)}
+        connected={projectList.map((p) => p.repoFullName)}
         onClose={connect.hide}
         onConnected={selectProject}
       />
@@ -97,13 +97,7 @@ export function HomePageDialogs({
           onOpenTicket={openTicketFromProject}
         />
       ) : null}
-      {tokens.open ? (
-        <ApiTokensDialog
-          key={`tokens:${tokens.key}`}
-          open={tokens.open}
-          onClose={tokens.hide}
-        />
-      ) : null}
+      {tokens.open ? <ApiTokensDialog key={`tokens:${tokens.key}`} open={tokens.open} onClose={tokens.hide} /> : null}
       {models.open ? (
         <ModelSettingsDialog
           key={`models:${models.key}`}
@@ -112,11 +106,7 @@ export function HomePageDialogs({
           settings={appSettings}
         />
       ) : null}
-      <HelpDialog
-        key={`help:${help.key}`}
-        open={help.open}
-        onClose={help.hide}
-      />
+      <HelpDialog key={`help:${help.key}`} open={help.open} onClose={help.hide} />
       <ProjectSettingsDialog
         key={`settings:${settings.key}:${project?.id}`}
         project={project}

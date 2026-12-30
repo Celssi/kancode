@@ -9,10 +9,7 @@ test('checkBatches runs everything on the first attempt', () => {
 });
 
 test('checkBatches runs failed checks first after a fix', () => {
-  assert.deepEqual(checkBatches(all, ['npm test'], true), [
-    ['npm test'],
-    ['npm run lint', 'npm run typecheck'],
-  ]);
+  assert.deepEqual(checkBatches(all, ['npm test'], true), [['npm test'], ['npm run lint', 'npm run typecheck']]);
 });
 
 test('checkBatches keeps one batch when not failed-first', () => {
@@ -20,7 +17,5 @@ test('checkBatches keeps one batch when not failed-first', () => {
 });
 
 test('checkBatches skips an empty rest batch', () => {
-  assert.deepEqual(checkBatches(['npm test'], ['npm test'], true), [
-    ['npm test'],
-  ]);
+  assert.deepEqual(checkBatches(['npm test'], ['npm test'], true), [['npm test']]);
 });

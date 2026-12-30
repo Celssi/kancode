@@ -10,9 +10,7 @@ export const RUN_ID = process.env.RUN_ID ?? '';
  */
 export const WORKDIR =
   process.env.WORKDIR ||
-  (process.env.KANCODE_RUNNER_EXECUTOR === 'local'
-    ? join(tmpdir(), 'kancode-repo')
-    : '/workspace/repo');
+  (process.env.KANCODE_RUNNER_EXECUTOR === 'local' ? join(tmpdir(), 'kancode-repo') : '/workspace/repo');
 export const APP_URL = process.env.APP_URL || 'https://kancode.celssi.fi';
 const FIREBASE_PROJECT = process.env.FIREBASE_PROJECT_ID || 'kancode-celssi';
 
@@ -21,6 +19,4 @@ export const VERIFY_RETRIES = 2;
 /** How long to wait for CI checks to register before evaluating the PR. */
 export const CI_GRACE_MS = 20_000;
 
-export const db: Firestore = getFirestore(
-  getApps()[0] ?? initializeApp({ projectId: FIREBASE_PROJECT })
-);
+export const db: Firestore = getFirestore(getApps()[0] ?? initializeApp({ projectId: FIREBASE_PROJECT }));

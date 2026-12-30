@@ -8,29 +8,21 @@ import {
   type TicketRisk,
 } from './types.ts';
 
-export function isSplitPart(
-  ticket: Pick<Ticket, 'splitFromTicketId'>
-): boolean {
+export function isSplitPart(ticket: Pick<Ticket, 'splitFromTicketId'>): boolean {
   return Boolean(ticket.splitFromTicketId?.trim());
 }
 
 /** The backlog ticket that was split into parts. */
-export function splitChainRootId(
-  ticket: Pick<Ticket, 'splitFromTicketId'>
-): string | null {
+export function splitChainRootId(ticket: Pick<Ticket, 'splitFromTicketId'>): string | null {
   return ticket.splitFromTicketId?.trim() || null;
 }
 
 /** First part in a blockedBy chain (only this one runs chain-wide risk). */
-export function isSplitChainFirstPart(
-  ticket: Pick<Ticket, 'splitFromTicketId' | 'blockedBy'>
-): boolean {
+export function isSplitChainFirstPart(ticket: Pick<Ticket, 'splitFromTicketId' | 'blockedBy'>): boolean {
   return isSplitPart(ticket) && (ticket.blockedBy?.length ?? 0) === 0;
 }
 
-export function splitSharedBranchForParent(
-  parent: Pick<Ticket, 'id' | 'title' | 'splitSharedBranch'>
-): string {
+export function splitSharedBranchForParent(parent: Pick<Ticket, 'id' | 'title' | 'splitSharedBranch'>): string {
   const stored = parent.splitSharedBranch?.trim();
   if (stored) return stored;
   return branchName(parent);
@@ -39,7 +31,7 @@ export function splitSharedBranchForParent(
 /** Branch all parts of a chain share (null when not a split part). */
 export function resolveSplitBranch(
   part: Pick<Ticket, 'branch' | 'splitFromTicketId'>,
-  parent: Pick<Ticket, 'id' | 'title' | 'splitSharedBranch'> | null | undefined
+  parent: Pick<Ticket, 'id' | 'title' | 'splitSharedBranch'> | null | undefined,
 ): string | null {
   if (!isSplitPart(part)) return null;
   if (!parent) return part.branch?.trim() || null;
@@ -49,7 +41,7 @@ export function resolveSplitBranch(
 /** Risk on the part or, for split chains, on the parent. */
 export function chainRisk(
   part: Pick<Ticket, 'risk'>,
-  parent: Pick<Ticket, 'risk'> | null | undefined
+  parent: Pick<Ticket, 'risk'> | null | undefined,
 ): TicketRisk | null | undefined {
   return part.risk ?? parent?.risk ?? null;
 }
@@ -62,17 +54,14 @@ export function shouldAssessForTicket(
   run: Pick<Run, 'kind' | 'riskApproved'>,
   project: Pick<Project, 'riskThreshold'>,
   ticket: Pick<Ticket, 'risk' | 'splitFromTicketId' | 'blockedBy'>,
-  parent: Pick<Ticket, 'risk'> | null | undefined
+  parent: Pick<Ticket, 'risk'> | null | undefined,
 ): boolean {
   if (run.riskApproved) return false;
   if ((project.riskThreshold ?? DEFAULT_RISK_THRESHOLD) === 'off') return false;
   if (chainRisk(ticket, parent)) return false;
 
   if (isSplitPart(ticket)) {
-    return (
-      isSplitChainFirstPart(ticket) &&
-      (run.kind === 'implement' || run.kind === 'resume')
-    );
+    return isSplitChainFirstPart(ticket) && (run.kind === 'implement' || run.kind === 'resume');
   }
 
   if (run.kind === 'implement') return true;
@@ -82,7 +71,7 @@ export function shouldAssessForTicket(
 /** Enqueue may skip assessment when the parent already has an OK risk. */
 export function splitChainRiskApproved(
   parent: Pick<Ticket, 'risk'> | null | undefined,
-  project: Pick<Project, 'riskThreshold'>
+  project: Pick<Project, 'riskThreshold'>,
 ): boolean {
   const risk = parent?.risk;
   if (!risk) return false;
@@ -96,7 +85,7 @@ export function splitChainImplementContext(
   part: Pick<Ticket, 'title' | 'description'>,
   partIndex: number,
   partCount: number,
-  note?: string
+  note?: string,
 ): string {
   const risk = parent.risk;
   if (!risk) return '';
@@ -117,13 +106,10 @@ export function splitChainImplementContext(
 
 export function splitChainRiskScope(
   parent: Pick<Ticket, 'title' | 'description'>,
-  parts: readonly Pick<Ticket, 'title' | 'description'>[]
+  parts: readonly Pick<Ticket, 'title' | 'description'>[],
 ): { title: string; description: string } {
   const outline = parts
-    .map(
-      (part, index) =>
-        `${index + 1}. **${part.title}** — ${part.description.split('\n')[0] ?? ''}`
-    )
+    .map((part, index) => `${index + 1}. **${part.title}** — ${part.description.split('\n')[0] ?? ''}`)
     .join('\n');
   return {
     title: parent.title,
@@ -148,7 +134,7 @@ export function splitChainEnqueueExtras(
   parent: Pick<Ticket, 'risk' | 'title'> | null,
   project: Pick<Project, 'riskThreshold'>,
   partIndex: number,
-  partCount: number
+  partCount: number,
 ): SplitChainEnqueueExtras {
   if (!isSplitPart(part) || !parent) return {};
   if (!splitChainRiskApproved(parent, project)) return {};
@@ -162,7 +148,7 @@ export function splitChainWorkNote(
   part: Pick<Ticket, 'title'>,
   partIndex: number,
   partCount: number,
-  parent: Pick<Ticket, 'title'>
+  parent: Pick<Ticket, 'title'>,
 ): string {
   return [
     `Split chain «${parent.title}»: you are implementing part ${partIndex} of ${partCount} (${part.title}).`,

@@ -56,9 +56,7 @@ test('prompt points at reference checkouts and forbids editing them', () => {
     setupLog: '',
     images: [],
     priorWork: null,
-    references: [
-      { repoFullName: 'acme/ui', dir: '/workspace/references/acme__ui' },
-    ],
+    references: [{ repoFullName: 'acme/ui', dir: '/workspace/references/acme__ui' }],
   });
   assert.match(prompt, /read-only/);
   assert.match(prompt, /acme\/ui at `\/workspace\/references\/acme__ui`/);
@@ -66,14 +64,8 @@ test('prompt points at reference checkouts and forbids editing them', () => {
 });
 
 test('commit messages name the ticket', () => {
-  assert.equal(
-    commitMessage(ticket, 'implement'),
-    'Lisää haku\n\nKancode ticket abc'
-  );
-  assert.equal(
-    commitMessage(ticket, 'fix_ci'),
-    'Fix CI: Lisää haku\n\nKancode ticket abc'
-  );
+  assert.equal(commitMessage(ticket, 'implement'), 'Lisää haku\n\nKancode ticket abc');
+  assert.equal(commitMessage(ticket, 'fix_ci'), 'Fix CI: Lisää haku\n\nKancode ticket abc');
 });
 
 test('address_review prompt carries the feedback and skips prior work', () => {
@@ -88,10 +80,7 @@ test('address_review prompt carries the feedback and skips prior work', () => {
   assert.match(prompt, /a person reviewed it on GitHub/);
   assert.match(prompt, /Korjaa nimi\./);
   assert.doesNotMatch(prompt, /PRIOR/);
-  assert.match(
-    commitMessage(ticket, 'address_review'),
-    /^Address review: Lisää haku/
-  );
+  assert.match(commitMessage(ticket, 'address_review'), /^Address review: Lisää haku/);
 });
 
 test('resolve_conflicts prompt names the base branch and the files', () => {

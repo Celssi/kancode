@@ -1,11 +1,7 @@
 'use client';
 
 import { Box, Center, Spinner } from '@chakra-ui/react';
-import {
-  MAX_CONCURRENT_RUNS,
-  type AppSettings,
-  type Project,
-} from '@shared/types';
+import { MAX_CONCURRENT_RUNS, type AppSettings, type Project } from '@shared/types';
 import { useNow } from '@/hooks/useNow';
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { runTargetFor } from '@shared/llm';
@@ -32,10 +28,7 @@ export function Dashboard({
   const liveNow = useNow(LIVE_TICK_MS);
   const deployment = useDeployment();
   // This server's own limit is the cloud's only when it dispatches to Cloud Run.
-  const cloudCapacity =
-    deployment?.runnerExecutor === 'cloud_run'
-      ? deployment.maxConcurrentRuns
-      : MAX_CONCURRENT_RUNS;
+  const cloudCapacity = deployment?.runnerExecutor === 'cloud_run' ? deployment.maxConcurrentRuns : MAX_CONCURRENT_RUNS;
   const data = useDashboardData(projects, now, cloudCapacity);
 
   const openRun = (entry: QueueEntry) => {
@@ -43,10 +36,10 @@ export function Dashboard({
   };
 
   return (
-    <Box h="full" overflow="auto" px={{ base: 3, md: 6 }} py={4}>
+    <Box h='full' overflow='auto' px={{ base: 3, md: 6 }} py={4}>
       {data.loading || !data.view ? (
         <Center py={16}>
-          <Spinner size="lg" />
+          <Spinner size='lg' />
         </Center>
       ) : (
         <DashboardContent
@@ -55,22 +48,17 @@ export function Dashboard({
           stats24h={data.stats24h}
           machines={data.machines}
           liveStats={summarizeActiveRuns(
-            data.view.running.map(entry => ({
+            data.view.running.map((entry) => ({
               run: entry.run,
               elapsedMs: Math.max(0, liveNow - entry.run.startedAt),
-            }))
+            })),
           )}
           metricsUpdatedAt={(() => {
-            const ts = Math.max(
-              0,
-              ...data.view.running.map(e => e.run.metricsUpdatedAt ?? 0)
-            );
+            const ts = Math.max(0, ...data.view.running.map((e) => e.run.metricsUpdatedAt ?? 0));
             return ts > 0 ? ts : null;
           })()}
           liveNow={liveNow}
-          llmProvider={
-            runTargetFor(appSettings) === 'local' ? 'ollama' : 'gemini'
-          }
+          llmProvider={runTargetFor(appSettings) === 'local' ? 'ollama' : 'gemini'}
           capacity={totalCapacity(data.machines)}
           staleCount={data.staleCount}
           attentionSorted={data.attentionSorted}

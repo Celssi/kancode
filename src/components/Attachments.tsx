@@ -16,40 +16,19 @@ import {
 } from '@chakra-ui/react';
 import { LuFileText, LuPaperclip, LuX } from 'react-icons/lu';
 import type { TicketAttachment } from '@shared/types';
-import {
-  ATTACHMENT_ACCEPT,
-  attachmentType,
-  formatSize,
-  isImage,
-} from '@shared/attachments';
+import { ATTACHMENT_ACCEPT, attachmentType, formatSize, isImage } from '@shared/attachments';
 import { attachableFiles, useAttachmentUrl } from '@/lib/attachments';
 import { toaster } from '@/components/ui/toaster-instance';
 
 /** A document's tile: its icon, name and size; opens in a new tab. */
-function DocumentFace({
-  src,
-  name,
-  size,
-}: {
-  src: string | null;
-  name: string;
-  size: number;
-}) {
+function DocumentFace({ src, name, size }: { src: string | null; name: string; size: number }) {
   const face = (
-    <Flex
-      h="full"
-      direction="column"
-      align="center"
-      justify="center"
-      gap={1}
-      p={2}
-      textAlign="center"
-    >
+    <Flex h='full' direction='column' align='center' justify='center' gap={1} p={2} textAlign='center'>
       <LuFileText size={22} />
-      <Text fontSize="xs" lineClamp={2} wordBreak="break-all">
+      <Text fontSize='xs' lineClamp={2} wordBreak='break-all'>
         {name}
       </Text>
-      <Text fontSize="2xs" color="fg.muted">
+      <Text fontSize='2xs' color='fg.muted'>
         {formatSize(size)}
       </Text>
     </Flex>
@@ -58,8 +37,8 @@ function DocumentFace({
   return (
     <a
       href={src}
-      target="_blank"
-      rel="noreferrer"
+      target='_blank'
+      rel='noreferrer'
       aria-label={`Avaa ${name}`}
       style={{ display: 'block', height: '100%' }}
     >
@@ -84,13 +63,13 @@ function Thumb({
 }) {
   return (
     <Box
-      position="relative"
+      position='relative'
       aspectRatio={4 / 3}
-      borderRadius="lg"
-      overflow="hidden"
-      borderWidth="1px"
-      borderColor="border"
-      bg="bg.muted"
+      borderRadius='lg'
+      overflow='hidden'
+      borderWidth='1px'
+      borderColor='border'
+      bg='bg.muted'
     >
       {file ? (
         <DocumentFace src={src} name={alt} size={file.size} />
@@ -98,27 +77,27 @@ function Thumb({
         <Image
           src={src}
           alt={alt}
-          w="full"
-          h="full"
-          objectFit="cover"
+          w='full'
+          h='full'
+          objectFit='cover'
           cursor={onOpen ? 'zoom-in' : undefined}
           onClick={onOpen}
         />
       ) : (
-        <Flex h="full" align="center" justify="center">
-          <Spinner size="sm" />
+        <Flex h='full' align='center' justify='center'>
+          <Spinner size='sm' />
         </Flex>
       )}
       {onRemove ? (
         <IconButton
           aria-label={`Poista ${alt}`}
-          size="2xs"
-          variant="solid"
-          colorPalette="gray"
-          position="absolute"
+          size='2xs'
+          variant='solid'
+          colorPalette='gray'
+          position='absolute'
           top={1}
           right={1}
-          borderRadius="full"
+          borderRadius='full'
           onClick={onRemove}
         >
           <LuX />
@@ -153,42 +132,16 @@ function StoredThumb({
 }
 
 /** Full-size image viewer. */
-function Lightbox({
-  src,
-  onClose,
-}: {
-  src: string | null;
-  onClose: () => void;
-}) {
+function Lightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
   return (
-    <Dialog.Root
-      open={src !== null}
-      onOpenChange={e => !e.open && onClose()}
-      size="cover"
-      placement="center"
-    >
+    <Dialog.Root open={src !== null} onOpenChange={(e) => !e.open && onClose()} size='cover' placement='center'>
       <Portal>
-        <Dialog.Backdrop bg="blackAlpha.800" />
+        <Dialog.Backdrop bg='blackAlpha.800' />
         <Dialog.Positioner>
-          <Dialog.Content
-            bg="transparent"
-            shadow="none"
-            alignItems="center"
-            justifyContent="center"
-            onClick={onClose}
-          >
-            {src ? (
-              <Image
-                src={src}
-                alt=""
-                maxH="90dvh"
-                maxW="95vw"
-                objectFit="contain"
-                borderRadius="md"
-              />
-            ) : null}
+          <Dialog.Content bg='transparent' shadow='none' alignItems='center' justifyContent='center' onClick={onClose}>
+            {src ? <Image src={src} alt='' maxH='90dvh' maxW='95vw' objectFit='contain' borderRadius='md' /> : null}
             <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" variant="solid" />
+              <CloseButton size='sm' variant='solid' />
             </Dialog.CloseTrigger>
           </Dialog.Content>
         </Dialog.Positioner>
@@ -210,21 +163,16 @@ export function AddFilesButton({
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => input.current?.click()}
-        loading={loading}
-      >
+      <Button size='sm' variant='outline' onClick={() => input.current?.click()} loading={loading}>
         <LuPaperclip /> {children ?? 'Lisää liite'}
       </Button>
       <input
         ref={input}
-        type="file"
+        type='file'
         accept={ATTACHMENT_ACCEPT}
         multiple
         hidden
-        onChange={e => {
+        onChange={(e) => {
           const { files, rejected } = attachableFiles(e.target.files);
           if (rejected) {
             toaster.warning({
@@ -250,6 +198,7 @@ export interface PendingImage {
  * Pending images whose preview URLs are revoked when an image is removed or
  * the owner unmounts.
  */
+// oxlint-disable-next-line react/only-export-components -- pending-image hook is used with the attachment components in this file
 export function usePendingImages() {
   const [images, setImages] = useState<PendingImage[]>([]);
   const urls = useRef(new Set<string>());
@@ -257,47 +206,41 @@ export function usePendingImages() {
   useEffect(() => {
     const live = urls.current;
     return () => {
-      live.forEach(url => URL.revokeObjectURL(url));
+      live.forEach((url) => URL.revokeObjectURL(url));
       live.clear();
     };
   }, []);
 
   const add = (files: File[]) => {
-    const added = files.map(file => {
+    const added = files.map((file) => {
       // Revoked through `urls`: by remove, or on unmount.
       // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke
       const url = URL.createObjectURL(file);
       urls.current.add(url);
       return { id: crypto.randomUUID(), file, url };
     });
-    setImages(list => [...list, ...added]);
+    setImages((list) => [...list, ...added]);
   };
   const revoke = (list: PendingImage[]) =>
-    list.forEach(image => {
+    list.forEach((image) => {
       URL.revokeObjectURL(image.url);
       urls.current.delete(image.url);
     });
   const remove = (id: string) => {
-    revoke(images.filter(image => image.id === id));
-    setImages(list => list.filter(image => image.id !== id));
+    revoke(images.filter((image) => image.id === id));
+    setImages((list) => list.filter((image) => image.id !== id));
   };
   return { images, add, remove };
 }
 
 /** Thumbnails for images not uploaded yet (new ticket dialog). */
-export function PendingImages({
-  images,
-  onRemove,
-}: {
-  images: PendingImage[];
-  onRemove: (id: string) => void;
-}) {
+export function PendingImages({ images, onRemove }: { images: PendingImage[]; onRemove: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   if (images.length === 0) return null;
   return (
     <>
       <SimpleGrid columns={{ base: 3, md: 4 }} gap={2}>
-        {images.map(image => {
+        {images.map((image) => {
           const type = attachmentType(image.file.name, image.file.type) ?? '';
           const file = isImage(type) ? undefined : { size: image.file.size };
           return (
@@ -334,7 +277,7 @@ export function TicketImages({
   return (
     <>
       <SimpleGrid columns={{ base: 3, md: 4 }} gap={2}>
-        {attachments.map(attachment => (
+        {attachments.map((attachment) => (
           <StoredThumb
             key={attachment.id}
             ticketId={ticketId}
@@ -344,7 +287,7 @@ export function TicketImages({
           />
         ))}
         {Array.from({ length: uploading }, (_, i) => (
-          <Thumb key={`up-${i}`} src={null} alt="Ladataan" />
+          <Thumb key={`up-${i}`} src={null} alt='Ladataan' />
         ))}
       </SimpleGrid>
       <Lightbox src={open} onClose={() => setOpen(null)} />
@@ -354,9 +297,9 @@ export function TicketImages({
 
 export function PasteHint() {
   return (
-    <Text fontSize="xs" color="fg.subtle">
-      Voit myös liittää kuvakaappauksen leikepöydältä tai raahata tähän kuvia,
-      PDF:iä, lokeja tai muita tekstitiedostoja.
+    <Text fontSize='xs' color='fg.subtle'>
+      Voit myös liittää kuvakaappauksen leikepöydältä tai raahata tähän kuvia, PDF:iä, lokeja tai muita
+      tekstitiedostoja.
     </Text>
   );
 }

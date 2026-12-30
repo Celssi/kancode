@@ -16,18 +16,10 @@ import {
   type TicketRisk,
 } from '../../shared/types.ts';
 import type { ReferenceCheckout } from '../../shared/referenceRepos.ts';
-import {
-  assessRunDiff,
-  settleTestGateHold,
-  testGateLogLine,
-} from '../../shared/testGate.ts';
+import { assessRunDiff, settleTestGateHold, testGateLogLine } from '../../shared/testGate.ts';
 import { db } from './config.ts';
 import type { EventLog } from './events.ts';
-import {
-  finishRun,
-  transitionOwnTicket,
-  type RunContext,
-} from './lifecycle.ts';
+import { finishRun, transitionOwnTicket, type RunContext } from './lifecycle.ts';
 import { noteTestGateOnPull } from './pullRequest.ts';
 import type { RepoSession } from './repo.ts';
 import { riskPrompt } from './risk.ts';
@@ -42,7 +34,7 @@ export async function fixCiGate(
   repo: RepoSession,
   baseSha: string,
   ticket: Ticket,
-  log: EventLog
+  log: EventLog,
 ): Promise<{ stored: TestGateHold | null; tripped: boolean }> {
   const assessment = assessRunDiff({
     kind: 'fix_ci',
@@ -64,23 +56,16 @@ export async function askUser(
   ticket: Ticket,
   project: Project,
   question: string,
-  baseSha: string | null = null
+  baseSha: string | null = null,
 ) {
-  if (
-    await repo.commitAll(`WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}`)
-  ) {
+  if (await repo.commitAll(`WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}`)) {
     await repo.push();
   }
   // A fix_ci pause can already have weakened tests. Record that before the
   // ticket leaves in_progress, or the next green CI would merge it.
   const gate = baseSha ? await fixCiGate(repo, baseSha, ticket, ctx.log) : null;
   if (gate?.tripped && gate.stored && ticket.prNumber) {
-    await noteTestGateOnPull(
-      project,
-      ticket.prNumber,
-      gate.stored.reason,
-      ctx.log
-    );
+    await noteTestGateOnPull(project, ticket.prNumber, gate.stored.reason, ctx.log);
   }
   await addComment(db, ticket.id, 'agent', question);
   await transitionOwnTicket(
@@ -89,7 +74,7 @@ export async function askUser(
       status: 'needs_input',
       ...(gate ? { testGateHold: gate.stored } : {}),
     },
-    gate?.tripped && gate.stored ? gate.stored.reason : undefined
+    gate?.tripped && gate.stored ? gate.stored.reason : undefined,
   );
   await finishRun(ctx, {
     status: 'needs_input',
@@ -112,22 +97,12 @@ export async function assess(
   branch: string,
   images: string[],
   skippedImages: number,
-  references: ReferenceCheckout[]
+  references: ReferenceCheckout[],
 ): Promise<string | null> {
   await ctx.runRef.update({ activity: 'risk_assessment' });
   await ctx.log.phase('planning', 'Arvioidaan riskit');
   try {
-    return await assessOutcome(
-      ctx,
-      repo,
-      session,
-      loaded,
-      chain,
-      branch,
-      images,
-      skippedImages,
-      references
-    );
+    return await assessOutcome(ctx, repo, session, loaded, chain, branch, images, skippedImages, references);
   } finally {
     await ctx.runRef.update({ activity: null }).catch(() => {});
   }
@@ -142,7 +117,7 @@ async function assessOutcome(
   branch: string,
   images: string[],
   skippedImages: number,
-  references: ReferenceCheckout[]
+  references: ReferenceCheckout[],
 ): Promise<string | null> {
   const { ticket, project } = loaded;
   const { parent, parts } = chain;
@@ -162,7 +137,7 @@ async function assessOutcome(
       references,
       allowSplit,
     }),
-    { assess: true }
+    { assess: true },
   );
   // The assessment may not change the tree; drop anything it left behind.
   await repo.discardChanges();
@@ -185,13 +160,10 @@ async function assessOutcome(
   };
   const split = allowSplit ? normalizeSplitParts(outcome.splitParts ?? []) : [];
   const splitting = shouldAutoSplitParts(split);
-  const splitList = split.map(part => `- ${part.title}`).join('\n');
+  const splitList = split.map((part) => `- ${part.title}`).join('\n');
   if (splitting && !needsApproval(risk.level, project.riskThreshold)) {
     await transitionOwnTicket(ctx, { risk });
-    ctx.log.add(
-      'status',
-      `Riskiarvio: ${RISK_LABEL[risk.level]} – pilkotaan ${split.length} osaan`
-    );
+    ctx.log.add('status', `Riskiarvio: ${RISK_LABEL[risk.level]} – pilkotaan ${split.length} osaan`);
     await createSplitChain(db, ticket.id, split);
     await finishRun(ctx, {
       status: 'succeeded',
@@ -206,7 +178,7 @@ async function assessOutcome(
       'status',
       riskHolderId !== ticket.id
         ? `Riskiarvio tallennettu päätikettiin (${RISK_LABEL[risk.level]}) – jatketaan osan toteutukseen`
-        : `Riskiarvio: ${RISK_LABEL[risk.level]} – jatketaan toteutukseen`
+        : `Riskiarvio: ${RISK_LABEL[risk.level]} – jatketaan toteutukseen`,
     );
     return risk.plan;
   }
@@ -222,14 +194,10 @@ async function assessOutcome(
       splitting
         ? `\n\nAgentti ehdottaa pilkkomista ${split.length} osaan; hyväksyntä luo osat ja ajaa ne järjestyksessä:\n\n${splitList}`
         : ''
-    }`
+    }`,
   );
   if (riskHolderId !== ticket.id) {
-    await transitionOwnTicket(
-      ctx,
-      { status: 'todo', currentRunId: null },
-      'Odottaa päätiketin riskilupaa.'
-    );
+    await transitionOwnTicket(ctx, { status: 'todo', currentRunId: null }, 'Odottaa päätiketin riskilupaa.');
   }
   await finishRun(ctx, {
     status: 'needs_approval',

@@ -23,7 +23,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <Center h="100dvh">
+      <Center h='100dvh'>
         <Spinner />
       </Center>
     );

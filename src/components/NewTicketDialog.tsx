@@ -1,20 +1,7 @@
 'use client';
 
-import {
-  useState,
-  type ClipboardEvent,
-  type DragEvent,
-  type KeyboardEvent,
-} from 'react';
-import {
-  Button,
-  HStack,
-  Input,
-  SegmentGroup,
-  Stack,
-  Text,
-  Textarea,
-} from '@chakra-ui/react';
+import { useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
+import { Button, HStack, Input, SegmentGroup, Stack, Text, Textarea } from '@chakra-ui/react';
 import { LuSparkles } from 'react-icons/lu';
 import { keptReferenceRepos } from '@shared/referenceRepos';
 import type { Priority, Project } from '@shared/types';
@@ -23,16 +10,8 @@ import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
 import { AppDialog } from '@/components/ui/app-dialog';
-import {
-  attachableFiles,
-  uploadAttachmentsSequential,
-} from '@/lib/attachments';
-import {
-  AddFilesButton,
-  PasteHint,
-  PendingImages,
-  usePendingImages,
-} from '@/components/Attachments';
+import { attachableFiles, uploadAttachmentsSequential } from '@/lib/attachments';
+import { AddFilesButton, PasteHint, PendingImages, usePendingImages } from '@/components/Attachments';
 import { DraftOptions } from '@/components/DraftOptions';
 import { ReferenceReposField } from '@/components/ReferenceReposField';
 
@@ -61,8 +40,8 @@ export function NewTicketDialog({
   const [referenceRepos, setReferenceRepos] = useState<string[]>([]);
   const [beforeRefine, setBeforeRefine] = useState<Draft | null>(null);
   // The column the dialog was opened from, until the user picks another.
-  const [chosenTarget, setTarget] = useState<Target | null>(null);
-  const target = chosenTarget ?? status ?? 'backlog';
+  const [targetChoice, setTargetChoice] = useState<Target | null>(null);
+  const target = targetChoice ?? status ?? 'backlog';
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
   const { images, add: addImages, remove: removeImage } = usePendingImages();
@@ -83,7 +62,7 @@ export function NewTicketDialog({
     if (files.length) addImages(files);
   };
 
-  const set = (patch: Partial<Draft>) => setDraft(d => ({ ...d, ...patch }));
+  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const canSave = draft.title.trim().length > 0 && !saving && !refining;
 
   const refine = async () => {
@@ -120,15 +99,12 @@ export function NewTicketDialog({
       });
       const attachmentFailures = await uploadAttachmentsSequential(
         id,
-        images.map(image => image.file)
+        images.map((image) => image.file),
       );
       if (target === 'todo') await api(`/api/tickets/${id}/start`, {});
       // The parent opens the next dialog with a new key, which starts empty.
       onClose();
-      const savedTitle =
-        target === 'todo'
-          ? 'Tiketti lisätty agentin jonoon'
-          : 'Tiketti lisätty backlogiin';
+      const savedTitle = target === 'todo' ? 'Tiketti lisätty agentin jonoon' : 'Tiketti lisätty backlogiin';
       if (attachmentFailures > 0) {
         toaster.warning({
           title: savedTitle,
@@ -155,60 +131,50 @@ export function NewTicketDialog({
     <AppDialog
       open={status !== null}
       onClose={onClose}
-      size="lg"
-      title="Uusi tiketti"
+      size='lg'
+      title='Uusi tiketti'
       footer={
-        <HStack w="full" justify="space-between" gap={3}>
-          <Text
-            fontSize="xs"
-            color="fg.subtle"
-            display={{ base: 'none', md: 'block' }}
-          >
+        <HStack w='full' justify='space-between' gap={3}>
+          <Text fontSize='xs' color='fg.subtle' display={{ base: 'none', md: 'block' }}>
             ⌘/Ctrl + Enter tallentaa
           </Text>
           <Button
-            colorPalette="purple"
+            colorPalette='purple'
             onClick={save}
             loading={saving}
             disabled={!canSave}
-            ms="auto"
+            ms='auto'
             w={{ base: 'full', md: 'auto' }}
           >
-            {target === 'todo'
-              ? 'Lisää ja käynnistä agentti'
-              : 'Lisää backlogiin'}
+            {target === 'todo' ? 'Lisää ja käynnistä agentti' : 'Lisää backlogiin'}
           </Button>
         </HStack>
       }
     >
-      <Stack
-        gap={3}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        onDragOver={e => e.preventDefault()}
-        onDrop={onDrop}
-      >
+      <Stack gap={3} onKeyDown={onKeyDown} onPaste={onPaste} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
         <Input
+          // The dialog opens so the user can type the title immediately.
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- new-ticket dialog is opened to type the title
           autoFocus
-          size="lg"
-          fontWeight="medium"
-          placeholder="Mitä pitää tehdä?"
+          size='lg'
+          fontWeight='medium'
+          placeholder='Mitä pitää tehdä?'
           value={draft.title}
-          onChange={e => set({ title: e.target.value })}
+          onChange={(e) => set({ title: e.target.value })}
         />
         <Textarea
-          placeholder="Kuvaus (markdown). Kerro tavoite, rajaukset ja miten tuloksen voi todentaa – tai kirjoita pari riviä ja anna AI:n hioa."
+          placeholder='Kuvaus (markdown). Kerro tavoite, rajaukset ja miten tuloksen voi todentaa – tai kirjoita pari riviä ja anna AI:n hioa.'
           value={draft.description}
-          onChange={e => set({ description: e.target.value })}
-          minH="160px"
+          onChange={(e) => set({ description: e.target.value })}
+          minH='160px'
           maxH={{ base: '40dvh', md: '360px' }}
           autoresize
-          fontSize="sm"
+          fontSize='sm'
         />
-        <HStack justify="space-between" flexWrap="wrap" gap={2}>
+        <HStack justify='space-between' flexWrap='wrap' gap={2}>
           <DraftOptions
             priority={draft.priority}
-            onPriority={priority => set({ priority })}
+            onPriority={(priority) => set({ priority })}
             onUndoRefine={
               beforeRefine
                 ? () => {
@@ -221,11 +187,11 @@ export function NewTicketDialog({
           <HStack gap={2}>
             <AddFilesButton onFiles={addImages}>Liite</AddFilesButton>
             <Button
-              size="sm"
-              variant="outline"
+              size='sm'
+              variant='outline'
               onClick={refine}
               loading={refining}
-              loadingText="AI hioo…"
+              loadingText='AI hioo…'
               disabled={!draft.title.trim()}
             >
               <LuSparkles /> Hio AI:lla
@@ -241,14 +207,10 @@ export function NewTicketDialog({
           onChange={setReferenceRepos}
         />
         <Stack gap={1.5} pt={1}>
-          <Text fontSize="xs" fontWeight="medium" color="fg.muted">
+          <Text fontSize='xs' fontWeight='medium' color='fg.muted'>
             Sarake
           </Text>
-          <SegmentGroup.Root
-            size="sm"
-            value={target}
-            onValueChange={e => setTarget(e.value as Target)}
-          >
+          <SegmentGroup.Root size='sm' value={target} onValueChange={(e) => setTargetChoice(e.value as Target)}>
             <SegmentGroup.Indicator />
             <SegmentGroup.Items
               items={[

@@ -1,12 +1,4 @@
-import type {
-  Priority,
-  RiskLevel,
-  RiskThreshold,
-  Run,
-  RunKind,
-  Ticket,
-  TicketStatus,
-} from '@shared/types';
+import type { Priority, RiskLevel, RiskThreshold, Run, RunKind, Ticket, TicketStatus } from '@shared/types';
 
 // Relative, so node --test can run this file without the path alias.
 export { RISK_LABEL } from '../../shared/types.ts';
@@ -21,14 +13,13 @@ export const RISK_COLOR: Record<RiskLevel, string> = {
 };
 
 /** The project setting's choices, in the order shown. */
-export const RISK_THRESHOLD_OPTIONS: { value: RiskThreshold; label: string }[] =
-  [
-    { value: 'off', label: 'Pois päältä' },
-    { value: 'low', label: 'Kysy aina' },
-    { value: 'medium', label: 'Kohtalaisesta riskistä alkaen' },
-    { value: 'high', label: 'Korkeasta riskistä alkaen (oletus)' },
-    { value: 'critical', label: 'Vain kriittisestä riskistä' },
-  ];
+export const RISK_THRESHOLD_OPTIONS: { value: RiskThreshold; label: string }[] = [
+  { value: 'off', label: 'Pois päältä' },
+  { value: 'low', label: 'Kysy aina' },
+  { value: 'medium', label: 'Kohtalaisesta riskistä alkaen' },
+  { value: 'high', label: 'Korkeasta riskistä alkaen (oletus)' },
+  { value: 'critical', label: 'Vain kriittisestä riskistä' },
+];
 
 export const RUN_KIND_LABEL: Record<RunKind, string> = {
   implement: 'Toteutus',
@@ -98,7 +89,7 @@ export const COLUMNS: ColumnDef[] = [
 ];
 
 export function columnOf(status: TicketStatus): ColumnDef {
-  return COLUMNS.find(c => c.statuses.includes(status)) ?? BACKLOG;
+  return COLUMNS.find((c) => c.statuses.includes(status)) ?? BACKLOG;
 }
 
 const PRIORITY_RANK = { high: 0, normal: 1, low: 2 } as const;
@@ -161,9 +152,7 @@ export function isQueued(ticket: Ticket): boolean {
  * The test-gate warning is shown until the ticket is done. A hold with no
  * files or skips is not one.
  */
-export function testGateVisible(
-  ticket: Pick<Ticket, 'status' | 'testGateHold'>
-): boolean {
+export function testGateVisible(ticket: Pick<Ticket, 'status' | 'testGateHold'>): boolean {
   return ticket.status !== 'done' && testGateHoldsMerge(ticket.testGateHold);
 }
 
@@ -181,10 +170,7 @@ export function hasCardBadges(ticket: Ticket): boolean {
   ) {
     return true;
   }
-  if (
-    ticket.splitFromTicketId ||
-    (ticket.splitIntoTicketIds?.length ?? 0) > 0
-  ) {
+  if (ticket.splitFromTicketId || (ticket.splitIntoTicketIds?.length ?? 0) > 0) {
     return true;
   }
   if (ticket.prNumber) return true;
@@ -205,11 +191,7 @@ export function hasCardBadges(ticket: Ticket): boolean {
  * board), a ticket may only be dragged while its own project is on the
  * board, so a drag never moves a ticket between projects.
  */
-export function canDrop(
-  ticket: Ticket,
-  target: ColumnDef,
-  projectIds?: ReadonlySet<string>
-): boolean {
+export function canDrop(ticket: Ticket, target: ColumnDef, projectIds?: ReadonlySet<string>): boolean {
   if (projectIds && !projectIds.has(ticket.projectId)) {
     return false;
   }
@@ -218,11 +200,7 @@ export function canDrop(
   // Only Kancode moves tickets into In progress and Review.
   if (target.id === 'agent' || target.id === 'review') return false;
   // An active run is stopped from the ticket view, not by dragging.
-  if (
-    ticket.status === 'in_progress' ||
-    ticket.status === 'needs_input' ||
-    ticket.status === 'needs_approval'
-  ) {
+  if (ticket.status === 'in_progress' || ticket.status === 'needs_input' || ticket.status === 'needs_approval') {
     return false;
   }
   if (isQueued(ticket)) return false;
@@ -284,17 +262,14 @@ function fold(text: string): string {
 }
 
 /** Tickets matching the search text (every word) and the chosen priorities. */
-export function filterTickets(
-  tickets: Ticket[],
-  filter: TicketFilter
-): Ticket[] {
+export function filterTickets(tickets: Ticket[], filter: TicketFilter): Ticket[] {
   const words = fold(filter.query).split(/\s+/).filter(Boolean);
   const priorities = new Set(filter.priorities);
-  return tickets.filter(ticket => {
+  return tickets.filter((ticket) => {
     if (priorities.size > 0 && !priorities.has(ticket.priority)) return false;
     if (words.length === 0) return true;
     const text = fold(`${ticket.title} ${ticket.description}`);
-    return words.every(word => text.includes(word));
+    return words.every((word) => text.includes(word));
   });
 }
 
@@ -312,11 +287,7 @@ export function countBacklog(tickets: Ticket[]): Map<string, number> {
  * The repository name with its backlog count, e.g. "Celssi/kancode (5)".
  * Without counts (still loading) just the name.
  */
-export function repoLabel(
-  repoFullName: string,
-  projectId: string,
-  counts: Map<string, number> | null
-): string {
+export function repoLabel(repoFullName: string, projectId: string, counts: Map<string, number> | null): string {
   if (!counts) return repoFullName;
   return `${repoFullName} (${counts.get(projectId) ?? 0})`;
 }

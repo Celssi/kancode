@@ -23,7 +23,7 @@ export function TicketDrawer({
     <Drawer.Root
       open={ticket !== null}
       initialFocusEl={() => contentRef.current}
-      onOpenChange={e => {
+      onOpenChange={(e) => {
         if (!e.open) onClose();
       }}
       placement={{ base: 'bottom', md: 'end' }}
@@ -35,10 +35,10 @@ export function TicketDrawer({
           <Drawer.Content
             ref={contentRef}
             tabIndex={-1}
-            outline="none"
+            outline='none'
             borderTopRadius={{ base: '2xl', md: 0 }}
             maxH={{ base: '94dvh', md: '100dvh' }}
-            pb="env(safe-area-inset-bottom)"
+            pb='env(safe-area-inset-bottom)'
           >
             {ticket ? (
               <TicketDrawerBody
@@ -51,7 +51,7 @@ export function TicketDrawer({
               />
             ) : null}
             <Drawer.CloseTrigger asChild>
-              <CloseButton size="sm" />
+              <CloseButton size='sm' />
             </Drawer.CloseTrigger>
           </Drawer.Content>
         </Drawer.Positioner>

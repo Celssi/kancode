@@ -27,17 +27,17 @@ export function AppDialog({
   return (
     <Dialog.Root
       open={open}
-      onOpenChange={e => !e.open && onClose()}
+      onOpenChange={(e) => !e.open && onClose()}
       size={size}
-      placement="center"
-      scrollBehavior="inside"
-      motionPreset="slide-in-bottom"
+      placement='center'
+      scrollBehavior='inside'
+      motionPreset='slide-in-bottom'
     >
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner p={{ base: 0, md: 4 }}>
           <Dialog.Content
-            w="full"
+            w='full'
             maxW={{ base: '100vw', md: MAX_WIDTH[size] }}
             h={{ base: '100dvh', md: 'auto' }}
             maxH={{ base: '100dvh', md: 'min(85dvh, 760px)' }}
@@ -51,8 +51,8 @@ export function AppDialog({
             <Dialog.Body>{children}</Dialog.Body>
             {footer ? (
               <Dialog.Footer
-                borderTopWidth="1px"
-                borderColor="border.muted"
+                borderTopWidth='1px'
+                borderColor='border.muted'
                 pt={3}
                 pb={{ base: 'max(1rem, env(safe-area-inset-bottom))', md: 4 }}
               >
@@ -60,7 +60,7 @@ export function AppDialog({
               </Dialog.Footer>
             ) : null}
             <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" />
+              <CloseButton size='sm' />
             </Dialog.CloseTrigger>
           </Dialog.Content>
         </Dialog.Positioner>

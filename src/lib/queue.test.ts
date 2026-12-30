@@ -8,7 +8,7 @@ const run = (
   id: string,
   status: RunStatus,
   startedAt: number,
-  extra: { priority?: Priority; heartbeatAt?: number } = {}
+  extra: { priority?: Priority; heartbeatAt?: number } = {},
 ): ActiveRun => ({
   id,
   ticketId: `t-${id}`,
@@ -37,19 +37,19 @@ test('buildQueue lists running runs oldest first, then the queue in start order'
       run('r-old', 'running', 200, { heartbeatAt: 950 }),
       run('q-legacy', 'queued', 300),
     ],
-    now
+    now,
   );
   assert.deepEqual(
-    view.running.map(e => e.run.id),
-    ['r-old', 'r-new']
+    view.running.map((e) => e.run.id),
+    ['r-old', 'r-new'],
   );
   assert.deepEqual(
-    view.queued.map(e => [e.run.id, e.position]),
+    view.queued.map((e) => [e.run.id, e.position]),
     [
       ['q-high', 1],
       ['q-legacy', 2],
       ['q-low', 3],
-    ]
+    ],
   );
   assert.equal(view.running[0]?.position, null);
   assert.equal(view.running[0]?.elapsedMs, 800);
@@ -64,14 +64,14 @@ test('buildQueue marks a running run without a recent heartbeat stale', () => {
       run('alive', 'running', 0, { heartbeatAt: now - 1000 }),
       run('waiting', 'queued', 0),
     ],
-    now
+    now,
   );
   assert.deepEqual(
-    view.running.map(e => [e.run.id, e.stale]),
+    view.running.map((e) => [e.run.id, e.stale]),
     [
       ['dead', true],
       ['alive', false],
-    ]
+    ],
   );
   assert.equal(view.queued[0]?.stale, false);
 });

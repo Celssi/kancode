@@ -28,7 +28,7 @@ test('a blocking review context carries severity, file and line', () => {
           suggestion: 'Palauta tyhjä taulukko.',
         },
       ],
-    })
+    }),
   );
   assert.match(text, /Estävä/);
   assert.match(text, /src\/a\.ts:12/);
@@ -55,7 +55,7 @@ test('an empty suggestion leaves no null in the text', () => {
           suggestion: null,
         },
       ],
-    })
+    }),
   );
   assert.doesNotMatch(text, /null/);
   assert.match(text, /Nimeä selkeämmin\./);

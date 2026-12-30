@@ -23,17 +23,12 @@ test('isRetryableGeminiError matches transient Vertex errors', () => {
 test('isRetryableOllamaError matches llama-server tool JSON flakes', () => {
   assert.equal(
     isRetryableOllamaError(
-      'API Error: 500 llama-server returned invalid tool call arguments for "Read": unexpected end of JSON input'
+      'API Error: 500 llama-server returned invalid tool call arguments for "Read": unexpected end of JSON input',
     ),
-    true
+    true,
   );
   assert.equal(isRetryableOllamaError('budget exceeded'), false);
-  assert.equal(
-    isRetryableOllamaError(
-      'The response exceeded the 65536 output token maximum'
-    ),
-    true
-  );
+  assert.equal(isRetryableOllamaError('The response exceeded the 65536 output token maximum'), true);
 });
 
 test('retryPlan keeps resuming the conversation that broke off', () => {
@@ -66,14 +61,11 @@ test('isImagePath matches files Read sends as images', () => {
 test('an image error starts the next attempt clean', () => {
   assert.equal(
     isImageInputError(
-      'API Error: 500 image input is not supported - hint: if this is unexpected, you may need to provide the mmproj.'
+      'API Error: 500 image input is not supported - hint: if this is unexpected, you may need to provide the mmproj.',
     ),
-    true
+    true,
   );
-  assert.equal(
-    isImageInputError('API Error: 500 llama-server returned'),
-    false
-  );
+  assert.equal(isImageInputError('API Error: 500 llama-server returned'), false);
   assert.deepEqual(
     retryPlan({
       attempt: 2,
@@ -82,6 +74,6 @@ test('an image error starts the next attempt clean', () => {
       failed: 's1',
       imageError: true,
     }),
-    { resume: null, prompt: 'p' }
+    { resume: null, prompt: 'p' },
   );
 });

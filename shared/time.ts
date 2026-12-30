@@ -13,26 +13,13 @@ function zoneOffset(ts: number, timeZone: string): number {
     minute: 'numeric',
     second: 'numeric',
   }).formatToParts(ts);
-  const get = (type: string) =>
-    Number(parts.find(part => part.type === type)?.value ?? 0);
-  const asUtc = Date.UTC(
-    get('year'),
-    get('month') - 1,
-    get('day'),
-    get('hour'),
-    get('minute'),
-    get('second')
-  );
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
   return asUtc - Math.floor(ts / 1000) * 1000;
 }
 
 /** Midnight in the time zone on the given local date. */
-function localMidnight(
-  year: number,
-  month: number,
-  day: number,
-  timeZone: string
-): number {
+function localMidnight(year: number, month: number, day: number, timeZone: string): number {
   const guess = Date.UTC(year, month, day);
   return guess - zoneOffset(guess - zoneOffset(guess, timeZone), timeZone);
 }
@@ -44,8 +31,7 @@ function localDate(ts: number, timeZone: string) {
     month: 'numeric',
     day: 'numeric',
   }).formatToParts(ts);
-  const get = (type: string) =>
-    Number(parts.find(part => part.type === type)?.value ?? 0);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
   return { year: get('year'), month: get('month') - 1, day: get('day') };
 }
 

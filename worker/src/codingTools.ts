@@ -34,8 +34,7 @@ function insideRoot(root: string, requested: string): string {
 export const CODING_TOOLS: ToolSpec[] = [
   {
     name: 'Read',
-    description:
-      'Read a text file or list a directory. Optional offset and limit are 1-based line numbers.',
+    description: 'Read a text file or list a directory. Optional offset and limit are 1-based line numbers.',
     parameters: {
       type: 'object',
       properties: {
@@ -48,8 +47,7 @@ export const CODING_TOOLS: ToolSpec[] = [
   },
   {
     name: 'Write',
-    description:
-      'Create or overwrite a UTF-8 file. Parent directories are created.',
+    description: 'Create or overwrite a UTF-8 file. Parent directories are created.',
     parameters: {
       type: 'object',
       properties: {
@@ -101,8 +99,7 @@ export const CODING_TOOLS: ToolSpec[] = [
   },
   {
     name: 'Bash',
-    description:
-      'Run a shell command in the repository. Combined output is returned.',
+    description: 'Run a shell command in the repository. Combined output is returned.',
     parameters: {
       type: 'object',
       properties: {
@@ -138,7 +135,7 @@ export async function runCodingTool(
   cwd: string,
   name: string,
   args: Record<string, unknown>,
-  options: { allowWrite: boolean; allowBash: boolean; allowImages: boolean }
+  options: { allowWrite: boolean; allowBash: boolean; allowImages: boolean },
 ): Promise<ToolResult> {
   if (name === 'Read') {
     const path = insideRoot(cwd, String(args.file_path ?? ''));
@@ -168,8 +165,7 @@ export async function runCodingTool(
   }
 
   if (name === 'Write') {
-    if (!options.allowWrite)
-      return { text: 'Write is not allowed in this run.' };
+    if (!options.allowWrite) return { text: 'Write is not allowed in this run.' };
     const path = insideRoot(cwd, String(args.file_path ?? ''));
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, String(args.content ?? ''), 'utf8');
@@ -177,8 +173,7 @@ export async function runCodingTool(
   }
 
   if (name === 'Edit') {
-    if (!options.allowWrite)
-      return { text: 'Edit is not allowed in this run.' };
+    if (!options.allowWrite) return { text: 'Edit is not allowed in this run.' };
     const path = insideRoot(cwd, String(args.file_path ?? ''));
     const current = await readFile(path, 'utf8');
     const oldString = String(args.old_string ?? '');
@@ -192,9 +187,7 @@ export async function runCodingTool(
       };
     }
     const next =
-      args.replace_all === true
-        ? current.split(oldString).join(newString)
-        : current.replace(oldString, newString);
+      args.replace_all === true ? current.split(oldString).join(newString) : current.replace(oldString, newString);
     await writeFile(path, next, 'utf8');
     return { text: `Edited ${relative(cwd, path)}` };
   }
@@ -207,13 +200,10 @@ export async function runCodingTool(
 
   if (name === 'Grep') {
     const target = args.path ? insideRoot(cwd, String(args.path)) : cwd;
-    const glob =
-      typeof args.glob === 'string'
-        ? ` --glob ${JSON.stringify(args.glob)}`
-        : '';
+    const glob = typeof args.glob === 'string' ? ` --glob ${JSON.stringify(args.glob)}` : '';
     const result = await sh(
       `rg -n --hidden --glob '!.git'${glob} -- ${JSON.stringify(String(args.pattern ?? ''))} ${JSON.stringify(target)}`,
-      { cwd, timeoutMs: 30_000, login: false }
+      { cwd, timeoutMs: 30_000, login: false },
     );
     return { text: (result.output || '(no matches)').slice(0, 80_000) };
   }
@@ -221,9 +211,7 @@ export async function runCodingTool(
   if (name === 'Bash') {
     if (!options.allowBash) return { text: 'Bash is not allowed in this run.' };
     const timeout =
-      typeof args.timeout === 'number' && args.timeout > 0
-        ? Math.min(args.timeout, 10 * 60_000)
-        : 120_000;
+      typeof args.timeout === 'number' && args.timeout > 0 ? Math.min(args.timeout, 10 * 60_000) : 120_000;
     const result = await sh(String(args.command ?? ''), {
       cwd,
       timeoutMs: timeout,

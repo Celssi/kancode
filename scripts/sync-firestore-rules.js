@@ -11,9 +11,7 @@ try {
   for (const line of envContent.split('\n')) {
     const match = line.match(/^NEXT_PUBLIC_ALLOWED_EMAILS=(.+)$/);
     if (match) {
-      process.env.NEXT_PUBLIC_ALLOWED_EMAILS = match[1]
-        .trim()
-        .replace(/^["']|["']$/g, '');
+      process.env.NEXT_PUBLIC_ALLOWED_EMAILS = match[1].trim().replace(/^["']|["']$/g, '');
       break;
     }
   }
@@ -24,16 +22,14 @@ try {
 const allowedEmailsEnv = process.env.NEXT_PUBLIC_ALLOWED_EMAILS;
 const allowedEmails = (allowedEmailsEnv ?? '')
   .split(',')
-  .map(email => email.trim())
+  .map((email) => email.trim())
   .filter(Boolean);
 if (allowedEmails.length === 0) {
-  console.error(
-    'Set NEXT_PUBLIC_ALLOWED_EMAILS in .env.local or the environment'
-  );
+  console.error('Set NEXT_PUBLIC_ALLOWED_EMAILS in .env.local or the environment');
   process.exit(1);
 }
 
-const emailsList = allowedEmails.map(email => `        '${email}'`).join(',\n');
+const emailsList = allowedEmails.map((email) => `        '${email}'`).join(',\n');
 const nextBlock = `function isAllowedUser() {
       return request.auth.token.email in [
 ${emailsList}
@@ -41,8 +37,7 @@ ${emailsList}
     }`;
 
 const rules = fs.readFileSync(rulesPath, 'utf8');
-const emailListPattern =
-  /function isAllowedUser\(\) \{\s*return request\.auth\.token\.email in \[[\s\S]*?\];\s*\}/;
+const emailListPattern = /function isAllowedUser\(\) \{\s*return request\.auth\.token\.email in \[[\s\S]*?\];\s*\}/;
 
 if (!rules.match(emailListPattern)) {
   console.error('Could not find isAllowedUser() email list in firestore.rules');

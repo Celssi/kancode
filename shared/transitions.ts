@@ -13,7 +13,7 @@ export async function transitionTicket(
   db: Firestore,
   ticketId: string,
   patch: Partial<Omit<Ticket, 'id'>>,
-  comment?: string
+  comment?: string,
 ) {
   await db
     .collection('tickets')
@@ -31,13 +31,11 @@ export async function afterTransition(
   db: Firestore,
   ticketId: string,
   patch: Partial<Omit<Ticket, 'id'>>,
-  comment?: string
+  comment?: string,
 ) {
   if (comment) await addComment(db, ticketId, 'system', comment);
   if (patch.status) await notifyTicket(db, ticketId, patch.status);
   if (patch.status === 'done') {
-    await queueUnblocked(db, ticketId).catch(error =>
-      console.error('Starting dependent tickets failed', error)
-    );
+    await queueUnblocked(db, ticketId).catch((error) => console.error('Starting dependent tickets failed', error));
   }
 }

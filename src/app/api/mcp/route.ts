@@ -5,16 +5,8 @@ import { kancodeMcpServer } from '@/lib/server/mcpServer';
 import { CORS, mcpChallenge, mcpResource } from '@/lib/server/oauth';
 import { publicOrigin, verifyAccessToken } from '@/lib/server/oauthStore';
 
-function rpcError(
-  status: number,
-  code: number,
-  message: string,
-  headers?: Record<string, string>
-) {
-  return Response.json(
-    { jsonrpc: '2.0', error: { code, message }, id: null },
-    { status, headers }
-  );
+function rpcError(status: number, code: number, message: string, headers?: Record<string, string>) {
+  return Response.json({ jsonrpc: '2.0', error: { code, message }, id: null }, { status, headers });
 }
 
 /** An API key (`kc_…`) or an OAuth access token (`kca_…`) is accepted. */

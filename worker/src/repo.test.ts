@@ -33,10 +33,7 @@ test('mergeRef returns the files left in conflict', async () => {
   const { dir } = await divergedRepo('feature', 'main');
   assert.deepEqual(await mergeRef(dir, 'main'), ['a.txt']);
   assert.match(await readFile(path.join(dir, 'a.txt'), 'utf8'), /<<<<<<</);
-  assert.equal(
-    await readFile(path.join(dir, 'b.txt'), 'utf8'),
-    'b from main\n'
-  );
+  assert.equal(await readFile(path.join(dir, 'b.txt'), 'utf8'), 'b from main\n');
 });
 
 test('mergeRef commits a clean merge', async () => {

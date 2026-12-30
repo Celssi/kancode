@@ -1,15 +1,7 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import {
-  maxConcurrentRuns,
-  resolveLlmConfig,
-  type Env,
-  type LlmSettings,
-} from '../../shared/llm.ts';
+import { maxConcurrentRuns, resolveLlmConfig, type Env, type LlmSettings } from '../../shared/llm.ts';
 import { localRunnerId } from '../../shared/runnerId.ts';
-import {
-  RUNNERS_COLLECTION,
-  type LocalRunnerStatus,
-} from '../../shared/types.ts';
+import { RUNNERS_COLLECTION, type LocalRunnerStatus } from '../../shared/types.ts';
 
 /** Model names from an Ollama `/api/tags` response, sorted. Pure. */
 export function ollamaModelNames(tags: unknown): string[] {
@@ -39,13 +31,9 @@ function sameModel(a: string, b: string): boolean {
  * A run on a machine without Ollama or the model fails in seconds, and the
  * failed run would hand the machine the next one.
  */
-export function runnerProblems(input: {
-  reachable: boolean;
-  models: readonly string[];
-  model: string;
-}): string[] {
+export function runnerProblems(input: { reachable: boolean; models: readonly string[]; model: string }): string[] {
   if (!input.reachable) return ['Ollama ei vastaa.'];
-  if (!input.models.some(name => sameModel(name, input.model))) {
+  if (!input.models.some((name) => sameModel(name, input.model))) {
     return [`Mallia ${input.model} ei ole asennettu (ollama pull / create).`];
   }
   return [];
@@ -62,11 +50,7 @@ export const PRESENCE_INTERVAL_MS = 60_000;
  * instances can show the Lokaali / Pilvi toggle, the machines on the
  * dashboard and the installed Ollama models. Never throws.
  */
-export function createPresenceWriter(
-  db: Firestore,
-  env: Env,
-  settings: () => LlmSettings | null
-) {
+export function createPresenceWriter(db: Firestore, env: Env, settings: () => LlmSettings | null) {
   const runnerId = localRunnerId(env);
   let models: string[] = [];
   let reachable = false;
@@ -75,10 +59,7 @@ export function createPresenceWriter(
   async function refreshModels(): Promise<void> {
     if (Date.now() - modelsAt < MODELS_REFRESH_MS) return;
     modelsAt = Date.now();
-    const base = (resolveLlmConfig(env).ollamaBaseUrl ?? '').replace(
-      /\/+$/,
-      ''
-    );
+    const base = (resolveLlmConfig(env).ollamaBaseUrl ?? '').replace(/\/+$/, '');
     if (!base) return;
     try {
       const res = await fetch(`${base}/api/tags`, {
@@ -104,8 +85,7 @@ export function createPresenceWriter(
       runnerId,
       problems,
       heartbeatAt: Date.now(),
-      defaultModel:
-        env.OLLAMA_MODEL?.trim() || env.CLAUDE_MODEL?.trim() || null,
+      defaultModel: env.OLLAMA_MODEL?.trim() || env.CLAUDE_MODEL?.trim() || null,
       models,
       maxRuns: maxConcurrentRuns(env),
     };
@@ -113,7 +93,7 @@ export function createPresenceWriter(
       .collection(RUNNERS_COLLECTION)
       .doc(runnerId)
       .set(status)
-      .catch(error => console.error('Presence write failed', error));
+      .catch((error) => console.error('Presence write failed', error));
     return problems;
   };
 }

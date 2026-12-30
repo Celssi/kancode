@@ -13,10 +13,7 @@ import {
 } from './types.ts';
 
 /** The ticket's attempt count after queueing a run. Pure. */
-export function nextAttempts(
-  attempts: number,
-  options: { restart: boolean; countsAttempt: boolean }
-): number {
+export function nextAttempts(attempts: number, options: { restart: boolean; countsAttempt: boolean }): number {
   if (options.restart) return 1;
   return options.countsAttempt ? attempts + 1 : attempts;
 }
@@ -43,23 +40,15 @@ export async function enqueueRun(
     countsAttempt?: boolean;
     /** The owner approved the risk assessment; the runner skips it. */
     riskApproved?: boolean;
-  } = {}
+  } = {},
 ): Promise<string | null> {
-  const {
-    context = '',
-    restart = false,
-    countsAttempt = true,
-    riskApproved = false,
-  } = options;
+  const { context = '', restart = false, countsAttempt = true, riskApproved = false } = options;
   const ticketRef = db.collection('tickets').doc(ticketId);
   const runRef = db.collection('runs').doc();
   const settingsRef = db.doc(APP_SETTINGS_PATH);
-  return db.runTransaction(async tx => {
+  return db.runTransaction(async (tx) => {
     const now = Date.now();
-    const [snap, settingsSnap] = await Promise.all([
-      tx.get(ticketRef),
-      tx.get(settingsRef),
-    ]);
+    const [snap, settingsSnap] = await Promise.all([tx.get(ticketRef), tx.get(settingsRef)]);
     if (!snap.exists) throw new HttpError(404, 'Tikettiä ei löydy.');
     const ticket = docOf<Ticket>(snap);
     if (ticket.currentRunId) {
@@ -114,10 +103,7 @@ export async function enqueueRun(
 }
 
 /** The context an approved implementation run gets. Pure. */
-export function approvedContext(
-  risk: Pick<TicketRisk, 'level' | 'summary' | 'plan'>,
-  note: string
-): string {
+export function approvedContext(risk: Pick<TicketRisk, 'level' | 'summary' | 'plan'>, note: string): string {
   return [
     `Risk level ${risk.level}: ${risk.summary}`,
     `Plan:\n${risk.plan}`,

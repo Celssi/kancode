@@ -35,8 +35,7 @@ const TEST_CONFIGS: readonly RegExp[] = [
   /^tsconfig\.(?:test|spec)\.[^/]+$/i,
 ];
 
-const TEST_SKIP =
-  /\b(?:it|test|describe|context|suite|specify|t)\s*\.\s*(?:skip|only)\b/;
+const TEST_SKIP = /\b(?:it|test|describe|context|suite|specify|t)\s*\.\s*(?:skip|only)\b/;
 const TEST_X = /\b(?:xdescribe|xit|xtest|xcontext|xspecify)\b/;
 const PYTEST_SKIP =
   /(?:@pytest\.mark\.skip(?:if)?\b|\bpytest\s*\.\s*skip(?:if)?\b|\bunittest\s*\.\s*skip(?:If|Unless)?\b)/;
@@ -67,16 +66,14 @@ export function isTestPath(path: string): boolean {
   const normalized = path.replaceAll('\\', '/').replace(/^\.\//, '');
   if (TEST_FILE.test(normalized) || TEST_DIR.test(normalized)) return true;
   const base = normalized.slice(normalized.lastIndexOf('/') + 1);
-  return TEST_CONFIGS.some(pattern => pattern.test(base));
+  return TEST_CONFIGS.some((pattern) => pattern.test(base));
 }
 
 /**
  * True when a stored hold should stop auto-merge. An empty object does not.
  * Pure.
  */
-export function testGateHoldsMerge(
-  hold: TestGateHold | null | undefined
-): boolean {
+export function testGateHoldsMerge(hold: TestGateHold | null | undefined): boolean {
   if (!hold) return false;
   return hold.files.length > 0 || hold.skips.length > 0;
 }
@@ -86,9 +83,7 @@ export function testGateHoldsMerge(
  * Pure.
  */
 export function parseNameStatus(text: string): DiffEntry[] {
-  return text.includes('\0')
-    ? parseNameStatusZ(text)
-    : parseNameStatusLines(text);
+  return text.includes('\0') ? parseNameStatusZ(text) : parseNameStatusLines(text);
 }
 
 /** Added lines of a unified diff, keyed by the new path. Pure. */
@@ -116,11 +111,7 @@ export function addedLinesByFile(patch: string): Map<string, string[]> {
  * Decides whether a run's diff must stop auto-merge. Only `fix_ci` is
  * gated: an implementation or a review reply may change tests. Pure.
  */
-export function assessRunDiff(input: {
-  kind: RunKind;
-  nameStatus: string;
-  patch: string;
-}): TestGateAssessment {
+export function assessRunDiff(input: { kind: RunKind; nameStatus: string; patch: string }): TestGateAssessment {
   const files = existingTestFiles(parseNameStatus(input.nameStatus));
   const skips = collectSkips(addedLinesByFile(input.patch));
   const relevant = files.length > 0 || skips.length > 0;
@@ -139,7 +130,7 @@ export function assessRunDiff(input: {
  */
 export function settleTestGateHold(
   previous: TestGateHold | null | undefined,
-  next: TestGateAssessment
+  next: TestGateAssessment,
 ): TestGateHold | null {
   const prior = testGateHoldsMerge(previous) ? previous : null;
   if (!next.hold) return prior ?? null;
@@ -154,10 +145,7 @@ export function settleTestGateHold(
 
 /** One line for the run log, with the touched paths first. Pure. */
 export function testGateLogLine(assessment: TestGateAssessment): string {
-  const names = uniqueSorted([
-    ...assessment.files,
-    ...assessment.skips.map(skip => skip.path),
-  ]);
+  const names = uniqueSorted([...assessment.files, ...assessment.skips.map((skip) => skip.path)]);
   const shown = names.slice(0, 12).join(', ');
   const extra = names.length > 12 ? ` (+${names.length - 12})` : '';
   return `CI-korjaus koski testejä, automaattinen merge pysäytetään: ${shown}${extra}`;
@@ -205,10 +193,7 @@ function testTouch(change: DiffEntry): string | null {
     }
     return change.previousPath;
   }
-  if (
-    (code === 'M' || code === 'D' || code === 'T') &&
-    isTestPath(change.path)
-  ) {
+  if ((code === 'M' || code === 'D' || code === 'T') && isTestPath(change.path)) {
     return change.path;
   }
   return null;
@@ -247,7 +232,7 @@ function unjustifiedTsDirective(line: string): boolean {
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .split(/\s+/)
-    .filter(word => word.length > 0);
+    .filter((word) => word.length > 0);
   const letters = words.join('');
   return words.length < 2 || letters.length < MIN_TS_REASON_CHARS;
 }
@@ -301,7 +286,7 @@ function parseNameStatusLines(text: string): DiffEntry[] {
 }
 
 function parseNameStatusZ(text: string): DiffEntry[] {
-  const parts = text.split('\0').filter(part => part.length > 0);
+  const parts = text.split('\0').filter((part) => part.length > 0);
   const entries: DiffEntry[] = [];
   let index = 0;
   while (index < parts.length) {

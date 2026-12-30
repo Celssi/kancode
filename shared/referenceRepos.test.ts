@@ -27,12 +27,10 @@ test('isValidRepoName accepts owner/repo and rejects shell metacharacters', () =
 });
 
 test('parseRepoMentions reads @owner/repo and @project, not emails', () => {
-  assert.deepEqual(
-    parseRepoMentions(
-      'Ota mallia @paperi ja @Celssi/salisiili. Kirjoita lauri@celssi.fi'
-    ),
-    ['paperi', 'Celssi/salisiili']
-  );
+  assert.deepEqual(parseRepoMentions('Ota mallia @paperi ja @Celssi/salisiili. Kirjoita lauri@celssi.fi'), [
+    'paperi',
+    'Celssi/salisiili',
+  ]);
   assert.deepEqual(parseRepoMentions('(@wryterio)'), ['wryterio']);
   assert.deepEqual(parseRepoMentions('@foo";touch /tmp/x'), ['foo']);
 });
@@ -44,7 +42,7 @@ test('resolveReferenceRepos keeps connected repos, drops the main one, and caps 
       description: 'Katso @paperi ja @Celssi/kancode sekä @unknown/nope.',
       referenceRepos: ['Celssi/salisiili', 'Celssi/paperi', 'nope/nope'],
     },
-    projects
+    projects,
   );
   assert.deepEqual(repos, ['Celssi/salisiili', 'Celssi/paperi']);
   assert.deepEqual(
@@ -54,31 +52,21 @@ test('resolveReferenceRepos keeps connected repos, drops the main one, and caps 
         description: '@salisiili @paperi @wryterio @journario',
         referenceRepos: [],
       },
-      [
-        ...projects,
-        { id: 'j', name: 'journario', repoFullName: 'Celssi/journario' },
-      ]
+      [...projects, { id: 'j', name: 'journario', repoFullName: 'Celssi/journario' }],
     ),
-    ['Celssi/salisiili', 'Celssi/paperi', 'Celssi/wryterio-frontend']
+    ['Celssi/salisiili', 'Celssi/paperi', 'Celssi/wryterio-frontend'],
   );
 });
 
 test('keptReferenceRepos stores only other connected repos', () => {
   assert.deepEqual(
-    keptReferenceRepos(
-      ['Celssi/paperi', 'Celssi/kancode', 'evil/repo', 'Celssi/paperi'],
-      projects,
-      'k'
-    ),
-    ['Celssi/paperi']
+    keptReferenceRepos(['Celssi/paperi', 'Celssi/kancode', 'evil/repo', 'Celssi/paperi'], projects, 'k'),
+    ['Celssi/paperi'],
   );
 });
 
 test('referenceDir stays inside the root', () => {
-  assert.equal(
-    referenceDir('/workspace/references', 'Celssi/paperi'),
-    '/workspace/references/Celssi__paperi'
-  );
+  assert.equal(referenceDir('/workspace/references', 'Celssi/paperi'), '/workspace/references/Celssi__paperi');
   assert.throws(() => referenceDir('/workspace/references', '../paperi'));
   assert.throws(() => referenceDir('/workspace/references', 'a/b;rm'));
 });

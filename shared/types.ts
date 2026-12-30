@@ -52,10 +52,7 @@ export interface TicketRisk extends RiskAssessment {
 }
 
 /** Whether a risk level needs the owner's approval under a threshold. Pure. */
-export function needsApproval(
-  level: RiskLevel,
-  threshold: RiskThreshold | null | undefined
-): boolean {
+export function needsApproval(level: RiskLevel, threshold: RiskThreshold | null | undefined): boolean {
   const limit = threshold ?? DEFAULT_RISK_THRESHOLD;
   if (limit === 'off') return false;
   return RISK_LEVELS.indexOf(level) >= RISK_LEVELS.indexOf(limit);
@@ -149,9 +146,7 @@ export interface TicketReview {
 
 /** Findings that stop an automatic merge. */
 export function blockingFindings(findings: ReviewFinding[]): ReviewFinding[] {
-  return findings.filter(
-    f => f.severity === 'blocker' || f.severity === 'major'
-  );
+  return findings.filter((f) => f.severity === 'blocker' || f.severity === 'major');
 }
 
 /** One added skip or suppression a fix_ci run introduced. */
@@ -236,11 +231,8 @@ export interface Ticket {
 
 /** A new ticket's document, before it gets an id. */
 export function newTicket(
-  input: Pick<
-    Ticket,
-    'projectId' | 'title' | 'description' | 'priority' | 'status'
-  > & { referenceRepos?: string[] },
-  now: number
+  input: Pick<Ticket, 'projectId' | 'title' | 'description' | 'priority' | 'status'> & { referenceRepos?: string[] },
+  now: number,
 ): Omit<Ticket, 'id'> {
   const { referenceRepos, ...rest } = input;
   return {
@@ -274,27 +266,16 @@ export interface TicketComment {
   createdAt: number;
 }
 
-export type RunKind =
-  'implement' | 'fix_ci' | 'resume' | 'address_review' | 'resolve_conflicts';
+export type RunKind = 'implement' | 'fix_ci' | 'resume' | 'address_review' | 'resolve_conflicts';
 
 /**
  * Runs that work on an open PR after it was published: they keep its
  * description and report what they did as a comment.
  */
 export function isPullFollowUp(kind: RunKind): boolean {
-  return (
-    kind === 'fix_ci' ||
-    kind === 'address_review' ||
-    kind === 'resolve_conflicts'
-  );
+  return kind === 'fix_ci' || kind === 'address_review' || kind === 'resolve_conflicts';
 }
-export type RunStatus =
-  | 'queued'
-  | 'running'
-  | 'succeeded'
-  | 'needs_input'
-  | 'needs_approval'
-  | 'failed';
+export type RunStatus = 'queued' | 'running' | 'succeeded' | 'needs_input' | 'needs_approval' | 'failed';
 export type RunPhase =
   | 'starting'
   | 'cloning'
@@ -376,7 +357,7 @@ export function runStillActive(
     heartbeatAt?: number | null;
     startedAt?: number | null;
   },
-  now: number
+  now: number,
 ): boolean {
   if (run.status === 'queued') return true;
   if (run.status !== 'running') return false;

@@ -1,13 +1,7 @@
 'use client';
 
 import { Button, HStack, IconButton } from '@chakra-ui/react';
-import {
-  LuGitMerge,
-  LuPencil,
-  LuPlay,
-  LuRotateCcw,
-  LuSquare,
-} from 'react-icons/lu';
+import { LuGitMerge, LuPencil, LuPlay, LuRotateCcw, LuSquare } from 'react-icons/lu';
 import type { Project, Ticket } from '@shared/types';
 import { SplitTicketDialog } from '@/components/SplitTicketDialog';
 import { isQueued } from '@/lib/board';
@@ -35,14 +29,9 @@ function StartButtons({
   action: string | null;
   run: ReturnType<typeof useTicketAction>['run'];
 }) {
-  const canStart =
-    !ticketIsSplitParent(ticket) &&
-    !isQueued(ticket) &&
-    STARTABLE_STATUSES.includes(ticket.status);
+  const canStart = !ticketIsSplitParent(ticket) && !isQueued(ticket) && STARTABLE_STATUSES.includes(ticket.status);
   if (!canStart) return null;
-  const canContinue =
-    CONTINUE_STATUSES.includes(ticket.status) &&
-    ticketHasContinuableWork(ticket);
+  const canContinue = CONTINUE_STATUSES.includes(ticket.status) && ticketHasContinuableWork(ticket);
   const startLabel = canContinue
     ? 'Aloita alusta'
     : RERUN_STATUSES.includes(ticket.status)
@@ -53,14 +42,11 @@ function StartButtons({
       {canContinue ? (
         <Button
           flex={{ base: 1, md: 'initial' }}
-          colorPalette="purple"
+          colorPalette='purple'
           loading={action === 'continue'}
           onClick={() =>
             run('continue', async () => {
-              const { runId } = await api<{ runId: string | null }>(
-                `/api/tickets/${ticket.id}/continue`,
-                {}
-              );
+              const { runId } = await api<{ runId: string | null }>(`/api/tickets/${ticket.id}/continue`, {});
               toaster.success({
                 title: runId ? 'Jatko lisätty jonoon' : 'Odottaa riippuvuuksia',
               });
@@ -103,10 +89,7 @@ export function TicketActions({
   const split = useSplit(ticket.id);
   const queued = isQueued(ticket);
   const active = ticket.status === 'in_progress' || queued;
-  const canStop =
-    active ||
-    ticket.status === 'needs_input' ||
-    ticket.status === 'needs_approval';
+  const canStop = active || ticket.status === 'needs_input' || ticket.status === 'needs_approval';
   const canMerge = ticket.status === 'review' && Boolean(ticket.prNumber);
 
   return (
@@ -115,11 +98,9 @@ export function TicketActions({
       {canStop ? (
         <Button
           flex={{ base: 1, md: 'initial' }}
-          variant="outline"
+          variant='outline'
           loading={action === 'cancel'}
-          onClick={() =>
-            run('cancel', () => api(`/api/tickets/${ticket.id}/cancel`, {}))
-          }
+          onClick={() => run('cancel', () => api(`/api/tickets/${ticket.id}/cancel`, {}))}
         >
           <LuSquare /> Pysäytä agentti
         </Button>
@@ -127,33 +108,20 @@ export function TicketActions({
       {canMerge ? (
         <Button
           flex={{ base: 1, md: 'initial' }}
-          variant="outline"
-          colorPalette="green"
+          variant='outline'
+          colorPalette='green'
           loading={action === 'merge'}
-          onClick={() =>
-            run(
-              'merge',
-              () => api(`/api/tickets/${ticket.id}/merge`, {}),
-              'Mergetty'
-            )
-          }
+          onClick={() => run('merge', () => api(`/api/tickets/${ticket.id}/merge`, {}), 'Mergetty')}
         >
           <LuGitMerge /> Merge
         </Button>
       ) : null}
       {!editing && !active ? (
-        <IconButton aria-label="Muokkaa" variant="outline" onClick={onEdit}>
+        <IconButton aria-label='Muokkaa' variant='outline' onClick={onEdit}>
           <LuPencil />
         </IconButton>
       ) : null}
-      <MoreMenu
-        ticket={ticket}
-        projects={projects}
-        active={active}
-        run={run}
-        onClose={onClose}
-        onSplit={split.start}
-      />
+      <MoreMenu ticket={ticket} projects={projects} active={active} run={run} onClose={onClose} onSplit={split.start} />
       <SplitTicketDialog
         key={split.key}
         ticket={ticket}

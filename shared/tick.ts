@@ -11,7 +11,7 @@ export const CI_RECHECK_MS = 30 * 60 * 1000;
  */
 export function ciRecheckDue(
   ticket: Pick<Ticket, 'status' | 'ciState' | 'prNumber' | 'updatedAt'>,
-  now: number
+  now: number,
 ): boolean {
   return (
     ticket.status === 'review' &&
@@ -29,7 +29,7 @@ export function ciRecheckDue(
  */
 export function closedPullRecheckDue(
   ticket: Pick<Ticket, 'status' | 'ciState' | 'prNumber' | 'updatedAt'>,
-  now: number
+  now: number,
 ): boolean {
   return (
     ticket.status === 'review' &&
@@ -45,7 +45,7 @@ export function closedPullRecheckDue(
  */
 export function tickCallerAllowed(
   claims: { email?: string; email_verified?: boolean; aud?: string } | null,
-  expected: { email: string; audience: string }
+  expected: { email: string; audience: string },
 ): boolean {
   return (
     claims !== null &&

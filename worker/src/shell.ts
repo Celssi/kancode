@@ -20,9 +20,9 @@ export function sh(
     env?: Record<string, string>;
     timeoutMs?: number;
     login?: boolean;
-  } = {}
+  } = {},
 ): Promise<ShellResult> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const flag = options.login === false ? '-c' : '-lc';
     const child = spawn('bash', [flag, command], {
       cwd: options.cwd,
@@ -39,9 +39,9 @@ export function sh(
         output += '\n[timeout]';
         child.kill('SIGKILL');
       },
-      options.timeoutMs ?? 20 * 60 * 1000
+      options.timeoutMs ?? 20 * 60 * 1000,
     );
-    child.on('close', code => {
+    child.on('close', (code) => {
       clearTimeout(timer);
       resolve({ code: code ?? 1, output });
     });
@@ -55,12 +55,12 @@ export async function must(
     cwd?: string;
     secret?: string | readonly string[];
     login?: boolean;
-  } = {}
+  } = {},
 ): Promise<string> {
   const result = await sh(command, options);
   if (result.code !== 0) {
     throw new Error(
-      `\`${redact(command, options.secret)}\` failed (${result.code}):\n${redact(result.output, options.secret).slice(-3000)}`
+      `\`${redact(command, options.secret)}\` failed (${result.code}):\n${redact(result.output, options.secret).slice(-3000)}`,
     );
   }
   return result.output;
@@ -68,7 +68,5 @@ export async function must(
 
 function redact(text: string, secret?: string | readonly string[]): string {
   const secrets = typeof secret === 'string' ? [secret] : (secret ?? []);
-  return secrets
-    .filter(item => item.length > 0)
-    .reduce((out, item) => out.replaceAll(item, '***'), text);
+  return secrets.filter((item) => item.length > 0).reduce((out, item) => out.replaceAll(item, '***'), text);
 }

@@ -23,13 +23,8 @@ test('a completed check suite reports its branch and sha', () => {
     action: 'completed',
     check_suite: { head_branch: 'kancode/ab-x', head_sha: 'abc' },
   };
-  assert.deepEqual(ciTargets('check_suite', payload), [
-    { branch: 'kancode/ab-x', sha: 'abc' },
-  ]);
-  assert.deepEqual(
-    ciTargets('check_suite', { ...payload, action: 'requested' }),
-    []
-  );
+  assert.deepEqual(ciTargets('check_suite', payload), [{ branch: 'kancode/ab-x', sha: 'abc' }]);
+  assert.deepEqual(ciTargets('check_suite', { ...payload, action: 'requested' }), []);
 });
 
 test('a check run reports through its suite branch', () => {
@@ -38,7 +33,7 @@ test('a check run reports through its suite branch', () => {
       action: 'completed',
       check_run: { head_sha: 's', check_suite: { head_branch: 'kancode/b' } },
     }),
-    [{ branch: 'kancode/b', sha: 's' }]
+    [{ branch: 'kancode/b', sha: 's' }],
   );
 });
 
@@ -52,7 +47,7 @@ test('a check names its PRs, so split parts sharing a branch are told apart', ()
         pull_requests: [{ number: 12 }],
       },
     }),
-    [{ branch: 'kancode/split', sha: 'abc', prNumbers: [12] }]
+    [{ branch: 'kancode/split', sha: 'abc', prNumbers: [12] }],
   );
   assert.deepEqual(
     ciTargets('check_run', {
@@ -63,7 +58,7 @@ test('a check names its PRs, so split parts sharing a branch are told apart', ()
         pull_requests: [],
       },
     }),
-    [{ branch: 'kancode/split', sha: 's' }]
+    [{ branch: 'kancode/split', sha: 's' }],
   );
 });
 
@@ -108,12 +103,9 @@ test('a human review asking for changes is feedback; approvals and bots are not'
         author_association: 'OWNER',
       },
     }),
-    null
+    null,
   );
-  assert.equal(
-    feedbackEvent('pull_request_review', { ...review, sender: bot }),
-    null
-  );
+  assert.equal(feedbackEvent('pull_request_review', { ...review, sender: bot }), null);
 });
 
 test('feedback from people outside the repository is ignored', () => {
@@ -134,7 +126,7 @@ test('feedback from people outside the repository is ignored', () => {
           author_association: association,
         },
       }),
-      null
+      null,
     );
     assert.equal(
       feedbackEvent('issue_comment', {
@@ -143,7 +135,7 @@ test('feedback from people outside the repository is ignored', () => {
         issue: { number: 7, pull_request: {} },
         comment: { body: 'x', author_association: association },
       }),
-      null
+      null,
     );
   }
   assert.ok(
@@ -155,7 +147,7 @@ test('feedback from people outside the repository is ignored', () => {
         body: 'x',
         author_association: 'COLLABORATOR',
       },
-    })
+    }),
   );
 });
 
@@ -172,10 +164,7 @@ test('a comment on a PR conversation is feedback; on an issue it is not', () => 
     body: 'Please add a test',
     reviewId: null,
   });
-  assert.equal(
-    feedbackEvent('issue_comment', { ...comment, issue: { number: 7 } }),
-    null
-  );
+  assert.equal(feedbackEvent('issue_comment', { ...comment, issue: { number: 7 } }), null);
 });
 
 test('pushes to base branches count; pushes to Kancode branches do not', () => {
@@ -191,14 +180,14 @@ test('deployTargets: finished checks on the default branch are deploys', () => {
       action: 'completed',
       check_suite: { head_branch: 'main', head_sha: 'm1' },
     }),
-    ['m1']
+    ['m1'],
   );
   assert.deepEqual(
     deployTargets('check_run', {
       action: 'completed',
       check_run: { head_sha: 'm2', check_suite: { head_branch: 'main' } },
     }),
-    ['m2']
+    ['m2'],
   );
   assert.deepEqual(
     deployTargets('status', {
@@ -206,7 +195,7 @@ test('deployTargets: finished checks on the default branch are deploys', () => {
       sha: 'm3',
       branches: [{ name: 'main' }],
     }),
-    ['m3']
+    ['m3'],
   );
 });
 
@@ -216,14 +205,14 @@ test('deployTargets ignores Kancode branches and unfinished checks', () => {
       action: 'completed',
       check_suite: { head_branch: 'kancode/ab-x', head_sha: 'k' },
     }),
-    []
+    [],
   );
   assert.deepEqual(
     deployTargets('check_suite', {
       action: 'requested',
       check_suite: { head_branch: 'main', head_sha: 'm' },
     }),
-    []
+    [],
   );
   assert.deepEqual(
     deployTargets('status', {
@@ -231,7 +220,7 @@ test('deployTargets ignores Kancode branches and unfinished checks', () => {
       sha: 'm',
       branches: [{ name: 'main' }],
     }),
-    []
+    [],
   );
   assert.deepEqual(
     deployTargets('status', {
@@ -239,7 +228,7 @@ test('deployTargets ignores Kancode branches and unfinished checks', () => {
       sha: 'k',
       branches: [{ name: 'kancode/ab-x' }],
     }),
-    []
+    [],
   );
   assert.deepEqual(deployTargets('push', { ref: 'refs/heads/main' }), []);
 });
@@ -254,7 +243,7 @@ test('a merged PR carries its merge commit', () => {
         merge_commit_sha: 'abc',
         head: { ref: 'kancode/x' },
       },
-    })
+    }),
   );
   assert.equal(payload?.pull_request?.merge_commit_sha, 'abc');
 });

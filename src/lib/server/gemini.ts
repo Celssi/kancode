@@ -55,9 +55,7 @@ async function parseStructured<T extends z.ZodType>(opts: {
       message?: { content?: string };
     };
     try {
-      return opts.schema.parse(
-        extractJsonFromText(payload.message?.content ?? '')
-      );
+      return opts.schema.parse(extractJsonFromText(payload.message?.content ?? ''));
     } catch {
       throw new GeminiUnavailable('Invalid structured output');
     }
@@ -79,7 +77,7 @@ async function parseStructured<T extends z.ZodType>(opts: {
         maxOutputTokens: opts.maxTokens,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
-    })
+    }),
   );
   const text = response.text?.trim();
   if (!text) throw new GeminiUnavailable('No structured output');
@@ -123,7 +121,7 @@ export async function splitTicket(input: {
     jsonShape: SPLIT_JSON_SHAPE,
     maxTokens: 16000,
   });
-  return parsed.tickets.map(t => ({
+  return parsed.tickets.map((t) => ({
     title: t.title.trim(),
     description: t.description.trim(),
     priority: t.priority,

@@ -15,7 +15,7 @@ function shellQuote(value: string): string {
 function exists(file: string): Promise<boolean> {
   return access(file).then(
     () => true,
-    () => false
+    () => false,
   );
 }
 
@@ -24,11 +24,7 @@ function exists(file: string): Promise<boolean> {
  * with conflicts the merge is left in progress, with conflict markers in
  * the files it returns.
  */
-export async function mergeRef(
-  dir: string,
-  ref: string,
-  gitArgs = ''
-): Promise<string[]> {
+export async function mergeRef(dir: string, ref: string, gitArgs = ''): Promise<string[]> {
   const merge = await sh(`git ${gitArgs} merge --no-edit "${ref}"`, {
     cwd: dir,
   });
@@ -58,9 +54,7 @@ export async function cloneReference(options: {
   const dir = referenceDir(options.root, options.repoFullName);
   const authed = `https://x-access-token:${options.token}@github.com/${options.repoFullName}.git`;
   if (options.reuse && (await exists(`${dir}/.git`))) {
-    const basic = Buffer.from(`x-access-token:${options.token}`).toString(
-      'base64'
-    );
+    const basic = Buffer.from(`x-access-token:${options.token}`).toString('base64');
     const auth = `-c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${basic}"`;
     const secret = [options.token, basic];
     try {
@@ -83,10 +77,10 @@ export async function cloneReference(options: {
   await must(`git clone --depth 1 --filter=blob:none "${authed}" "${dir}"`, {
     secret: options.token,
   });
-  await must(
-    `git remote set-url origin "https://github.com/${options.repoFullName}.git"`,
-    { cwd: dir, secret: options.token }
-  );
+  await must(`git remote set-url origin "https://github.com/${options.repoFullName}.git"`, {
+    cwd: dir,
+    secret: options.token,
+  });
   return dir;
 }
 
@@ -152,26 +146,20 @@ export class RepoSession {
       } catch (error) {
         options.log.add(
           'status',
-          `Checkoutin päivitys epäonnistui, kloonataan alusta: ${errorMessage(error).slice(0, 300)}`
+          `Checkoutin päivitys epäonnistui, kloonataan alusta: ${errorMessage(error).slice(0, 300)}`,
         );
       }
     }
     await rm(repo.dir, { recursive: true, force: true });
     await mkdir(repo.dir, { recursive: true });
-    await must(
-      `git clone --filter=blob:none "${repo.authedUrl}" "${repo.dir}"`,
-      {
-        secret: repo.token,
-      }
-    );
+    await must(`git clone --filter=blob:none "${repo.authedUrl}" "${repo.dir}"`, {
+      secret: repo.token,
+    });
     await repo.git(`config user.name "Kancode Agent"`);
-    await repo.git(
-      `config user.email "kancode-agent@users.noreply.github.com"`
-    );
-    const remoteBranch = await sh(
-      `git ls-remote --exit-code --heads "${repo.authedUrl}" "${repo.branch}"`,
-      { cwd: repo.dir }
-    );
+    await repo.git(`config user.email "kancode-agent@users.noreply.github.com"`);
+    const remoteBranch = await sh(`git ls-remote --exit-code --heads "${repo.authedUrl}" "${repo.branch}"`, {
+      cwd: repo.dir,
+    });
     if (remoteBranch.code === 0) {
       // Checkout may lazy-fetch blobs; repo-level extraheader applies to subprocesses too.
       await repo.withGitHubAuth(async () => {
@@ -183,9 +171,7 @@ export class RepoSession {
     } else {
       await repo.git(`checkout -b "${repo.branch}"`);
     }
-    await repo.git(
-      `remote set-url origin https://github.com/${options.repoFullName}.git`
-    );
+    await repo.git(`remote set-url origin https://github.com/${options.repoFullName}.git`);
     return repo;
   }
 
@@ -202,14 +188,9 @@ export class RepoSession {
     await sh('git merge --abort', { cwd: this.dir });
     await this.git('reset -q --hard');
     await this.git('clean -fdq');
-    await this.git(
-      `remote set-url origin https://github.com/${this.repoFullName}.git`
-    );
+    await this.git(`remote set-url origin https://github.com/${this.repoFullName}.git`);
     await this.gitAuthed('fetch -q --prune origin');
-    const remoteBranch = await sh(
-      `git rev-parse --verify -q "refs/remotes/origin/${this.branch}"`,
-      { cwd: this.dir }
-    );
+    const remoteBranch = await sh(`git rev-parse --verify -q "refs/remotes/origin/${this.branch}"`, { cwd: this.dir });
     const start = remoteBranch.code === 0 ? this.branch : baseBranch;
     // Checkout may lazy-fetch blobs from the promisor remote.
     await this.withGitHubAuth(async () => {
@@ -300,30 +281,22 @@ export class RepoSession {
     try {
       const names = await sh(
         `git -c core.quotepath=false diff -z --name-status --find-renames ${sha} HEAD > ${shellQuote(nameFile)}`,
-        { cwd: this.dir, login: false }
+        { cwd: this.dir, login: false },
       );
       if (names.code > 1) {
-        throw new Error(
-          `git diff --name-status epäonnistui:\n${names.output.slice(-500)}`
-        );
+        throw new Error(`git diff --name-status epäonnistui:\n${names.output.slice(-500)}`);
       }
       const patch = await sh(
         `git -c core.quotepath=false diff -U0 --no-color --find-renames ${sha} HEAD > ${shellQuote(patchFile)}`,
-        { cwd: this.dir, login: false }
+        { cwd: this.dir, login: false },
       );
       if (patch.code > 1) {
         throw new Error(`git diff epäonnistui:\n${patch.output.slice(-500)}`);
       }
-      const [nameStatus, patchText] = await Promise.all([
-        readFile(nameFile, 'utf8'),
-        readFile(patchFile, 'utf8'),
-      ]);
+      const [nameStatus, patchText] = await Promise.all([readFile(nameFile, 'utf8'), readFile(patchFile, 'utf8')]);
       return { nameStatus, patch: patchText };
     } finally {
-      await Promise.all([
-        rm(nameFile, { force: true }),
-        rm(patchFile, { force: true }),
-      ]);
+      await Promise.all([rm(nameFile, { force: true }), rm(patchFile, { force: true })]);
     }
   }
 
@@ -344,10 +317,10 @@ export class RepoSession {
     // mid-push. The header authenticates that fetch; the token URL does not,
     // and without it git prompts for a username and the push fails.
     await this.renewToken();
-    await must(
-      `git ${this.authArgs} push origin "HEAD:refs/heads/${this.branch}"`,
-      { cwd: this.dir, secret: [this.token, this.basicAuth] }
-    );
+    await must(`git ${this.authArgs} push origin "HEAD:refs/heads/${this.branch}"`, {
+      cwd: this.dir,
+      secret: [this.token, this.basicAuth],
+    });
   }
 
   /** Drops anything left in the working tree (e.g. by the read-only reviewer). */
@@ -358,9 +331,7 @@ export class RepoSession {
 
   /** Commits on the branch that are not on the base branch yet. */
   async commitsAhead(baseBranch: string): Promise<number> {
-    const count = Number(
-      (await this.git(`rev-list --count "origin/${baseBranch}"..HEAD`)).trim()
-    );
+    const count = Number((await this.git(`rev-list --count "origin/${baseBranch}"..HEAD`)).trim());
     return Number.isFinite(count) ? count : 0;
   }
 
@@ -377,36 +348,24 @@ export class RepoSession {
         return;
       }
       const committed = await this.commitAll(
-        `WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}\n\n${why}`.slice(
-          0,
-          2000
-        )
+        `WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}\n\n${why}`.slice(0, 2000),
       );
       if (!committed) return;
       await this.push();
       this.log.add('status', 'Keskeneräinen työ tallennettu haaraan');
     } catch (error) {
-      this.log.add(
-        'error',
-        `Keskeneräisen työn tallennus epäonnistui: ${errorMessage(error).slice(0, 500)}`
-      );
+      this.log.add('error', `Keskeneräisen työn tallennus epäonnistui: ${errorMessage(error).slice(0, 500)}`);
     }
   }
 }
 
 /** Merges the base branch for a conflict fix; returns the agent's context. */
-export async function mergeBaseBranch(
-  repo: RepoSession,
-  project: Project,
-  log: EventLog
-): Promise<string> {
+export async function mergeBaseBranch(repo: RepoSession, project: Project, log: EventLog): Promise<string> {
   await log.phase('setup', `Yhdistetään ${project.defaultBranch}`);
   const conflicts = await repo.mergeBase(project.defaultBranch);
   log.add(
     'status',
-    conflicts.length
-      ? `Konflikteja ${conflicts.length} tiedostossa`
-      : 'Yhdistäminen onnistui ilman konflikteja'
+    conflicts.length ? `Konflikteja ${conflicts.length} tiedostossa` : 'Yhdistäminen onnistui ilman konflikteja',
   );
   return conflictContext(conflicts);
 }

@@ -15,29 +15,15 @@ export function ratesForModel(model: string): {
   return RATES[model] ?? DEFAULT_RATES;
 }
 
-export function billedOutputTokens(usage: {
-  candidatesTokenCount?: number;
-  thoughtsTokenCount?: number;
-}): number {
+export function billedOutputTokens(usage: { candidatesTokenCount?: number; thoughtsTokenCount?: number }): number {
   return (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0);
 }
 
-export function estimateCost(
-  model: string,
-  inputTokens: number,
-  outputTokens: number
-): number {
+export function estimateCost(model: string, inputTokens: number, outputTokens: number): number {
   const rates = ratesForModel(model);
   return (inputTokens * rates.input + outputTokens * rates.output) / 1e6;
 }
 
-export function overBudget(
-  remainingBudgetUsd: number | undefined,
-  costUsd: number
-): boolean {
-  return (
-    typeof remainingBudgetUsd === 'number' &&
-    remainingBudgetUsd >= 0 &&
-    costUsd >= remainingBudgetUsd
-  );
+export function overBudget(remainingBudgetUsd: number | undefined, costUsd: number): boolean {
+  return typeof remainingBudgetUsd === 'number' && remainingBudgetUsd >= 0 && costUsd >= remainingBudgetUsd;
 }

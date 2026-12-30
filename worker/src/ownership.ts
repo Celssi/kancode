@@ -10,9 +10,7 @@ const MAX_HEARTBEAT_MS = Math.floor(STALE_RUN_MS / 3);
  * are async child processes and the agent's tools run in the SDK's own
  * process. Pure.
  */
-export function heartbeatIntervalMs(env: {
-  KANCODE_LIVE_METRICS_INTERVAL_MS?: string;
-}): number {
+export function heartbeatIntervalMs(env: { KANCODE_LIVE_METRICS_INTERVAL_MS?: string }): number {
   const raw = env.KANCODE_LIVE_METRICS_INTERVAL_MS?.trim();
   if (!raw) return DEFAULT_HEARTBEAT_MS;
   return Math.min(MAX_HEARTBEAT_MS, Math.max(15_000, Number(raw) || 0));
@@ -25,7 +23,7 @@ export function heartbeatIntervalMs(env: {
  */
 export function runOwnership(
   state: { runStatus: unknown; ticketCurrentRunId: unknown },
-  runId: string
+  runId: string,
 ): { run: boolean; ticket: boolean } {
   const run = state.runStatus === 'running';
   return { run, ticket: run && state.ticketCurrentRunId === runId };
@@ -36,15 +34,9 @@ export function runOwnership(
  * finished one complete its follow-up work (CI evaluation), and just exit
  * when the run was cancelled or ended by someone else. Pure.
  */
-export function terminateAction(
-  status: unknown
-): 'fail' | 'follow_up' | 'exit' {
+export function terminateAction(status: unknown): 'fail' | 'follow_up' | 'exit' {
   if (status === 'running') return 'fail';
-  if (
-    status === 'succeeded' ||
-    status === 'needs_input' ||
-    status === 'needs_approval'
-  ) {
+  if (status === 'succeeded' || status === 'needs_input' || status === 'needs_approval') {
     return 'follow_up';
   }
   return 'exit';

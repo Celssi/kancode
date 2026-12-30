@@ -16,7 +16,7 @@ test('totals add up cost, turns and failures', () => {
       { costUsd: 1.25, turns: 10, status: 'succeeded' },
       { costUsd: 0.5, turns: 3, status: 'failed' },
     ]),
-    { count: 2, costUsd: 1.75, turns: 13, failed: 1 }
+    { count: 2, costUsd: 1.75, turns: 13, failed: 1 },
   );
   assert.deepEqual(runTotals([]), {
     count: 0,
@@ -27,10 +27,7 @@ test('totals add up cost, turns and failures', () => {
 });
 
 test('a finished run lasts from start to finish; others have no duration', () => {
-  assert.equal(
-    runDurationMs({ startedAt: 10_000, finishedAt: 40_000 }),
-    30_000
-  );
+  assert.equal(runDurationMs({ startedAt: 10_000, finishedAt: 40_000 }), 30_000);
   assert.equal(runDurationMs({ startedAt: 10_000, finishedAt: null }), null);
 });
 

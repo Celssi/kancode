@@ -9,7 +9,6 @@ const Body = z.object({
 });
 
 /** Approves or rejects a ticket's risk assessment. */
-export const POST = route<{ id: string }, z.infer<typeof Body>>(
-  { body: Body },
-  ({ params, body }) => decideRisk(adminDb(), params.id, body)
+export const POST = route<{ id: string }, z.infer<typeof Body>>({ body: Body }, ({ params, body }) =>
+  decideRisk(adminDb(), params.id, body),
 );

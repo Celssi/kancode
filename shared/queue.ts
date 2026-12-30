@@ -12,12 +12,9 @@ export const PRIORITY_RANK: Record<Priority, number> = {
  * The priority is the ticket's when the run was queued; runs queued before
  * priorities were stored count as normal. Pure.
  */
-export function orderQueue<T extends Pick<Run, 'priority' | 'startedAt'>>(
-  runs: T[]
-): T[] {
+export function orderQueue<T extends Pick<Run, 'priority' | 'startedAt'>>(runs: T[]): T[] {
   return runs.toSorted(
     (a, b) =>
-      PRIORITY_RANK[a.priority ?? 'normal'] -
-        PRIORITY_RANK[b.priority ?? 'normal'] || a.startedAt - b.startedAt
+      PRIORITY_RANK[a.priority ?? 'normal'] - PRIORITY_RANK[b.priority ?? 'normal'] || a.startedAt - b.startedAt,
   );
 }

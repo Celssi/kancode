@@ -3,60 +3,38 @@ import { median } from '../../shared/median.ts';
 import { billableRunCostUsd } from '../../shared/runCost.ts';
 import { finishedRunCountsAsSuccess } from '../../shared/runSuccess.ts';
 
-type RunUsage = Pick<
-  Run,
-  | 'costUsd'
-  | 'turns'
-  | 'status'
-  | 'startedAt'
-  | 'finishedAt'
-  | 'inputTokens'
-  | 'outputTokens'
->;
+type RunUsage = Pick<Run, 'costUsd' | 'turns' | 'status' | 'startedAt' | 'finishedAt' | 'inputTokens' | 'outputTokens'>;
 
 /** Totals over a ticket's runs. Pure. */
-export function runTotals(
-  runs: Pick<Run, 'costUsd' | 'turns' | 'status' | 'runnerExecutor'>[]
-) {
+export function runTotals(runs: Pick<Run, 'costUsd' | 'turns' | 'status' | 'runnerExecutor'>[]) {
   return {
     count: runs.length,
     costUsd: runs.reduce((sum, run) => sum + billableRunCostUsd(run), 0),
     turns: runs.reduce((sum, run) => sum + (run.turns ?? 0), 0),
-    failed: runs.filter(run => run.status === 'failed').length,
+    failed: runs.filter((run) => run.status === 'failed').length,
   };
 }
 
 /** How long a finished run took; null while it is queued or running. Pure. */
-export function runDurationMs(
-  run: Pick<Run, 'startedAt' | 'finishedAt'>
-): number | null {
+export function runDurationMs(run: Pick<Run, 'startedAt' | 'finishedAt'>): number | null {
   if (!run.finishedAt) return null;
   return Math.max(0, run.finishedAt - run.startedAt);
 }
 
 /** Elapsed time since the run started (live or finished). Pure. */
-export function runElapsedMs(
-  run: Pick<Run, 'startedAt' | 'finishedAt'>,
-  now = Date.now()
-): number {
+export function runElapsedMs(run: Pick<Run, 'startedAt' | 'finishedAt'>, now = Date.now()): number {
   const end = run.finishedAt ?? now;
   return Math.max(0, end - run.startedAt);
 }
 
 /** Throughput for a finished or in-progress run. Pure. */
-export function outputTokensPerSecond(
-  outputTokens: number | undefined,
-  durationMs: number
-): number | null {
+export function outputTokensPerSecond(outputTokens: number | undefined, durationMs: number): number | null {
   if (!outputTokens || outputTokens <= 0 || durationMs <= 0) return null;
   return outputTokens / (durationMs / 1000);
 }
 
 /** Turns per minute while the run is active. Pure. */
-export function turnsPerMinute(
-  turns: number | undefined,
-  durationMs: number
-): number | null {
+export function turnsPerMinute(turns: number | undefined, durationMs: number): number | null {
   if (!turns || turns <= 0 || durationMs <= 0) return null;
   return turns / (durationMs / 60_000);
 }
@@ -91,7 +69,7 @@ export function summarizeActiveRuns(
   entries: {
     run: Pick<Run, 'turns' | 'outputTokens' | 'costUsd'>;
     elapsedMs: number;
-  }[]
+  }[],
 ): ActiveRunStats {
   let turns = 0;
   let outputTokens = 0;
@@ -110,10 +88,7 @@ export function summarizeActiveRuns(
     turns,
     outputTokens,
     costUsd,
-    outputTokPerSec:
-      outputTokens > 0 && outputMs > 0
-        ? outputTokens / (outputMs / 1000)
-        : null,
+    outputTokPerSec: outputTokens > 0 && outputMs > 0 ? outputTokens / (outputMs / 1000) : null,
   };
 }
 

@@ -33,14 +33,11 @@ export function Editor({
     description: ticket.description,
     priority: ticket.priority,
   });
-  const [referenceRepos, setReferenceRepos] = useState<string[]>(
-    ticket.referenceRepos ?? []
-  );
+  const [referenceRepos, setReferenceRepos] = useState<string[]>(ticket.referenceRepos ?? []);
   const [beforeRefine, setBeforeRefine] = useState<EditorDraft | null>(null);
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
-  const set = (patch: Partial<EditorDraft>) =>
-    setDraft(d => ({ ...d, ...patch }));
+  const set = (patch: Partial<EditorDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const refine = async () => {
     setRefining(true);
@@ -67,11 +64,7 @@ export function Editor({
         title: draft.title.trim() || ticket.title,
         description: draft.description,
         priority: draft.priority,
-        referenceRepos: keptReferenceRepos(
-          referenceRepos,
-          projects,
-          ticket.projectId
-        ),
+        referenceRepos: keptReferenceRepos(referenceRepos, projects, ticket.projectId),
       });
       onDone();
     } finally {
@@ -82,7 +75,7 @@ export function Editor({
   return (
     <Stack
       gap={3}
-      onKeyDown={e => {
+      onKeyDown={(e) => {
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
           void save();
@@ -91,19 +84,19 @@ export function Editor({
     >
       <Input
         value={draft.title}
-        onChange={e => set({ title: e.target.value })}
-        fontWeight="medium"
-        aria-label="Otsikko"
+        onChange={(e) => set({ title: e.target.value })}
+        fontWeight='medium'
+        aria-label='Otsikko'
       />
       <Textarea
         value={draft.description}
-        onChange={e => set({ description: e.target.value })}
-        minH="240px"
-        maxH="55dvh"
+        onChange={(e) => set({ description: e.target.value })}
+        minH='240px'
+        maxH='55dvh'
         autoresize
-        fontSize="sm"
-        aria-label="Kuvaus"
-        placeholder="Kuvaus (markdown)"
+        fontSize='sm'
+        aria-label='Kuvaus'
+        placeholder='Kuvaus (markdown)'
       />
       <ReferenceReposField
         projects={projects}
@@ -111,10 +104,10 @@ export function Editor({
         value={referenceRepos}
         onChange={setReferenceRepos}
       />
-      <HStack justify="space-between" flexWrap="wrap" gap={2}>
+      <HStack justify='space-between' flexWrap='wrap' gap={2}>
         <DraftOptions
           priority={draft.priority}
-          onPriority={priority => set({ priority })}
+          onPriority={(priority) => set({ priority })}
           onUndoRefine={
             beforeRefine
               ? () => {
@@ -124,27 +117,15 @@ export function Editor({
               : null
           }
         />
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={refine}
-          loading={refining}
-          loadingText="AI hioo…"
-        >
+        <Button size='sm' variant='outline' onClick={refine} loading={refining} loadingText='AI hioo…'>
           <LuSparkles /> Hio AI:lla
         </Button>
       </HStack>
-      <HStack justify="flex-end" pt={1}>
-        <Button variant="ghost" size="sm" onClick={onDone}>
+      <HStack justify='flex-end' pt={1}>
+        <Button variant='ghost' size='sm' onClick={onDone}>
           Peruuta
         </Button>
-        <Button
-          colorPalette="purple"
-          size="sm"
-          onClick={save}
-          loading={saving}
-          disabled={refining}
-        >
+        <Button colorPalette='purple' size='sm' onClick={save} loading={saving} disabled={refining}>
           Tallenna
         </Button>
       </HStack>

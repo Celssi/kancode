@@ -16,11 +16,9 @@ export type ContinuationEnqueue = {
 export function continuationEnqueueOptions(
   ticket: Ticket,
   context?: string,
-  options?: { priorRunRiskApproved?: boolean }
+  options?: { priorRunRiskApproved?: boolean },
 ): ContinuationEnqueue {
-  const riskApproved =
-    ticket.risk?.decision === 'approved' ||
-    Boolean(options?.priorRunRiskApproved);
+  const riskApproved = ticket.risk?.decision === 'approved' || Boolean(options?.priorRunRiskApproved);
   return {
     kind: 'implement',
     restart: false,

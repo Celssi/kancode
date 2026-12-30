@@ -6,7 +6,6 @@ import {
   type Ticket,
   type TicketReview,
 } from '../../shared/types.ts';
-import type { Env } from '../../shared/llm.ts';
 import { reviewFixRounds } from '../../shared/ollamaTuning.ts';
 import { verify } from './checks.ts';
 import type { EventLog } from './events.ts';
@@ -31,11 +30,7 @@ export async function reviewLoop(options: {
 }): Promise<{ review: TicketReview | null; reviewText: string }> {
   const { project, ticket, repo, session, log } = options;
   const provider = session.limits.llm.provider;
-  const fixRounds = reviewFixRounds(
-    provider,
-    MAX_REVIEW_FIX_ROUNDS,
-    process.env as Env
-  );
+  const fixRounds = reviewFixRounds(provider, MAX_REVIEW_FIX_ROUNDS, process.env);
   let review: TicketReview | null = null;
   let reviewText = '';
   for (let round = 1; round <= fixRounds + 1; round++) {
@@ -51,23 +46,15 @@ export async function reviewLoop(options: {
       model: session.limits.reviewModel,
       remainingBudgetUsd: session.remainingBudgetUsd,
       llmProvider: session.limits.llm.provider,
-    }).catch(error => {
+    }).catch((error) => {
       // A failed review does not block the PR; it just goes out unreviewed.
-      log.add(
-        'error',
-        `Katselmointi epäonnistui: ${errorMessage(error).slice(0, 500)}`
-      );
+      log.add('error', `Katselmointi epäonnistui: ${errorMessage(error).slice(0, 500)}`);
       return null;
     });
     // The reviewer may not change the tree; drop anything it left behind.
     await repo.discardChanges();
     if (!result) break;
-    session.addCost(
-      result.costUsd,
-      result.turns,
-      result.inputTokens,
-      result.outputTokens
-    );
+    session.addCost(result.costUsd, result.turns, result.inputTokens, result.outputTokens);
     const blocking = blockingFindings(result.findings);
     review = {
       verdict: result.verdict,
@@ -82,9 +69,7 @@ export async function reviewLoop(options: {
     if (blocking.length > 0) {
       log.add('error', `Katselmointi: ${blocking.length} korjattavaa löydöstä`);
     } else {
-      const notes = result.findings.length
-        ? ` (${result.findings.length} pientä huomiota)`
-        : '';
+      const notes = result.findings.length ? ` (${result.findings.length} pientä huomiota)` : '';
       log.add('status', `Katselmointi hyväksyi muutokset${notes}`);
     }
     if (blocking.length === 0 || round > fixRounds) break;
@@ -98,9 +83,7 @@ export async function reviewLoop(options: {
       log,
       failedFirst: provider === 'ollama',
     });
-    await repo.commitAll(
-      `Address review: ${ticket.title}\n\nKancode ticket ${ticket.id}`
-    );
+    await repo.commitAll(`Address review: ${ticket.title}\n\nKancode ticket ${ticket.id}`);
   }
   return { review, reviewText };
 }

@@ -38,13 +38,13 @@ function ticket(patch: Partial<Ticket> = {}): Ticket {
     createdAt: 0,
     updatedAt: 0,
     ...patch,
-  } as Ticket;
+  };
 }
 
-const ids = (list: Ticket[]) => list.map(t => t.id);
+const ids = (list: Ticket[]) => list.map((t) => t.id);
 
 function column(id: ColumnDef['id']): ColumnDef {
-  const found = COLUMNS.find(c => c.id === id);
+  const found = COLUMNS.find((c) => c.id === id);
   assert.ok(found);
   return found;
 }
@@ -74,10 +74,7 @@ test('sortTickets does not mutate its input', () => {
 test('isQueued: Todo with a run', () => {
   assert.equal(isQueued(ticket({ status: 'todo', currentRunId: 'r' })), true);
   assert.equal(isQueued(ticket({ status: 'todo' })), false);
-  assert.equal(
-    isQueued(ticket({ status: 'in_progress', currentRunId: 'r' })),
-    false
-  );
+  assert.equal(isQueued(ticket({ status: 'in_progress', currentRunId: 'r' })), false);
 });
 
 test('canDrop: users move tickets between backlog, todo and done only', () => {
@@ -140,22 +137,10 @@ test('filterTickets matches every word, ignoring case and diacritics', () => {
     }),
     ticket({ id: 'b', title: 'Korjaa kirjautuminen', priority: 'high' }),
   ];
-  assert.deepEqual(
-    ids(filterTickets(list, { query: 'LISAA', priorities: [] })),
-    ['a']
-  );
-  assert.deepEqual(
-    ids(filterTickets(list, { query: 'haku ylapalkki', priorities: [] })),
-    ['a']
-  );
-  assert.deepEqual(
-    ids(filterTickets(list, { query: 'haku kirjautuminen', priorities: [] })),
-    []
-  );
-  assert.deepEqual(
-    ids(filterTickets(list, { query: '', priorities: ['high'] })),
-    ['b']
-  );
+  assert.deepEqual(ids(filterTickets(list, { query: 'LISAA', priorities: [] })), ['a']);
+  assert.deepEqual(ids(filterTickets(list, { query: 'haku ylapalkki', priorities: [] })), ['a']);
+  assert.deepEqual(ids(filterTickets(list, { query: 'haku kirjautuminen', priorities: [] })), []);
+  assert.deepEqual(ids(filterTickets(list, { query: '', priorities: ['high'] })), ['b']);
   assert.deepEqual(ids(filterTickets(list, NO_FILTER)), ['a', 'b']);
 });
 
@@ -196,14 +181,8 @@ test('hasCardBadges: a plain ticket has none, so the age sits beside the title',
     finishedAt: null,
   } as const;
   assert.equal(hasCardBadges(ticket({ status: 'done', deploy })), true);
-  assert.equal(
-    hasCardBadges(ticket({ status: 'review', ciState: 'pending' })),
-    false
-  );
-  assert.equal(
-    hasCardBadges(ticket({ risk: { level: 'medium' } } as Partial<Ticket>)),
-    false
-  );
+  assert.equal(hasCardBadges(ticket({ status: 'review', ciState: 'pending' })), false);
+  assert.equal(hasCardBadges(ticket({ risk: { level: 'medium' } } as Partial<Ticket>)), false);
 });
 
 test('hasCardBadges: every badge the card can show counts', () => {
@@ -231,12 +210,7 @@ test('hasCardBadges: every badge the card can show counts', () => {
   for (const patch of withBadge) {
     assert.equal(hasCardBadges(ticket(patch)), true, JSON.stringify(patch));
   }
-  assert.equal(
-    hasCardBadges(
-      ticket({ status: 'done', risk: { level: 'critical' } } as Partial<Ticket>)
-    ),
-    false
-  );
+  assert.equal(hasCardBadges(ticket({ status: 'done', risk: { level: 'critical' } } as Partial<Ticket>)), false);
 });
 
 test('testGateVisible shows a real hold and hides it once the ticket is done', () => {
@@ -245,21 +219,15 @@ test('testGateVisible shows a real hold and hides it once the ticket is done', (
     files: ['src/a.test.ts'],
     skips: [],
   };
-  assert.equal(
-    testGateVisible(ticket({ status: 'review', testGateHold: hold })),
-    true
-  );
-  assert.equal(
-    testGateVisible(ticket({ status: 'done', testGateHold: hold })),
-    false
-  );
+  assert.equal(testGateVisible(ticket({ status: 'review', testGateHold: hold })), true);
+  assert.equal(testGateVisible(ticket({ status: 'done', testGateHold: hold })), false);
   assert.equal(
     testGateVisible(
       ticket({
         status: 'review',
         testGateHold: { reason: '', files: [], skips: [] },
-      })
+      }),
     ),
-    false
+    false,
   );
 });

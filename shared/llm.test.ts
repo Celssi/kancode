@@ -68,7 +68,7 @@ describe('resolveLlmConfig', () => {
   test('cloud model setting picks the Gemini model', () => {
     const config = resolveLlmConfig(
       { GEMINI_MODEL: 'ignored-in-cloud' },
-      { cloudModel: 'gemini-3.8-flash', localModel: 'qwen:latest' }
+      { cloudModel: 'gemini-3.8-flash', localModel: 'qwen:latest' },
     );
     assert.equal(config.provider, 'gemini');
     assert.equal(config.model, 'gemini-3.8-flash');
@@ -77,10 +77,7 @@ describe('resolveLlmConfig', () => {
   });
 
   test('old Claude cloud models map to Argon', () => {
-    const config = resolveLlmConfig(
-      {},
-      { cloudModel: 'claude-sonnet-5-5', localModel: 'qwen:latest' }
-    );
+    const config = resolveLlmConfig({}, { cloudModel: 'claude-sonnet-5-5', localModel: 'qwen:latest' });
     assert.equal(config.model, 'gemini-4-argon');
   });
 
@@ -92,10 +89,7 @@ describe('resolveLlmConfig', () => {
   });
 
   test('review model from env', () => {
-    const config = resolveLlmConfig(
-      { GEMINI_REVIEW_MODEL: 'gemini-3.8-flash' },
-      { cloudModel: 'gemini-4-argon' }
-    );
+    const config = resolveLlmConfig({ GEMINI_REVIEW_MODEL: 'gemini-3.8-flash' }, { cloudModel: 'gemini-4-argon' });
     assert.equal(config.model, 'gemini-4-argon');
     assert.equal(config.reviewModel, 'gemini-3.8-flash');
   });
@@ -133,27 +127,18 @@ test('localRunnerOnline needs a fresh heartbeat', () => {
 
 test('deploymentRunnerExecutor', () => {
   assert.equal(deploymentRunnerExecutor({}), 'cloud_run');
-  assert.equal(
-    deploymentRunnerExecutor({ KANCODE_RUNNER_EXECUTOR: 'local' }),
-    'local'
-  );
+  assert.equal(deploymentRunnerExecutor({ KANCODE_RUNNER_EXECUTOR: 'local' }), 'local');
 });
 
 test('deploymentLlmProvider defaults local to ollama', () => {
   assert.equal(deploymentLlmProvider({}), 'gemini');
-  assert.equal(
-    deploymentLlmProvider({ KANCODE_RUNNER_EXECUTOR: 'local' }),
-    'ollama'
-  );
+  assert.equal(deploymentLlmProvider({ KANCODE_RUNNER_EXECUTOR: 'local' }), 'ollama');
 });
 
 test('dispatchClaimsRun separates local and cloud queue', () => {
   const local = { KANCODE_RUNNER_EXECUTOR: 'local' } as const;
   assert.equal(dispatchClaimsRun({ runnerExecutor: 'local' }, local), true);
-  assert.equal(
-    dispatchClaimsRun({ runnerExecutor: 'cloud_run' }, local),
-    false
-  );
+  assert.equal(dispatchClaimsRun({ runnerExecutor: 'cloud_run' }, local), false);
   assert.equal(dispatchClaimsRun({}, local), false);
   assert.equal(dispatchClaimsRun({ runnerExecutor: 'cloud_run' }, {}), true);
 });
@@ -165,7 +150,7 @@ test('applyLlmEnv mutates target', () => {
       KANCODE_LLM_PROVIDER: 'ollama',
       OLLAMA_BASE_URL: 'http://localhost:11434',
     }),
-    target
+    target,
   );
   assert.equal(target.OLLAMA_BASE_URL, 'http://localhost:11434');
 });
@@ -185,7 +170,7 @@ describe('maxConcurrentRuns', () => {
         KANCODE_RUNNER_EXECUTOR: 'local',
         KANCODE_MAX_CONCURRENT_RUNS: '3',
       }),
-      3
+      3,
     );
   });
 });

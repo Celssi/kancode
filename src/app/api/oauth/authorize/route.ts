@@ -1,18 +1,8 @@
 import { z } from 'zod';
 import { HttpError } from '@shared/errors';
 import { adminDb } from '@/lib/server/admin';
-import {
-  AuthorizeRequest,
-  mcpResource,
-  OAUTH_SCOPE,
-  redirectWith,
-} from '@/lib/server/oauth';
-import {
-  createCode,
-  getClient,
-  markApproved,
-  publicOrigin,
-} from '@/lib/server/oauthStore';
+import { AuthorizeRequest, mcpResource, OAUTH_SCOPE, redirectWith } from '@/lib/server/oauth';
+import { createCode, getClient, markApproved, publicOrigin } from '@/lib/server/oauthStore';
 import { route } from '@/lib/server/route';
 
 const Decision = z.object({
@@ -42,8 +32,7 @@ export const GET = route({}, async ({ request }) => {
   const client = await checkedClient(parsed.data);
   return {
     clientName: client.clientName,
-    redirectHost:
-      new URL(parsed.data.redirect_uri).host || parsed.data.redirect_uri,
+    redirectHost: new URL(parsed.data.redirect_uri).host || parsed.data.redirect_uri,
   };
 });
 
@@ -73,7 +62,7 @@ export const POST = route<Record<string, string>, z.infer<typeof Decision>>(
       };
     }
     const scopes = (auth.scope ?? OAUTH_SCOPE).split(/\s+/).filter(Boolean);
-    if (scopes.some(scope => scope !== OAUTH_SCOPE)) {
+    if (scopes.some((scope) => scope !== OAUTH_SCOPE)) {
       return {
         redirect: redirectWith(auth.redirect_uri, {
           ...base,
@@ -90,5 +79,5 @@ export const POST = route<Record<string, string>, z.infer<typeof Decision>>(
     });
     await markApproved(db, client.clientId);
     return { redirect: redirectWith(auth.redirect_uri, { ...base, code }) };
-  }
+  },
 );

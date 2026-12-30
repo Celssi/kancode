@@ -6,25 +6,15 @@ import type { Ticket, TicketAttachment } from '@shared/types';
 import { showError } from '@/lib/notify';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AddFilesButton, TicketImages } from '@/components/Attachments';
-import {
-  deleteAttachment,
-  attachableFiles,
-  uploadAttachment,
-} from '@/lib/attachments';
+import { deleteAttachment, attachableFiles, uploadAttachment } from '@/lib/attachments';
 
-export function AttachmentsSection({
-  ticket,
-  locked,
-}: {
-  ticket: Ticket;
-  locked: boolean;
-}) {
+export function AttachmentsSection({ ticket, locked }: { ticket: Ticket; locked: boolean }) {
   const [uploading, setUploading] = useState(0);
   const [removing, setRemoving] = useState<TicketAttachment | null>(null);
   const attachments = ticket.attachments ?? [];
 
   const upload = async (files: File[]) => {
-    setUploading(n => n + files.length);
+    setUploading((n) => n + files.length);
     for (const file of files) {
       try {
         // Uploaded one by one so the ticket keeps the files in order.
@@ -33,7 +23,7 @@ export function AttachmentsSection({
       } catch (error) {
         showError('Liitteen lataus epäonnistui', error);
       } finally {
-        setUploading(n => n - 1);
+        setUploading((n) => n - 1);
       }
     }
   };
@@ -42,15 +32,15 @@ export function AttachmentsSection({
     <Stack
       gap={2}
       mt={6}
-      onPaste={e => {
+      onPaste={(e) => {
         const { files } = attachableFiles(e.clipboardData?.files);
         if (files.length && !locked) {
           e.preventDefault();
           void upload(files);
         }
       }}
-      onDragOver={e => e.preventDefault()}
-      onDrop={e => {
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
         const { files } = attachableFiles(e.dataTransfer?.files);
         if (files.length && !locked) {
           e.preventDefault();
@@ -58,13 +48,11 @@ export function AttachmentsSection({
         }
       }}
     >
-      <HStack justify="space-between">
-        <Text fontSize="sm" fontWeight="semibold">
+      <HStack justify='space-between'>
+        <Text fontSize='sm' fontWeight='semibold'>
           Liitteet {attachments.length ? `(${attachments.length})` : ''}
         </Text>
-        {!locked ? (
-          <AddFilesButton onFiles={files => void upload(files)} />
-        ) : null}
+        {!locked ? <AddFilesButton onFiles={(files) => void upload(files)} /> : null}
       </HStack>
       <TicketImages
         ticketId={ticket.id}
@@ -73,29 +61,27 @@ export function AttachmentsSection({
         onRemove={
           locked
             ? undefined
-            : attachment => {
+            : (attachment) => {
                 setRemoving(attachment);
               }
         }
       />
       <ConfirmDialog
         open={removing !== null}
-        title="Poistetaanko liite?"
+        title='Poistetaanko liite?'
         description={removing?.name}
         onConfirm={() => {
           const attachment = removing;
           setRemoving(null);
           if (!attachment) return;
-          deleteAttachment(ticket.id, attachment.id).catch(error =>
-            showError('Liitteen poisto epäonnistui', error)
-          );
+          deleteAttachment(ticket.id, attachment.id).catch((error) => showError('Liitteen poisto epäonnistui', error));
         }}
         onCancel={() => setRemoving(null)}
       />
       {attachments.length === 0 && uploading === 0 ? (
-        <Text fontSize="xs" color="fg.subtle">
-          Kuvakaappaukset, luonnokset, PDF:t ja lokit auttavat agenttia. Liitä
-          kuva leikepöydältä tai raahaa tiedosto tähän.
+        <Text fontSize='xs' color='fg.subtle'>
+          Kuvakaappaukset, luonnokset, PDF:t ja lokit auttavat agenttia. Liitä kuva leikepöydältä tai raahaa tiedosto
+          tähän.
         </Text>
       ) : null}
     </Stack>

@@ -29,15 +29,9 @@ export function BoardAll({
   }, [projects]);
 
   // Only the shown projects may be dragged into; the rest stay put.
-  const projectIds = useMemo(
-    () => new Set((projects ?? []).map(p => p.id)),
-    [projects]
-  );
+  const projectIds = useMemo(() => new Set((projects ?? []).map((p) => p.id)), [projects]);
 
-  const filtered = useMemo(
-    () => filterTickets(tickets ?? [], filter),
-    [tickets, filter]
-  );
+  const filtered = useMemo(() => filterTickets(tickets ?? [], filter), [tickets, filter]);
 
   if (tickets === null) {
     return null;

@@ -2,13 +2,7 @@
 
 import { Badge, Box, Heading, HStack, Stack, Text } from '@chakra-ui/react';
 import type { Run, Ticket } from '@shared/types';
-import {
-  formatShortDateTime,
-  RUN_STATUS_COLOR,
-  RUN_STATUS_LABEL,
-  STATUS_COLOR,
-  STATUS_LABEL,
-} from '@/lib/board';
+import { formatShortDateTime, RUN_STATUS_COLOR, RUN_STATUS_LABEL, STATUS_COLOR, STATUS_LABEL } from '@/lib/board';
 import { formatDuration } from '@/lib/runHistory';
 import type { QueueEntry } from '@/lib/queue';
 import { QueueRunCard } from '@/components/QueueRunCard';
@@ -31,16 +25,16 @@ export function RunQueueSection({
 }) {
   return (
     <Box>
-      <Heading size="sm" mb={3}>
+      <Heading size='sm' mb={3}>
         {title}
       </Heading>
       {entries.length === 0 ? (
-        <Text fontSize="sm" color="fg.subtle">
+        <Text fontSize='sm' color='fg.subtle'>
           {empty}
         </Text>
       ) : (
         <Stack gap={2}>
-          {entries.map(entry => (
+          {entries.map((entry) => (
             <QueueRunCard
               key={entry.run.id}
               entry={entry}
@@ -66,25 +60,23 @@ export function AttentionCard({
 }) {
   return (
     <Stack
-      as="button"
+      as='button'
       gap={1}
-      w="full"
-      textAlign="left"
-      borderWidth="1px"
-      borderRadius="lg"
+      w='full'
+      textAlign='left'
+      borderWidth='1px'
+      borderRadius='lg'
       px={3}
       py={2.5}
       _hover={{ bg: 'bg.muted' }}
       onClick={onOpen}
     >
-      <Text fontWeight="medium" wordBreak="break-word">
+      <Text fontWeight='medium' wordBreak='break-word'>
         {ticket.title}
       </Text>
-      <HStack gap={2} flexWrap="wrap" fontSize="xs">
-        <Badge colorPalette={STATUS_COLOR[ticket.status]}>
-          {STATUS_LABEL[ticket.status]}
-        </Badge>
-        <Text color="fg.muted">{projectName}</Text>
+      <HStack gap={2} flexWrap='wrap' fontSize='xs'>
+        <Badge colorPalette={STATUS_COLOR[ticket.status]}>{STATUS_LABEL[ticket.status]}</Badge>
+        <Text color='fg.muted'>{projectName}</Text>
       </HStack>
     </Stack>
   );
@@ -102,26 +94,24 @@ export function RecentRunRow({
   onOpen: () => void;
 }) {
   const done = run.finishedAt ?? run.startedAt;
-  const duration = run.finishedAt
-    ? Math.max(0, run.finishedAt - run.startedAt)
-    : 0;
+  const duration = run.finishedAt ? Math.max(0, run.finishedAt - run.startedAt) : 0;
   return (
     <HStack
-      as="button"
-      w="full"
-      textAlign="left"
+      as='button'
+      w='full'
+      textAlign='left'
       gap={3}
       px={3}
       py={2}
-      borderRadius="md"
+      borderRadius='md'
       _hover={{ bg: 'bg.muted' }}
       onClick={onOpen}
     >
-      <Box flex="1" minW={0}>
-        <Text fontSize="sm" fontWeight="medium" lineClamp={1}>
+      <Box flex='1' minW={0}>
+        <Text fontSize='sm' fontWeight='medium' lineClamp={1}>
           {title}
         </Text>
-        <Text fontSize="xs" color="fg.muted">
+        <Text fontSize='xs' color='fg.muted'>
           {projectName} · {formatDuration(duration)}
           <RunLiveMetrics run={run} durationMs={duration} running={false} />
         </Text>
@@ -129,12 +119,7 @@ export function RecentRunRow({
       <Badge colorPalette={RUN_STATUS_COLOR[run.status]} flexShrink={0}>
         {RUN_STATUS_LABEL[run.status]}
       </Badge>
-      <Text
-        fontSize="xs"
-        color="fg.subtle"
-        flexShrink={0}
-        display={{ base: 'none', sm: 'block' }}
-      >
+      <Text fontSize='xs' color='fg.subtle' flexShrink={0} display={{ base: 'none', sm: 'block' }}>
         {formatShortDateTime(done)}
       </Text>
     </HStack>

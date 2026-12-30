@@ -1,28 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  attachmentType,
-  extensionFor,
-  formatSize,
-  attachmentsForAgent,
-  isImage,
-} from './attachments.ts';
+import { attachmentType, extensionFor, formatSize, attachmentsForAgent, isImage } from './attachments.ts';
 
 test('the browser type wins when supported', () => {
   assert.equal(attachmentType('a.png', 'image/png'), 'image/png');
-  assert.equal(
-    attachmentType('spec.pdf', 'application/pdf'),
-    'application/pdf'
-  );
+  assert.equal(attachmentType('spec.pdf', 'application/pdf'), 'application/pdf');
   assert.equal(attachmentType('n.md', 'text/x-markdown'), 'text/markdown');
 });
 
 test('untyped files are typed by extension', () => {
   assert.equal(attachmentType('server.log', ''), 'text/plain');
-  assert.equal(
-    attachmentType('ci.yml', 'application/octet-stream'),
-    'text/yaml'
-  );
+  assert.equal(attachmentType('ci.yml', 'application/octet-stream'), 'text/yaml');
   assert.equal(attachmentType('README.MD', ''), 'text/markdown');
 });
 
@@ -41,10 +29,7 @@ test('extensions and image detection', () => {
 });
 
 test('attachmentsForAgent drops images for ollama only', () => {
-  const list = [
-    { contentType: 'image/png' },
-    { contentType: 'application/pdf' },
-  ];
+  const list = [{ contentType: 'image/png' }, { contentType: 'application/pdf' }];
   assert.deepEqual(attachmentsForAgent(list, 'gemini').attachments, list);
   const ollama = attachmentsForAgent(list, 'ollama');
   assert.equal(ollama.skippedImages, 1);

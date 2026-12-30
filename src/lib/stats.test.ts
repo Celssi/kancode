@@ -38,7 +38,7 @@ test('summarizeRuns adds up spend by day, month and 30 days', () => {
       // Outside every window.
       run({ costUsd: 100, startedAt: NOW - 40 * DAY }),
     ],
-    NOW
+    NOW,
   );
   assert.equal(stats.spentTodayUsd, 2);
   assert.equal(stats.spentMonthUsd, 5);
@@ -64,21 +64,21 @@ test('summarizeRuns ranks projects and tickets and rates outcomes', () => {
         startedAt: NOW - 20 * MIN,
       }),
     ],
-    NOW
+    NOW,
   );
   assert.deepEqual(
-    stats.byProject.map(p => [p.id, p.costUsd, p.runs]),
+    stats.byProject.map((p) => [p.id, p.costUsd, p.runs]),
     [
       ['p2', 4, 1],
       ['p1', 2, 2],
-    ]
+    ],
   );
   assert.deepEqual(
-    stats.topTickets.map(t => [t.id, t.projectId]),
+    stats.topTickets.map((t) => [t.id, t.projectId]),
     [
       ['b', 'p2'],
       ['a', 'p1'],
-    ]
+    ],
   );
   assert.equal(stats.successRate, 2 / 3);
   assert.equal(stats.medianDurationMs, 20 * MIN);

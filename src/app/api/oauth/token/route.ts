@@ -8,21 +8,13 @@ import {
   tokenResponse,
   verifyPkce,
 } from '@/lib/server/oauth';
-import {
-  consumeCode,
-  consumeRefreshToken,
-  getClient,
-  issueTokens,
-} from '@/lib/server/oauthStore';
+import { consumeCode, consumeRefreshToken, getClient, issueTokens } from '@/lib/server/oauthStore';
 import { route } from '@/lib/server/route';
 
 /** The token endpoint: authorization_code (with PKCE) and refresh_token. */
 export const POST = route({ auth: false }, async ({ request }) => {
   const form = new URLSearchParams(await request.text());
-  const { clientId, secret } = clientCredentials(
-    form,
-    request.headers.get('authorization')
-  );
+  const { clientId, secret } = clientCredentials(form, request.headers.get('authorization'));
   const db = adminDb();
   const client = clientId ? await getClient(db, clientId) : null;
   if (!client || !clientAuthenticated(client, secret)) {
@@ -45,11 +37,7 @@ export const POST = route({ auth: false }, async ({ request }) => {
     }
     resource = grant.resource;
   } else if (grantType === 'refresh_token') {
-    const previous = await consumeRefreshToken(
-      db,
-      form.get('refresh_token') ?? '',
-      client.clientId
-    );
+    const previous = await consumeRefreshToken(db, form.get('refresh_token') ?? '', client.clientId);
     if (!previous) return oauthError(400, 'invalid_grant');
     resource = previous.resource;
   } else {

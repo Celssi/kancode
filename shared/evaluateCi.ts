@@ -24,12 +24,8 @@ import type { Project, Ticket } from './types.ts';
  * Records the CI result on a ticket still in review. Returns false when
  * another webhook already recorded it, so each result is acted on once.
  */
-function claimCiState(
-  db: Firestore,
-  ref: DocumentReference,
-  state: 'success' | 'failure'
-): Promise<boolean> {
-  return db.runTransaction(async tx => {
+function claimCiState(db: Firestore, ref: DocumentReference, state: 'success' | 'failure'): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref);
     if (fresh.get('status') !== 'review') return false;
     if (fresh.get('ciState') === state) return false;
@@ -39,12 +35,8 @@ function claimCiState(
 }
 
 /** Undoes `claimCiState` when acting on the result did not happen. */
-function rollBackCiClaim(
-  db: Firestore,
-  ref: DocumentReference,
-  claimed: 'success' | 'failure'
-): Promise<void> {
-  return db.runTransaction(async tx => {
+function rollBackCiClaim(db: Firestore, ref: DocumentReference, claimed: 'success' | 'failure'): Promise<void> {
+  return db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref);
     if (!ciClaimRollback(fresh.data() ?? {}, claimed)) return;
     tx.update(ref, { ciState: 'pending', updatedAt: Date.now() });
@@ -64,18 +56,14 @@ export async function applyClosedPull(
     number: number;
     merged?: boolean | null;
     merge_commit_sha?: string | null;
-  }
+  },
 ) {
   const ticket = await db.collection('tickets').doc(ticketId).get();
   if (!ticket.exists) return;
   if (pr.merged && pr.merge_commit_sha) {
     await startDeploy(db, ticketId, pr.merge_commit_sha);
   }
-  const next = closedPullTransition(
-    Boolean(pr.merged),
-    ticket.data() ?? {},
-    pr.number
-  );
+  const next = closedPullTransition(Boolean(pr.merged), ticket.data() ?? {}, pr.number);
   if (next) await transitionTicket(db, ticketId, next.patch, next.comment);
 }
 
@@ -89,9 +77,11 @@ export async function reconcileClosedPull(db: Firestore, ticketId: string) {
   const { ticket, project } = loaded;
   if (ticket.status !== 'review' || !ticket.prNumber) return;
   const { owner, repo } = splitRepo(project.repoFullName);
-  const { data: pr } = await installationOctokit(
-    project.installationId
-  ).pulls.get({ owner, repo, pull_number: ticket.prNumber });
+  const { data: pr } = await installationOctokit(project.installationId).pulls.get({
+    owner,
+    repo,
+    pull_number: ticket.prNumber,
+  });
   if (pr.state !== 'open') await applyClosedPull(db, ticketId, pr);
 }
 
@@ -103,7 +93,7 @@ export async function reconcileClosedPull(db: Firestore, ticketId: string) {
 export async function evaluateTicketCi(
   db: Firestore,
   ticketId: string,
-  options: { sha?: string; noCiGrace?: boolean } = {}
+  options: { sha?: string; noCiGrace?: boolean } = {},
 ): Promise<void> {
   const loaded = await loadTicket(db, ticketId);
   if (!loaded) return;
@@ -124,11 +114,7 @@ export async function evaluateTicketCi(
   if (options.sha && options.sha !== pr.head.sha) return;
 
   let { state } = await ciStateFor(octokit, owner, repo, pr.head.sha);
-  if (
-    state === 'none' &&
-    !options.noCiGrace &&
-    (await hasWorkflows(octokit, owner, repo, pr.head.sha))
-  ) {
+  if (state === 'none' && !options.noCiGrace && (await hasWorkflows(octokit, owner, repo, pr.head.sha))) {
     // Workflows exist but have not registered their checks yet.
     state = 'pending';
   }
@@ -151,7 +137,7 @@ export async function evaluateTicketCi(
         db,
         ticketId,
         'system',
-        `PR on konfliktissa ${project.defaultBranch}-haaran kanssa – agentti yhdistää päähaaran.`
+        `PR on konfliktissa ${project.defaultBranch}-haaran kanssa – agentti yhdistää päähaaran.`,
       );
     }
     return;
@@ -161,7 +147,7 @@ export async function evaluateTicketCi(
       db,
       ticketId,
       { status: 'failed' },
-      `PR on konfliktissa, eikä yrityksiä ole jäljellä (${ticket.attempts}). Ratkaise konfliktit käsin.`
+      `PR on konfliktissa, eikä yrityksiä ole jäljellä (${ticket.attempts}). Ratkaise konfliktit käsin.`,
     );
     return;
   }
@@ -184,8 +170,8 @@ export async function evaluateTicketCi(
     });
   } finally {
     if (!acted) {
-      await rollBackCiClaim(db, ticketRef, result).catch(error =>
-        console.error(`Rolling back CI state failed for ${ticketId}`, error)
+      await rollBackCiClaim(db, ticketRef, result).catch((error) =>
+        console.error(`Rolling back CI state failed for ${ticketId}`, error),
       );
     }
   }
@@ -203,34 +189,24 @@ async function actOnCi(
     ticket: Ticket;
     headSha: string;
     failureReport: () => Promise<string>;
-  }
+  },
 ): Promise<boolean> {
   switch (action) {
     case 'merge':
       await mergeTicket(db, ticketId, context.headSha);
       return true;
     case 'hold_for_review':
-      await addComment(
-        db,
-        ticketId,
-        'system',
-        ciActionComment('hold_for_review', context.ticket)
-      );
+      await addComment(db, ticketId, 'system', ciActionComment('hold_for_review', context.ticket));
       return true;
     case 'ready_for_manual_merge':
-      await addComment(
-        db,
-        ticketId,
-        'system',
-        ciActionComment('ready_for_manual_merge', context.ticket)
-      );
+      await addComment(db, ticketId, 'system', ciActionComment('ready_for_manual_merge', context.ticket));
       return true;
     case 'give_up':
       await transitionTicket(
         db,
         ticketId,
         { status: 'failed' },
-        `CI epäonnistui ${context.ticket.attempts} yrityksen jälkeen. Tiketti merkitty epäonnistuneeksi.`
+        `CI epäonnistui ${context.ticket.attempts} yrityksen jälkeen. Tiketti merkitty epäonnistuneeksi.`,
       );
       return true;
     case 'fix': {
@@ -239,12 +215,7 @@ async function actOnCi(
         context: report,
       });
       if (!runId) return false;
-      await addComment(
-        db,
-        ticketId,
-        'system',
-        'CI epäonnistui – agentti korjaa.'
-      );
+      await addComment(db, ticketId, 'system', 'CI epäonnistui – agentti korjaa.');
       return true;
     }
   }
@@ -255,7 +226,7 @@ async function settledPull(
   octokit: ReturnType<typeof installationOctokit>,
   owner: string,
   repo: string,
-  pullNumber: number
+  pullNumber: number,
 ) {
   // GitHub computes mergeability in the background after a push; asking
   // starts it, and it is usually ready within a few seconds.
@@ -277,20 +248,13 @@ async function settledPull(
  * The base branch of a repository moved: PRs in review that now conflict
  * with it get a conflict fix run.
  */
-export async function checkReviewConflicts(
-  db: Firestore,
-  repoFullName: string,
-  branch: string
-): Promise<void> {
-  const projects = await db
-    .collection('projects')
-    .where('repoFullName', '==', repoFullName)
-    .get();
+export async function checkReviewConflicts(db: Firestore, repoFullName: string, branch: string): Promise<void> {
+  const projects = await db.collection('projects').where('repoFullName', '==', repoFullName).get();
   const affected = projects.docs
-    .map(doc => docOf<Project>(doc))
-    .filter(project => project.defaultBranch === branch);
+    .map((doc) => docOf<Project>(doc))
+    .filter((project) => project.defaultBranch === branch);
   await Promise.all(
-    affected.map(async project => {
+    affected.map(async (project) => {
       const tickets = await db
         .collection('tickets')
         .where('projectId', '==', project.id)
@@ -299,14 +263,14 @@ export async function checkReviewConflicts(
       const { owner, repo } = splitRepo(project.repoFullName);
       const octokit = installationOctokit(project.installationId);
       await Promise.all(
-        tickets.docs.map(async doc => {
+        tickets.docs.map(async (doc) => {
           const prNumber = doc.get('prNumber') as number | null;
           if (!prNumber) return;
           const pr = await settledPull(octokit, owner, repo, prNumber);
           if (pr && hasConflicts(pr)) await evaluateTicketCi(db, doc.id);
-        })
+        }),
       );
-    })
+    }),
   );
 }
 
@@ -315,33 +279,22 @@ async function repoTickets(
   db: Firestore,
   repoFullName: string,
   field: 'prNumber' | 'branch',
-  value: number | string
+  value: number | string,
 ): Promise<Ticket[]> {
-  const projects = await db
-    .collection('projects')
-    .where('repoFullName', '==', repoFullName)
-    .get();
+  const projects = await db.collection('projects').where('repoFullName', '==', repoFullName).get();
   const matches = await Promise.all(
-    projects.docs.map(project =>
-      db
-        .collection('tickets')
-        .where('projectId', '==', project.id)
-        .where(field, '==', value)
-        .get()
-    )
+    projects.docs.map((project) =>
+      db.collection('tickets').where('projectId', '==', project.id).where(field, '==', value).get(),
+    ),
   );
-  return matches.flatMap(snap => snap.docs.map(doc => docOf<Ticket>(doc)));
+  return matches.flatMap((snap) => snap.docs.map((doc) => docOf<Ticket>(doc)));
 }
 
 /**
  * The ticket that owns a PR. A split parent carries its current part's PR
  * number too; the part is the owner (see pickEventTicket).
  */
-export async function ticketForPull(
-  db: Firestore,
-  repoFullName: string,
-  prNumber: number
-): Promise<string | null> {
+export async function ticketForPull(db: Firestore, repoFullName: string, prNumber: number): Promise<string | null> {
   const tickets = await repoTickets(db, repoFullName, 'prNumber', prNumber);
   return pickEventTicket(tickets, prNumber);
 }
@@ -350,11 +303,7 @@ export async function ticketForPull(
  * The ticket whose PR branch matches an event in a repository. Split parts
  * share a branch, so this returns null rather than guess between them.
  */
-export async function ticketForBranch(
-  db: Firestore,
-  repoFullName: string,
-  branch: string
-): Promise<string | null> {
+export async function ticketForBranch(db: Firestore, repoFullName: string, branch: string): Promise<string | null> {
   const tickets = await repoTickets(db, repoFullName, 'branch', branch);
   return pickEventTicket(tickets);
 }

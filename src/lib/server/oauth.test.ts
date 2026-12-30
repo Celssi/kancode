@@ -25,7 +25,7 @@ test('metadata points the MCP resource at Kancode itself', () => {
   assert.deepEqual(server.code_challenge_methods_supported, ['S256']);
   assert.match(
     mcpChallenge(origin),
-    /resource_metadata="https:\/\/kancode\.example\/\.well-known\/oauth-protected-resource\/api\/mcp"/
+    /resource_metadata="https:\/\/kancode\.example\/\.well-known\/oauth-protected-resource\/api\/mcp"/,
   );
 });
 
@@ -38,10 +38,7 @@ test('PKCE S256 accepts the matching verifier only', () => {
 });
 
 test('redirect URIs: https, loopback http and app schemes only', () => {
-  assert.equal(
-    validRedirectUri('https://claude.ai/api/mcp/auth_callback'),
-    true
-  );
+  assert.equal(validRedirectUri('https://claude.ai/api/mcp/auth_callback'), true);
   assert.equal(validRedirectUri('http://localhost:33418/callback'), true);
   assert.equal(validRedirectUri('http://127.0.0.1:5000/cb'), true);
   assert.equal(validRedirectUri('cursor://anysphere.cursor-mcp/oauth'), true);
@@ -57,7 +54,7 @@ test('redirects carry the code and state, keeping existing params', () => {
       code: 'kcc_abc',
       state: 's t',
       error: undefined,
-    })
+    }),
   );
   assert.equal(url.searchParams.get('x'), '1');
   assert.equal(url.searchParams.get('code'), 'kcc_abc');
@@ -71,17 +68,14 @@ test('client credentials come from Basic auth or the form', () => {
     clientId: 'id 1',
     secret: 'se:cret',
   });
-  assert.deepEqual(
-    clientCredentials(new URLSearchParams('client_id=a&client_secret=b'), null),
-    { clientId: 'a', secret: 'b' }
-  );
+  assert.deepEqual(clientCredentials(new URLSearchParams('client_id=a&client_secret=b'), null), {
+    clientId: 'a',
+    secret: 'b',
+  });
 });
 
 test('public clients need no secret; confidential ones need the right one', () => {
-  assert.equal(
-    clientAuthenticated({ authMethod: 'none', secretHash: null }, null),
-    true
-  );
+  assert.equal(clientAuthenticated({ authMethod: 'none', secretHash: null }, null), true);
   const confidential = {
     authMethod: 'client_secret_post',
     secretHash: sha256('kcs_right'),
@@ -100,13 +94,6 @@ test('authorization requests require PKCE S256', () => {
     code_challenge_method: 'S256',
   };
   assert.equal(AuthorizeRequest.safeParse(base).success, true);
-  assert.equal(
-    AuthorizeRequest.safeParse({ ...base, code_challenge_method: 'plain' })
-      .success,
-    false
-  );
-  assert.equal(
-    AuthorizeRequest.safeParse({ ...base, code_challenge: undefined }).success,
-    false
-  );
+  assert.equal(AuthorizeRequest.safeParse({ ...base, code_challenge_method: 'plain' }).success, false);
+  assert.equal(AuthorizeRequest.safeParse({ ...base, code_challenge: undefined }).success, false);
 });

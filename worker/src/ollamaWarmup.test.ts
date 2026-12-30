@@ -4,16 +4,13 @@ import { dispatchIntervalMs, loadedContextLength } from './ollamaWarmup.ts';
 
 test('dispatchIntervalMs polls slower locally unless set', () => {
   assert.equal(dispatchIntervalMs({}), 30_000);
-  assert.equal(
-    dispatchIntervalMs({ KANCODE_RUNNER_EXECUTOR: 'local' }),
-    300_000
-  );
+  assert.equal(dispatchIntervalMs({ KANCODE_RUNNER_EXECUTOR: 'local' }), 300_000);
   assert.equal(
     dispatchIntervalMs({
       KANCODE_RUNNER_EXECUTOR: 'local',
       KANCODE_DISPATCH_INTERVAL_MS: '5000',
     }),
-    5000
+    5000,
   );
 });
 

@@ -25,11 +25,11 @@ export function ConfirmDialog({
   return (
     <Dialog.Root
       open={open}
-      onOpenChange={e => !e.open && onCancel()}
-      size="sm"
-      placement="center"
-      motionPreset="slide-in-bottom"
-      role="alertdialog"
+      onOpenChange={(e) => !e.open && onCancel()}
+      size='sm'
+      placement='center'
+      motionPreset='slide-in-bottom'
+      role='alertdialog'
     >
       <Portal>
         <Dialog.Backdrop />
@@ -40,14 +40,14 @@ export function ConfirmDialog({
             </Dialog.Header>
             {description ? (
               <Dialog.Body>
-                <Text fontSize="sm">{description}</Text>
+                <Text fontSize='sm'>{description}</Text>
               </Dialog.Body>
             ) : null}
             <Dialog.Footer gap={2}>
-              <Button variant="ghost" size="sm" onClick={onCancel}>
+              <Button variant='ghost' size='sm' onClick={onCancel}>
                 Peruuta
               </Button>
-              <Button size="sm" colorPalette="red" onClick={onConfirm}>
+              <Button size='sm' colorPalette='red' onClick={onConfirm}>
                 {confirmLabel}
               </Button>
             </Dialog.Footer>

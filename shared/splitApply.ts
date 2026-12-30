@@ -3,10 +3,7 @@ import { addComment, enqueueRun, transitionTicket } from './flow.ts';
 import { dispatchQueuedRuns } from './dispatch.ts';
 import { createRunnerStarter, runnerDeploymentEnv } from './jobs.ts';
 import type { Env } from './llm.ts';
-import {
-  splitChainImplementContext,
-  splitSharedBranchForParent,
-} from './splitChain.ts';
+import { splitChainImplementContext, splitSharedBranchForParent } from './splitChain.ts';
 import { docOf } from './firestore.ts';
 import type { Ticket, TicketDraft } from './types.ts';
 import { newTicket } from './types.ts';
@@ -15,17 +12,15 @@ const MAX_PARTS = 8;
 const MIN_PARTS = 2;
 
 /** Normalizes agent or UI split proposals. */
-export function normalizeSplitParts(
-  parts: TicketDraft[] | undefined
-): TicketDraft[] {
+export function normalizeSplitParts(parts: TicketDraft[] | undefined): TicketDraft[] {
   if (!parts?.length) return [];
   return parts
-    .map(part => ({
+    .map((part) => ({
       title: part.title.trim().slice(0, 300),
       description: part.description.trim().slice(0, 20000),
       priority: part.priority,
     }))
-    .filter(part => part.title.length > 0)
+    .filter((part) => part.title.length > 0)
     .slice(0, MAX_PARTS);
 }
 
@@ -34,13 +29,8 @@ export function shouldAutoSplitParts(parts: TicketDraft[]): boolean {
 }
 
 /** Parent ticket may receive an agent-proposed split during risk assessment. */
-export function mayProposeAutoSplit(
-  ticket: Pick<Ticket, 'splitFromTicketId' | 'splitIntoTicketIds'>
-): boolean {
-  return (
-    !ticket.splitFromTicketId?.trim() &&
-    (ticket.splitIntoTicketIds?.length ?? 0) === 0
-  );
+export function mayProposeAutoSplit(ticket: Pick<Ticket, 'splitFromTicketId' | 'splitIntoTicketIds'>): boolean {
+  return !ticket.splitFromTicketId?.trim() && (ticket.splitIntoTicketIds?.length ?? 0) === 0;
 }
 
 /**
@@ -51,7 +41,7 @@ export async function createSplitChain(
   db: Firestore,
   parentId: string,
   rawParts: TicketDraft[],
-  options: { note?: string; env?: Env } = {}
+  options: { note?: string; env?: Env } = {},
 ): Promise<{ partIds: string[]; queuedRunId: string | null }> {
   const env = options.env ?? process.env;
   const parts = normalizeSplitParts(rawParts);
@@ -78,7 +68,7 @@ export async function createSplitChain(
         priority: draft.priority,
         status: 'todo',
       },
-      now + index
+      now + index,
     );
     batch.set(ref, {
       ...doc,
@@ -91,7 +81,7 @@ export async function createSplitChain(
     previousId = ref.id;
     return ref;
   });
-  const partIds = refs.map(ref => ref.id);
+  const partIds = refs.map((ref) => ref.id);
   batch.update(db.collection('tickets').doc(parentId), {
     splitIntoTicketIds: partIds,
     splitSharedBranch: sharedBranch,
@@ -105,15 +95,13 @@ export async function createSplitChain(
     db,
     parentId,
     { status: 'backlog', currentRunId: null },
-    'Pilkottu osiin riskiarvion perusteella; ajetaan osat järjestyksessä.'
+    'Pilkottu osiin riskiarvion perusteella; ajetaan osat järjestyksessä.',
   );
   await addComment(
     db,
     parentId,
     'system',
-    `Pilkottu ${refs.length} tikettiin (automaattinen ehdotus):\n\n${parts
-      .map(t => `- ${t.title}`)
-      .join('\n')}`
+    `Pilkottu ${refs.length} tikettiin (automaattinen ehdotus):\n\n${parts.map((t) => `- ${t.title}`).join('\n')}`,
   );
 
   const first = refs[0];
@@ -123,18 +111,8 @@ export async function createSplitChain(
   const runId = await enqueueRun(db, first.id, 'implement', {
     riskApproved: true,
     countsAttempt: false,
-    context: splitChainImplementContext(
-      parent,
-      firstPart,
-      1,
-      parts.length,
-      options.note
-    ),
+    context: splitChainImplementContext(parent, firstPart, 1, parts.length, options.note),
   });
-  await dispatchQueuedRuns(
-    db,
-    createRunnerStarter(deploymentEnv),
-    deploymentEnv
-  );
+  await dispatchQueuedRuns(db, createRunnerStarter(deploymentEnv), deploymentEnv);
   return { partIds, queuedRunId: runId };
 }

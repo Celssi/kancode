@@ -11,10 +11,7 @@ import { deleteAttachmentPrefix } from '@/lib/server/attachments';
  * Stops the ticket's active run: the Cloud Run execution is cancelled and
  * a queued or running run is closed as failed.
  */
-export async function stopActiveRun(
-  db: Firestore,
-  runId: string | null | undefined
-) {
+export async function stopActiveRun(db: Firestore, runId: string | null | undefined) {
   if (!runId) return;
   const runRef = db.collection('runs').doc(runId);
   const run = await runRef.get();
@@ -24,7 +21,7 @@ export async function stopActiveRun(
     await new ExecutionsClient()
       .cancelExecution({ name: executionName })
       // The execution may have finished already; the run is closed below.
-      .catch(error => console.error('Cancel failed', error));
+      .catch((error) => console.error('Cancel failed', error));
   }
   if (['queued', 'running'].includes(run.get('status') as string)) {
     await runRef.update({
@@ -44,19 +41,15 @@ async function cleanUpGithub(ticket: Ticket, project: Project | null) {
   if (closePull) {
     await octokit.pulls
       .update({ owner, repo, pull_number: closePull, state: 'closed' })
-      .catch(error =>
-        console.error(`Closing PR #${closePull} failed`, errorMessage(error))
-      );
+      .catch((error) => console.error(`Closing PR #${closePull} failed`, errorMessage(error)));
   }
   if (deleteBranch) {
-    await octokit.git
-      .deleteRef({ owner, repo, ref: `heads/${deleteBranch}` })
-      .catch(error => {
-        // 422: the branch is already gone.
-        if (httpStatusOf(error) !== 422) {
-          console.error(`Deleting ${deleteBranch} failed`, errorMessage(error));
-        }
-      });
+    await octokit.git.deleteRef({ owner, repo, ref: `heads/${deleteBranch}` }).catch((error) => {
+      // 422: the branch is already gone.
+      if (httpStatusOf(error) !== 422) {
+        console.error(`Deleting ${deleteBranch} failed`, errorMessage(error));
+      }
+    });
   }
 }
 
@@ -67,11 +60,7 @@ async function releaseDependents(db: Firestore, ticket: Ticket) {
     .where('projectId', '==', ticket.projectId)
     .where('blockedBy', 'array-contains', ticket.id)
     .get();
-  await Promise.all(
-    dependents.docs.map(doc =>
-      doc.ref.update({ blockedBy: FieldValue.arrayRemove(ticket.id) })
-    )
-  );
+  await Promise.all(dependents.docs.map((doc) => doc.ref.update({ blockedBy: FieldValue.arrayRemove(ticket.id) })));
 }
 
 /**
@@ -79,11 +68,7 @@ async function releaseDependents(db: Firestore, ticket: Ticket) {
  * stopped, unmerged GitHub work is closed, and runs (with their logs),
  * comments, attachments and dependency links are removed.
  */
-export async function deleteTicketCompletely(
-  db: Firestore,
-  ticketId: string,
-  project?: Project | null
-) {
+export async function deleteTicketCompletely(db: Firestore, ticketId: string, project?: Project | null) {
   const ticketRef = db.collection('tickets').doc(ticketId);
   const snap = await ticketRef.get();
   if (!snap.exists) throw new HttpError(404, 'Tikettiä ei löydy.');
@@ -94,20 +79,17 @@ export async function deleteTicketCompletely(
           .collection('projects')
           .doc(ticket.projectId)
           .get()
-          .then(p => (p.exists ? docOf<Project>(p) : null))
+          .then((p) => (p.exists ? docOf<Project>(p) : null))
       : project;
 
   await stopActiveRun(db, ticket.currentRunId);
   await cleanUpGithub(ticket, owner);
 
-  const runs = await db
-    .collection('runs')
-    .where('ticketId', '==', ticketId)
-    .get();
+  const runs = await db.collection('runs').where('ticketId', '==', ticketId).get();
   await Promise.all([
-    ...runs.docs.map(run => db.recursiveDelete(run.ref)),
-    deleteAttachmentPrefix(attachmentPrefix(ticketId)).catch(error =>
-      console.error('Deleting attachments failed', errorMessage(error))
+    ...runs.docs.map((run) => db.recursiveDelete(run.ref)),
+    deleteAttachmentPrefix(attachmentPrefix(ticketId)).catch((error) =>
+      console.error('Deleting attachments failed', errorMessage(error)),
     ),
     releaseDependents(db, ticket),
   ]);
@@ -116,25 +98,17 @@ export async function deleteTicketCompletely(
 }
 
 /** Disconnects a project: its tickets are deleted completely, then the project. */
-export async function deleteProjectCompletely(
-  db: Firestore,
-  projectId: string
-) {
+export async function deleteProjectCompletely(db: Firestore, projectId: string) {
   const projectRef = db.collection('projects').doc(projectId);
   const snap = await projectRef.get();
   if (!snap.exists) throw new HttpError(404, 'Projektia ei löydy.');
   const project = docOf<Project>(snap);
-  const tickets = await db
-    .collection('tickets')
-    .where('projectId', '==', projectId)
-    .get();
+  const tickets = await db.collection('tickets').where('projectId', '==', projectId).get();
   // A few at a time: each deletion talks to Cloud Run, GitHub and Storage.
-  const ids = tickets.docs.map(doc => doc.id);
+  const ids = tickets.docs.map((doc) => doc.id);
   for (let i = 0; i < ids.length; i += 5) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    await Promise.all(
-      ids.slice(i, i + 5).map(id => deleteTicketCompletely(db, id, project))
-    );
+    await Promise.all(ids.slice(i, i + 5).map((id) => deleteTicketCompletely(db, id, project)));
   }
   // The project with its private MCP config.
   await db.recursiveDelete(projectRef);

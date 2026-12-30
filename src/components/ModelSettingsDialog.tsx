@@ -17,12 +17,8 @@ import { AppDialog } from '@/components/ui/app-dialog';
  */
 function localOptions(perMachine: string[][], saved: string): string[] {
   const [first = [], ...rest] = perMachine;
-  const installed = first.filter(name =>
-    rest.every(models => models.includes(name))
-  );
-  return saved && !installed.includes(saved)
-    ? [saved, ...installed]
-    : installed;
+  const installed = first.filter((name) => rest.every((models) => models.includes(name)));
+  return saved && !installed.includes(saved) ? [saved, ...installed] : installed;
 }
 
 /**
@@ -42,15 +38,13 @@ export function ModelSettingsDialog({
   const now = useNow(60_000);
   const runners = onlineRunners(useLocalRunners(), now);
   const [cloudModel, setCloudModel] = useState(
-    settings.cloudModel && !settings.cloudModel.startsWith('claude-')
-      ? settings.cloudModel
-      : DEFAULT_GEMINI_MODEL
+    settings.cloudModel && !settings.cloudModel.startsWith('claude-') ? settings.cloudModel : DEFAULT_GEMINI_MODEL,
   );
   const [localModel, setLocalModel] = useState(settings.localModel ?? '');
   const [saving, setSaving] = useState(false);
   const installed = localOptions(
-    runners.map(runner => runner.models ?? []),
-    localModel
+    runners.map((runner) => runner.models ?? []),
+    localModel,
   );
   const localDefault = runners[0]?.defaultModel ?? 'lokaalin OLLAMA_MODEL';
 
@@ -74,9 +68,9 @@ export function ModelSettingsDialog({
     <AppDialog
       open={open}
       onClose={onClose}
-      title="Mallit"
+      title='Mallit'
       footer={
-        <Button colorPalette="purple" onClick={save} loading={saving}>
+        <Button colorPalette='purple' onClick={save} loading={saving}>
           Tallenna
         </Button>
       }
@@ -85,11 +79,8 @@ export function ModelSettingsDialog({
         <Field.Root>
           <Field.Label>Pilvimalli</Field.Label>
           <NativeSelect.Root>
-            <NativeSelect.Field
-              value={cloudModel}
-              onChange={e => setCloudModel(e.target.value)}
-            >
-              {AGENT_MODELS.map(m => (
+            <NativeSelect.Field value={cloudModel} onChange={(e) => setCloudModel(e.target.value)}>
+              {AGENT_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
                 </option>
@@ -97,19 +88,14 @@ export function ModelSettingsDialog({
             </NativeSelect.Field>
             <NativeSelect.Indicator />
           </NativeSelect.Root>
-          <Field.HelperText>
-            Gemini-malli, kun ajot menevät pilveen.
-          </Field.HelperText>
+          <Field.HelperText>Gemini-malli, kun ajot menevät pilveen.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label>Lokaalimalli</Field.Label>
           <NativeSelect.Root>
-            <NativeSelect.Field
-              value={localModel}
-              onChange={e => setLocalModel(e.target.value)}
-            >
-              <option value="">Oletus ({localDefault})</option>
-              {installed.map(name => (
+            <NativeSelect.Field value={localModel} onChange={(e) => setLocalModel(e.target.value)}>
+              <option value=''>Oletus ({localDefault})</option>
+              {installed.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
@@ -118,8 +104,8 @@ export function ModelSettingsDialog({
             <NativeSelect.Indicator />
           </NativeSelect.Root>
           <Field.HelperText>
-            Ollama-malli, kun ajot menevät lokaaliin. Listassa ovat mallit,
-            jotka löytyvät jokaisen käynnissä olevan koneen Ollamasta.
+            Ollama-malli, kun ajot menevät lokaaliin. Listassa ovat mallit, jotka löytyvät jokaisen käynnissä olevan
+            koneen Ollamasta.
           </Field.HelperText>
         </Field.Root>
       </Stack>

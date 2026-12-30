@@ -1,20 +1,10 @@
 import { budgetAllowsRuns } from './budget.ts';
 import { errorMessage } from './errors.ts';
 import { transitionTicket } from './flow.ts';
-import {
-  deploymentRunnerExecutor,
-  dispatchClaimsRun,
-  localRunnerOnline,
-  maxConcurrentRuns,
-  type Env,
-} from './llm.ts';
+import { deploymentRunnerExecutor, dispatchClaimsRun, localRunnerOnline, maxConcurrentRuns, type Env } from './llm.ts';
 import { notifyTicket } from './notify.ts';
 import { orderQueue } from './queue.ts';
-import type {
-  DocumentSnapshot,
-  Firestore,
-  Transaction,
-} from 'firebase-admin/firestore';
+import type { DocumentSnapshot, Firestore, Transaction } from 'firebase-admin/firestore';
 import { docOf } from './firestore.ts';
 import type { StartRunnerJob } from './jobs.ts';
 import { newRunnerSecret } from './runnerAuth.ts';
@@ -22,12 +12,7 @@ import { localRunnerId } from './runnerId.ts';
 import { pinDecision, pinOwnerId } from './runnerPin.ts';
 import { occupiedSlots, type RunSlot } from './runSlots.ts';
 import { runsToFail } from './staleRuns.ts';
-import {
-  RUNNERS_COLLECTION,
-  runStillActive,
-  type LocalRunnerStatus,
-  type Run,
-} from './types.ts';
+import { RUNNERS_COLLECTION, runStillActive, type LocalRunnerStatus, type Run } from './types.ts';
 
 /** The slot-deciding fields of a run document (heartbeatAt is not on Run). */
 function slotOf(doc: DocumentSnapshot): RunSlot {
@@ -55,38 +40,27 @@ const QUEUE_WINDOW = 50;
 export async function dispatchQueuedRuns(
   db: Firestore,
   startJob: StartRunnerJob,
-  env: Env = process.env
+  env: Env = process.env,
 ): Promise<void> {
   const limit = maxConcurrentRuns(env);
   const now = Date.now();
-  const me =
-    deploymentRunnerExecutor(env) === 'local' ? localRunnerId(env) : null;
-  const active = await db
-    .collection('runs')
-    .where('status', '==', 'running')
-    .get();
-  const activeMine = active.docs.filter(doc =>
-    dispatchClaimsRun(docOf<Run>(doc), env)
-  );
+  const me = deploymentRunnerExecutor(env) === 'local' ? localRunnerId(env) : null;
+  const active = await db.collection('runs').where('status', '==', 'running').get();
+  const activeMine = active.docs.filter((doc) => dispatchClaimsRun(docOf<Run>(doc), env));
   // Runs whose runner stopped reporting are failed; each in its own
   // transaction, so they can be closed at the same time. The cloud tick
   // closes every stale run, including local ones no machine reports back.
   const stale = runsToFail(
-    active.docs.map(doc => ({ doc, ...slotOf(doc) })),
+    active.docs.map((doc) => ({ doc, ...slotOf(doc) })),
     env,
     now,
-    me
-  ).map(run => run.doc);
+    me,
+  ).map((run) => run.doc);
   await Promise.all(
-    stale.map(doc => {
-      const ticketRef = db
-        .collection('tickets')
-        .doc((doc.data() as Run).ticketId);
-      const failedTicket = db.runTransaction(async tx => {
-        const [ticketSnap, runSnap] = await Promise.all([
-          tx.get(ticketRef),
-          tx.get(doc.ref),
-        ]);
+    stale.map((doc) => {
+      const ticketRef = db.collection('tickets').doc((doc.data() as Run).ticketId);
+      const failedTicket = db.runTransaction(async (tx) => {
+        const [ticketSnap, runSnap] = await Promise.all([tx.get(ticketRef), tx.get(doc.ref)]);
         // A heartbeat may have arrived since the read above.
         if (runStillActive(slotOf(runSnap), Date.now())) return false;
         if (runSnap.get('status') !== 'running') return false;
@@ -104,10 +78,8 @@ export async function dispatchQueuedRuns(
         });
         return true;
       });
-      return failedTicket.then(failed =>
-        failed ? notifyTicket(db, ticketRef.id, 'failed') : undefined
-      );
-    })
+      return failedTicket.then((failed) => (failed ? notifyTicket(db, ticketRef.id, 'failed') : undefined));
+    }),
   );
   // The limit is per machine; runs from before runner ids count as ours.
   let running = occupiedSlots(activeMine.map(slotOf), env, me, now);
@@ -128,10 +100,8 @@ export async function dispatchQueuedRuns(
   // budget is raised or the month changes. Running runs finish.
   if (queued.empty || !(await budgetAllowsRuns(db, now))) return;
   const next = orderQueue(
-    queued.docs
-      .map(doc => ({ ...docOf<Run>(doc), doc }))
-      .filter(item => dispatchClaimsRun(item, env))
-  ).map(item => item.doc);
+    queued.docs.map((doc) => ({ ...docOf<Run>(doc), doc })).filter((item) => dispatchClaimsRun(item, env)),
+  ).map((item) => item.doc);
 
   for (const doc of next) {
     if (running >= limit) return;
@@ -140,21 +110,17 @@ export async function dispatchQueuedRuns(
     // Each execution gets its own secret for GitHub tokens (runnerAuth.ts).
     const { secret, hash } = newRunnerSecret();
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const claimed = await db.runTransaction(async tx => {
+    const claimed = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(doc.ref);
       if (fresh.get('status') !== 'queued') return 'skip';
       // The count is read in the transaction: parallel dispatchers (webhook,
       // tick, a finishing run, a user start) cannot go past the limit.
       if (me === null) {
-        const runningNow = await tx.get(
-          db.collection('runs').where('status', '==', 'running')
-        );
+        const runningNow = await tx.get(db.collection('runs').where('status', '==', 'running'));
         const slots = runningNow.docs.map(slotOf);
         if (occupiedSlots(slots, env, null, Date.now()) >= limit) return 'full';
       }
-      const ticketRef = db
-        .collection('tickets')
-        .doc(fresh.get('ticketId') as string);
+      const ticketRef = db.collection('tickets').doc(fresh.get('ticketId') as string);
       const ticketSnap = await tx.get(ticketRef);
       if (me !== null) {
         const local = await claimLocally(db, tx, ticketSnap, me, limit);
@@ -208,38 +174,25 @@ async function claimLocally(
   tx: Transaction,
   ticketSnap: DocumentSnapshot,
   me: string,
-  limit: number
+  limit: number,
 ): Promise<'claim' | 'skip' | 'full'> {
-  const mine = await tx.get(
-    db
-      .collection('runs')
-      .where('status', '==', 'running')
-      .where('runnerId', '==', me)
-  );
+  const mine = await tx.get(db.collection('runs').where('status', '==', 'running').where('runnerId', '==', me));
   if (mine.size >= limit) return 'full';
   const ticketRef = ticketSnap.ref;
   const ownerId = ticketSnap.exists
     ? pinOwnerId({
-        splitFromTicketId: ticketSnap.get('splitFromTicketId') as
-          string | undefined,
+        splitFromTicketId: ticketSnap.get('splitFromTicketId') as string | undefined,
       })
     : null;
   const ownerRef = ownerId ? db.collection('tickets').doc(ownerId) : null;
   const ownerSnap = ownerRef ? await tx.get(ownerRef) : null;
-  const pinned = ownerSnap?.exists
-    ? ((ownerSnap.get('localRunnerId') as string | null | undefined) ?? null)
-    : null;
+  const pinned = ownerSnap?.exists ? ((ownerSnap.get('localRunnerId') as string | null | undefined) ?? null) : null;
   let pinnedOnline = false;
   if (pinned && pinned !== me) {
     const status = await tx.get(db.collection(RUNNERS_COLLECTION).doc(pinned));
-    pinnedOnline = localRunnerOnline(
-      status.data() as LocalRunnerStatus | undefined,
-      Date.now()
-    );
+    pinnedOnline = localRunnerOnline(status.data() as LocalRunnerStatus | undefined, Date.now());
   }
-  const decision = ownerRef
-    ? pinDecision({ pinned, me, pinnedOnline })
-    : 'claim';
+  const decision = ownerRef ? pinDecision({ pinned, me, pinnedOnline }) : 'claim';
   if (decision === 'skip') return 'skip';
   if (ticketSnap.exists) tx.update(ticketRef, { localRunnerId: me });
   if (decision === 'claim_and_pin' && ownerRef && ownerSnap?.exists) {

@@ -1,17 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import {
-  Box,
-  Button,
-  Code,
-  HStack,
-  IconButton,
-  Input,
-  Spinner,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
+import { Box, Button, Code, HStack, IconButton, Input, Spinner, Stack, Text } from '@chakra-ui/react';
 import { LuCopy, LuTrash2 } from 'react-icons/lu';
 import { api } from '@/lib/apiClient';
 import { timeAgo } from '@/lib/board';
@@ -40,9 +30,7 @@ interface Credentials {
 }
 
 /** The credential a confirmation dialog is asking about. */
-type PendingRemoval =
-  | { kind: 'token'; item: TokenInfo }
-  | { kind: 'connection'; item: ConnectionInfo };
+type PendingRemoval = { kind: 'token'; item: TokenInfo } | { kind: 'connection'; item: ConnectionInfo };
 
 const NO_CREDENTIALS: Credentials = { tokens: [], connections: [] };
 
@@ -61,26 +49,14 @@ function CredentialRow({
   onRemove: () => void;
 }) {
   return (
-    <HStack
-      justify="space-between"
-      borderWidth="1px"
-      borderRadius="md"
-      px={3}
-      py={2}
-    >
+    <HStack justify='space-between' borderWidth='1px' borderRadius='md' px={3} py={2}>
       <Box>
-        <Text fontSize="sm">{name}</Text>
-        <Text fontSize="xs" color="fg.muted">
-          Luotu {timeAgo(createdAt)} ·{' '}
-          {lastUsedAt ? `käytetty ${timeAgo(lastUsedAt)}` : 'ei käytetty'}
+        <Text fontSize='sm'>{name}</Text>
+        <Text fontSize='xs' color='fg.muted'>
+          Luotu {timeAgo(createdAt)} · {lastUsedAt ? `käytetty ${timeAgo(lastUsedAt)}` : 'ei käytetty'}
         </Text>
       </Box>
-      <IconButton
-        aria-label={removeLabel}
-        size="sm"
-        variant="ghost"
-        onClick={onRemove}
-      >
+      <IconButton aria-label={removeLabel} size='sm' variant='ghost' onClick={onRemove}>
         <LuTrash2 />
       </IconButton>
     </HStack>
@@ -95,7 +71,7 @@ function OAuthUrl() {
   const origin = useSyncExternalStore(
     noSubscription,
     () => window.location.origin,
-    () => ''
+    () => '',
   );
   const url = `${origin}/api/mcp`;
   const copy = async () => {
@@ -104,15 +80,10 @@ function OAuthUrl() {
   };
   return (
     <HStack gap={2}>
-      <Code fontSize="xs" p={2} flex={1} wordBreak="break-all">
+      <Code fontSize='xs' p={2} flex={1} wordBreak='break-all'>
         {url}
       </Code>
-      <IconButton
-        aria-label="Kopioi osoite"
-        size="sm"
-        variant="outline"
-        onClick={copy}
-      >
+      <IconButton aria-label='Kopioi osoite' size='sm' variant='outline' onClick={copy}>
         <LuCopy />
       </IconButton>
     </HStack>
@@ -132,14 +103,14 @@ function NewToken({ token }: { token: string }) {
     toaster.success({ title: 'Komento kopioitu' });
   };
   return (
-    <Stack gap={2} borderWidth="1px" borderRadius="md" p={3} bg="bg.muted">
-      <Text fontSize="sm" fontWeight="medium">
+    <Stack gap={2} borderWidth='1px' borderRadius='md' p={3} bg='bg.muted'>
+      <Text fontSize='sm' fontWeight='medium'>
         Uusi avain – kopioi nyt, sitä ei näytetä uudelleen.
       </Text>
-      <Code fontSize="xs" p={2} whiteSpace="pre-wrap" wordBreak="break-all">
+      <Code fontSize='xs' p={2} whiteSpace='pre-wrap' wordBreak='break-all'>
         {command}
       </Code>
-      <Button size="sm" alignSelf="start" onClick={copy}>
+      <Button size='sm' alignSelf='start' onClick={copy}>
         <LuCopy /> Kopioi komento
       </Button>
     </Stack>
@@ -149,7 +120,7 @@ function NewToken({ token }: { token: string }) {
 /** Reads the keys and connections into state; a failure shows empty lists. */
 function loadTokens(set: (credentials: Credentials) => void): Promise<void> {
   return api<Credentials>('/api/tokens')
-    .then(result => set(result))
+    .then((result) => set(result))
     .catch((error: unknown) => {
       set(NO_CREDENTIALS);
       showError('Avainten haku epäonnistui', error);
@@ -157,13 +128,7 @@ function loadTokens(set: (credentials: Credentials) => void): Promise<void> {
 }
 
 /** API keys for MCP clients such as Claude Code. */
-export function ApiTokensDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function ApiTokensDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [credentials, setCredentials] = useState<Credentials | null>(null);
   const [name, setName] = useState('Claude Code');
   const [created, setCreated] = useState<string | null>(null);
@@ -208,35 +173,24 @@ export function ApiTokensDialog({
   };
 
   return (
-    <AppDialog open={open} onClose={onClose} size="lg" title="API-avaimet">
+    <AppDialog open={open} onClose={onClose} size='lg' title='API-avaimet'>
       <Stack gap={4}>
-        <Text fontSize="sm" color="fg.muted">
-          Avaimella Claude Code (tai muu MCP-asiakas) voi lukea taulua, luoda
-          tikettejä, käynnistää agentin ja hyväksyä riskiarvioita.
+        <Text fontSize='sm' color='fg.muted'>
+          Avaimella Claude Code (tai muu MCP-asiakas) voi lukea taulua, luoda tikettejä, käynnistää agentin ja hyväksyä
+          riskiarvioita.
         </Text>
         {created ? <NewToken token={created} /> : null}
         <HStack>
-          <Input
-            size="sm"
-            aria-label="Avaimen nimi"
-            value={name}
-            onChange={e => setName(e.target.value)}
-          />
-          <Button
-            size="sm"
-            colorPalette="purple"
-            loading={busy}
-            disabled={!name.trim()}
-            onClick={create}
-          >
+          <Input size='sm' aria-label='Avaimen nimi' value={name} onChange={(e) => setName(e.target.value)} />
+          <Button size='sm' colorPalette='purple' loading={busy} disabled={!name.trim()} onClick={create}>
             Luo avain
           </Button>
         </HStack>
         {credentials === null ? (
-          <Spinner size="sm" />
+          <Spinner size='sm' />
         ) : (
           <Stack gap={2}>
-            {credentials.tokens.map(token => (
+            {credentials.tokens.map((token) => (
               <CredentialRow
                 key={token.id}
                 name={token.name}
@@ -247,31 +201,29 @@ export function ApiTokensDialog({
               />
             ))}
             {credentials.tokens.length === 0 ? (
-              <Text fontSize="sm" color="fg.muted">
+              <Text fontSize='sm' color='fg.muted'>
                 Ei avaimia.
               </Text>
             ) : null}
           </Stack>
         )}
         <Stack gap={2} pt={2}>
-          <Text fontSize="sm" fontWeight="semibold">
+          <Text fontSize='sm' fontWeight='semibold'>
             OAuth-yhteydet
           </Text>
-          <Text fontSize="sm" color="fg.muted">
-            claude.ai:n connector ja muut OAuthia tukevat asiakkaat eivät
-            tarvitse avainta: lisää alla oleva osoite, kirjaudu ja salli yhteys.
+          <Text fontSize='sm' color='fg.muted'>
+            claude.ai:n connector ja muut OAuthia tukevat asiakkaat eivät tarvitse avainta: lisää alla oleva osoite,
+            kirjaudu ja salli yhteys.
           </Text>
           <OAuthUrl />
-          {credentials?.connections.map(connection => (
+          {credentials?.connections.map((connection) => (
             <CredentialRow
               key={connection.clientId}
               name={connection.clientName}
               createdAt={connection.createdAt}
               lastUsedAt={connection.lastUsedAt}
               removeLabel={`Katkaise yhteys ${connection.clientName}`}
-              onRemove={() =>
-                setPending({ kind: 'connection', item: connection })
-              }
+              onRemove={() => setPending({ kind: 'connection', item: connection })}
             />
           ))}
         </Stack>

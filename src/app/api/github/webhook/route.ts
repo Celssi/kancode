@@ -13,12 +13,7 @@ import {
   ticketForPull,
 } from '@shared/flow';
 import { installationOctokit, splitRepo } from '@shared/github';
-import {
-  formatReviewFeedback,
-  hasFeedback,
-  reviewComments,
-  type ReviewFeedback,
-} from '@shared/reviewFeedback';
+import { formatReviewFeedback, hasFeedback, reviewComments, type ReviewFeedback } from '@shared/reviewFeedback';
 import { adminDb } from '@/lib/server/admin';
 import { route } from '@/lib/server/route';
 import { dispatch } from '@/lib/server/runs';
@@ -39,16 +34,10 @@ import { claimDelivery, releaseDelivery } from '@/lib/server/webhookDeliveries';
  * A PR closed on GitHub: merged → Done (and its deploy is watched),
  * closed in review → Backlog.
  */
-async function onPullRequestClosed(
-  db: Firestore,
-  repo: string,
-  pr: NonNullable<Payload['pull_request']>
-) {
+async function onPullRequestClosed(db: Firestore, repo: string, pr: NonNullable<Payload['pull_request']>) {
   // By PR number first: split parts share one branch, so the branch alone
   // could mark the next part done with the previous part's merge.
-  const ticketId =
-    (await ticketForPull(db, repo, pr.number)) ??
-    (await ticketForBranch(db, repo, pr.head.ref));
+  const ticketId = (await ticketForPull(db, repo, pr.number)) ?? (await ticketForBranch(db, repo, pr.head.ref));
   if (!ticketId) return;
   await applyClosedPull(db, ticketId, pr);
 }
@@ -57,11 +46,7 @@ async function onPullRequestClosed(
  * A person commented on a ticket's PR in review: the agent addresses it in
  * an `address_review` run, which does not use up the CI fix attempts.
  */
-async function onReviewFeedback(
-  db: Firestore,
-  repoFullName: string,
-  event: FeedbackEvent
-) {
+async function onReviewFeedback(db: Firestore, repoFullName: string, event: FeedbackEvent) {
   const ticketId = await ticketForPull(db, repoFullName, event.prNumber);
   const loaded = ticketId ? await loadTicket(db, ticketId) : null;
   if (!loaded || loaded.ticket.status !== 'review') return;
@@ -79,7 +64,7 @@ async function onReviewFeedback(
             owner,
             repo,
             event.prNumber,
-            event.reviewId
+            event.reviewId,
           ),
   };
   if (!hasFeedback(feedback)) return;
@@ -94,7 +79,7 @@ async function onReviewFeedback(
     'system',
     runId
       ? `${event.author} kommentoi PR:ää – agentti käsittelee palautteen.`
-      : `${event.author} kommentoi PR:ää ajon aikana. Käynnistä agentti uudelleen, jos palaute pitää käsitellä.`
+      : `${event.author} kommentoi PR:ää ajon aikana. Käynnistä agentti uudelleen, jos palaute pitää käsitellä.`,
   );
 }
 
@@ -102,18 +87,9 @@ async function onReviewFeedback(
  * The ticket a CI result belongs to. By PR number first: split parts share
  * one branch, so the branch alone cannot tell them apart.
  */
-async function ticketForTarget(
-  db: Firestore,
-  repo: string,
-  target: CiTarget
-): Promise<string | null> {
-  const byPull = await Promise.all(
-    (target.prNumbers ?? []).map(number => ticketForPull(db, repo, number))
-  );
-  return (
-    byPull.find(id => id !== null) ??
-    (await ticketForBranch(db, repo, target.branch))
-  );
+async function ticketForTarget(db: Firestore, repo: string, target: CiTarget): Promise<string | null> {
+  const byPull = await Promise.all((target.prNumbers ?? []).map((number) => ticketForPull(db, repo, number)));
+  return byPull.find((id) => id !== null) ?? (await ticketForBranch(db, repo, target.branch));
 }
 
 async function verifySignature(request: Request, body: string) {
@@ -125,15 +101,9 @@ async function verifySignature(request: Request, body: string) {
 
 /** Finished checks on merge commits: the deploys of merged tickets. */
 async function onDeployChecks(db: Firestore, repo: string, shas: string[]) {
-  const ids = (
-    await Promise.all(shas.map(sha => ticketsForMergeCommit(db, repo, sha)))
-  ).flat();
+  const ids = (await Promise.all(shas.map((sha) => ticketsForMergeCommit(db, repo, sha)))).flat();
   await Promise.all(
-    ids.map(id =>
-      checkDeploy(db, id).catch(error =>
-        console.error(`Deploy check failed for ${id}`, error)
-      )
-    )
+    ids.map((id) => checkDeploy(db, id).catch((error) => console.error(`Deploy check failed for ${id}`, error))),
   );
 }
 
@@ -164,12 +134,7 @@ export const POST = route({ auth: false }, async ({ request }) => {
   }
 });
 
-async function handleEvent(
-  db: Firestore,
-  repo: string,
-  event: string | null,
-  payload: Payload
-): Promise<Response> {
+async function handleEvent(db: Firestore, repo: string, event: string | null, payload: Payload): Promise<Response> {
   const feedback = feedbackEvent(event, payload);
   if (feedback) {
     await onReviewFeedback(db, repo, feedback);
@@ -181,9 +146,7 @@ async function handleEvent(
     // Kancode's own branches are not anyone's base branch.
     const branch = pushedBaseBranch(event, payload);
     if (branch) {
-      await checkReviewConflicts(db, repo, branch).catch(error =>
-        console.error('Conflict check failed', error)
-      );
+      await checkReviewConflicts(db, repo, branch).catch((error) => console.error('Conflict check failed', error));
       await dispatch();
     }
     return new Response('ok');
@@ -199,8 +162,8 @@ async function handleEvent(
   }
 
   // A failing deploy lookup must not stop the CI evaluation below.
-  await onDeployChecks(db, repo, deployTargets(event, payload)).catch(error =>
-    console.error('Deploy lookup failed', error)
+  await onDeployChecks(db, repo, deployTargets(event, payload)).catch((error) =>
+    console.error('Deploy lookup failed', error),
   );
 
   for (const target of ciTargets(event, payload)) {

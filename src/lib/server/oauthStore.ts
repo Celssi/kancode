@@ -30,7 +30,7 @@ export function publicOrigin(request: Request): string {
 
 export async function registerClient(
   db: Firestore,
-  registration: ClientRegistration
+  registration: ClientRegistration,
 ): Promise<{ client: OAuthClient; secret: string | null }> {
   const authMethod = registration.token_endpoint_auth_method ?? 'none';
   const secret = authMethod === 'none' ? null : generateSecret(PREFIX.secret);
@@ -46,10 +46,7 @@ export async function registerClient(
   return { client, secret };
 }
 
-export async function getClient(
-  db: Firestore,
-  clientId: string
-): Promise<OAuthClient | null> {
+export async function getClient(db: Firestore, clientId: string): Promise<OAuthClient | null> {
   const snap = await db.collection(CLIENTS).doc(clientId).get();
   return snap.exists ? (snap.data() as OAuthClient) : null;
 }
@@ -63,10 +60,7 @@ interface CodeDoc {
 }
 
 /** A one-time code for an approved authorization request. */
-export async function createCode(
-  db: Firestore,
-  grant: Omit<CodeDoc, 'expiresAt'>
-): Promise<string> {
+export async function createCode(db: Firestore, grant: Omit<CodeDoc, 'expiresAt'>): Promise<string> {
   const code = generateSecret(PREFIX.code);
   await db
     .collection(CODES)
@@ -76,12 +70,9 @@ export async function createCode(
 }
 
 /** Takes a code: it is deleted whether or not it is still valid. */
-export async function consumeCode(
-  db: Firestore,
-  code: string
-): Promise<CodeDoc | null> {
+export async function consumeCode(db: Firestore, code: string): Promise<CodeDoc | null> {
   const ref = db.collection(CODES).doc(sha256(code));
-  return db.runTransaction(async tx => {
+  return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return null;
     tx.delete(ref);
@@ -102,7 +93,7 @@ interface TokenDoc {
 export async function issueTokens(
   db: Firestore,
   clientId: string,
-  resource: string
+  resource: string,
 ): Promise<{ access: string; refresh: string }> {
   const now = Date.now();
   const access = generateSecret(PREFIX.access);
@@ -131,14 +122,10 @@ export async function issueTokens(
  * Takes a refresh token for rotation: it is deleted, and returned when it
  * belonged to this client and has not expired.
  */
-export async function consumeRefreshToken(
-  db: Firestore,
-  token: string,
-  clientId: string
-): Promise<TokenDoc | null> {
+export async function consumeRefreshToken(db: Firestore, token: string, clientId: string): Promise<TokenDoc | null> {
   if (!token.startsWith(PREFIX.refresh)) return null;
   const ref = db.collection(TOKENS).doc(sha256(token));
-  return db.runTransaction(async tx => {
+  return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return null;
     const doc = snap.data() as TokenDoc;
@@ -149,28 +136,16 @@ export async function consumeRefreshToken(
 }
 
 /** Whether an access token is valid for the MCP resource. */
-export async function verifyAccessToken(
-  db: Firestore,
-  token: string,
-  resource: string
-): Promise<boolean> {
+export async function verifyAccessToken(db: Firestore, token: string, resource: string): Promise<boolean> {
   if (!token.startsWith(PREFIX.access)) return false;
   const snap = await db.collection(TOKENS).doc(sha256(token)).get();
   if (!snap.exists) return false;
   const doc = snap.data() as TokenDoc;
-  return (
-    doc.kind === 'access' &&
-    doc.resource === resource &&
-    doc.expiresAt >= Date.now()
-  );
+  return doc.kind === 'access' && doc.resource === resource && doc.expiresAt >= Date.now();
 }
 
 /** Deletes one token (RFC 7009); unknown tokens are not an error. */
-export async function revokeToken(
-  db: Firestore,
-  token: string,
-  clientId: string
-): Promise<void> {
+export async function revokeToken(db: Firestore, token: string, clientId: string): Promise<void> {
   const ref = db.collection(TOKENS).doc(sha256(token));
   const snap = await ref.get();
   if (snap.exists && snap.get('clientId') === clientId) await ref.delete();
@@ -185,17 +160,11 @@ export interface OAuthConnection {
 }
 
 /** Clients that have been approved (they hold or held tokens). */
-export async function listConnections(
-  db: Firestore
-): Promise<OAuthConnection[]> {
-  const snap = await db
-    .collection(CLIENTS)
-    .orderBy('createdAt', 'desc')
-    .limit(50)
-    .get();
+export async function listConnections(db: Firestore): Promise<OAuthConnection[]> {
+  const snap = await db.collection(CLIENTS).orderBy('createdAt', 'desc').limit(50).get();
   return snap.docs
-    .filter(doc => doc.get('approvedAt'))
-    .map(doc => ({
+    .filter((doc) => doc.get('approvedAt'))
+    .map((doc) => ({
       clientId: doc.id,
       clientName: doc.get('clientName') as string,
       createdAt: doc.get('approvedAt') as number,
@@ -210,12 +179,9 @@ export async function markApproved(db: Firestore, clientId: string) {
 
 /** Disconnects a client: it and all its tokens are deleted. */
 export async function deleteConnection(db: Firestore, clientId: string) {
-  const tokens = await db
-    .collection(TOKENS)
-    .where('clientId', '==', clientId)
-    .get();
+  const tokens = await db.collection(TOKENS).where('clientId', '==', clientId).get();
   const batch = db.batch();
-  tokens.docs.forEach(doc => batch.delete(doc.ref));
+  tokens.docs.forEach((doc) => batch.delete(doc.ref));
   batch.delete(db.collection(CLIENTS).doc(clientId));
   await batch.commit();
 }
@@ -224,14 +190,12 @@ export async function deleteConnection(db: Firestore, clientId: string) {
 export async function purgeExpired(db: Firestore): Promise<number> {
   const now = Date.now();
   const expired = await Promise.all(
-    [CODES, TOKENS].map(name =>
-      db.collection(name).where('expiresAt', '<', now).limit(400).get()
-    )
+    [CODES, TOKENS].map((name) => db.collection(name).where('expiresAt', '<', now).limit(400).get()),
   );
-  const docs = expired.flatMap(snap => snap.docs);
+  const docs = expired.flatMap((snap) => snap.docs);
   if (docs.length === 0) return 0;
   const batch = db.batch();
-  docs.forEach(doc => batch.delete(doc.ref));
+  docs.forEach((doc) => batch.delete(doc.ref));
   await batch.commit();
   return docs.length;
 }

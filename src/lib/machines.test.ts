@@ -1,14 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Run } from '../../shared/types.ts';
-import {
-  buildMachines,
-  coveredMs,
-  CLOUD_NODE_ID,
-  machineIdOf,
-  phaseIndex,
-  totalCapacity,
-} from './machines.ts';
+import { buildMachines, coveredMs, CLOUD_NODE_ID, machineIdOf, phaseIndex, totalCapacity } from './machines.ts';
 import type { QueueEntry } from './queue.ts';
 
 const HOUR = 60 * 60 * 1000;
@@ -37,10 +30,7 @@ function run(partial: Partial<Run>): Run {
 test('machineIdOf: cloud, stamped machine, legacy local', () => {
   assert.equal(machineIdOf({ runnerExecutor: 'cloud_run' }), CLOUD_NODE_ID);
   assert.equal(machineIdOf({}), CLOUD_NODE_ID);
-  assert.equal(
-    machineIdOf({ runnerExecutor: 'local', runnerId: 'mac-b' }),
-    'mac-b'
-  );
+  assert.equal(machineIdOf({ runnerExecutor: 'local', runnerId: 'mac-b' }), 'mac-b');
   assert.equal(machineIdOf({ runnerExecutor: 'local' }), 'local');
 });
 
@@ -105,13 +95,13 @@ test('buildMachines groups work and stats per node', () => {
     cloudCapacity: 3,
   });
   assert.deepEqual(
-    machines.map(m => m.id),
-    ['mac-b', 'mac-a', CLOUD_NODE_ID]
+    machines.map((m) => m.id),
+    ['mac-b', 'mac-a', CLOUD_NODE_ID],
   );
   // mac-a announces 2, mac-b is an old runner (1), the cloud 3.
   assert.deepEqual(
-    machines.map(m => m.capacity),
-    [1, 2, 3]
+    machines.map((m) => m.capacity),
+    [1, 2, 3],
   );
   assert.equal(totalCapacity(machines), 6);
   const [b, a, cloud] = machines;
@@ -168,9 +158,9 @@ test('coveredMs counts overlapping runs once and clips to the window', () => {
         [-10, 2],
       ],
       0,
-      25
+      25,
     ),
-    20
+    20,
   );
   assert.equal(coveredMs([], 0, 10), 0);
 });

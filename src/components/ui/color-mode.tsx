@@ -5,16 +5,15 @@ import type { ThemeProviderProps } from 'next-themes';
 import { IconButton } from '@chakra-ui/react';
 import { LuMoon, LuSun } from 'react-icons/lu';
 
-export interface ColorModeProviderProps extends ThemeProviderProps {}
+export type ColorModeProviderProps = ThemeProviderProps;
 
 export function ColorModeProvider(props: ColorModeProviderProps) {
-  return (
-    <ThemeProvider attribute="class" disableTransitionOnChange {...props} />
-  );
+  return <ThemeProvider attribute='class' disableTransitionOnChange {...props} />;
 }
 
 type ColorMode = 'light' | 'dark';
 
+// oxlint-disable-next-line react/only-export-components -- color-mode hook is tied to ColorModeProvider
 export function useColorModeValue<T>(light: T, dark: T) {
   const { resolvedTheme, forcedTheme } = useTheme();
   const colorMode = (forcedTheme || resolvedTheme) as ColorMode;
@@ -27,8 +26,8 @@ export function ColorModeButton() {
   return (
     <IconButton
       aria-label={dark ? 'Vaalea teema' : 'Tumma teema'}
-      variant="ghost"
-      size="sm"
+      variant='ghost'
+      size='sm'
       onClick={() => setTheme(dark ? 'light' : 'dark')}
     >
       {dark ? <LuSun /> : <LuMoon />}

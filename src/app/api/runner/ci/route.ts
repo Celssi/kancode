@@ -11,16 +11,13 @@ import { dispatch } from '@/lib/server/runs';
  * repos without CI merge now, a red result queues a fix. Merging needs the
  * GitHub App key, which only the web app has.
  */
-export const POST = route(
-  { auth: false, body: RunnerRequest },
-  async ({ request, body }) => {
-    const run = await authorizedRun(request, body.runId);
-    if (!mayRequestCi(run, Date.now())) {
-      throw new HttpError(409, 'Ajo ei ole juuri valmistunut.');
-    }
-    await evaluateTicketCi(adminDb(), run.ticketId);
-    // A red result queued a fix run.
-    await dispatch();
-    return { ok: true };
+export const POST = route({ auth: false, body: RunnerRequest }, async ({ request, body }) => {
+  const run = await authorizedRun(request, body.runId);
+  if (!mayRequestCi(run, Date.now())) {
+    throw new HttpError(409, 'Ajo ei ole juuri valmistunut.');
   }
-);
+  await evaluateTicketCi(adminDb(), run.ticketId);
+  // A red result queued a fix run.
+  await dispatch();
+  return { ok: true };
+});

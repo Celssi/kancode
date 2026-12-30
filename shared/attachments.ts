@@ -46,16 +46,10 @@ const ALIASES: Record<string, string> = {
   'text/x-log': 'text/plain',
 };
 
-export const ATTACHMENT_TYPES = [
-  ...Object.keys(IMAGE_TYPES),
-  ...Object.keys(DOCUMENT_TYPES),
-];
+export const ATTACHMENT_TYPES = [...Object.keys(IMAGE_TYPES), ...Object.keys(DOCUMENT_TYPES)];
 
 /** The `accept` attribute of the file picker. */
-export const ATTACHMENT_ACCEPT = [
-  ...ATTACHMENT_TYPES,
-  ...Object.keys(BY_EXTENSION).map(ext => `.${ext}`),
-].join(',');
+export const ATTACHMENT_ACCEPT = [...ATTACHMENT_TYPES, ...Object.keys(BY_EXTENSION).map((ext) => `.${ext}`)].join(',');
 
 /**
  * The content type an attachment is stored with: the browser's type when
@@ -65,11 +59,7 @@ export function attachmentType(name: string, type: string): string | null {
   const reported = ALIASES[type] ?? type;
   if (ATTACHMENT_TYPES.includes(reported)) return reported;
   // Browsers often send '' or application/octet-stream for .log, .md, .yml.
-  if (
-    type &&
-    type !== 'application/octet-stream' &&
-    !type.startsWith('text/')
-  ) {
+  if (type && type !== 'application/octet-stream' && !type.startsWith('text/')) {
     return null;
   }
   const ext = name.toLowerCase().split('.').pop() ?? '';
@@ -88,13 +78,13 @@ export function isImage(type: string): boolean {
 /** Ollama text models cannot consume vision input; keep documents only. */
 export function attachmentsForAgent<T extends { contentType: string }>(
   attachments: readonly T[] | undefined,
-  provider: 'gemini' | 'ollama'
+  provider: 'gemini' | 'ollama',
 ): { attachments: T[]; skippedImages: number } {
   const all = attachments ?? [];
   if (provider !== 'ollama') {
     return { attachments: [...all], skippedImages: 0 };
   }
-  const kept = all.filter(a => !isImage(a.contentType));
+  const kept = all.filter((a) => !isImage(a.contentType));
   return { attachments: kept, skippedImages: all.length - kept.length };
 }
 

@@ -11,10 +11,7 @@ const DELIVERIES = 'webhookDeliveries';
 const DELIVERY_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** True when this call owns the delivery; false when it was already seen. */
-export async function claimDelivery(
-  db: Firestore,
-  deliveryId: string
-): Promise<boolean> {
+export async function claimDelivery(db: Firestore, deliveryId: string): Promise<boolean> {
   try {
     await db
       .collection(DELIVERIES)
@@ -29,23 +26,16 @@ export async function claimDelivery(
 }
 
 /** Lets a redelivery of a delivery that failed run again. */
-export async function releaseDelivery(
-  db: Firestore,
-  deliveryId: string
-): Promise<void> {
+export async function releaseDelivery(db: Firestore, deliveryId: string): Promise<void> {
   await db.collection(DELIVERIES).doc(deliveryId).delete();
 }
 
 /** Deletes delivery ids GitHub no longer redelivers. */
 export async function purgeDeliveries(db: Firestore): Promise<number> {
-  const expired = await db
-    .collection(DELIVERIES)
-    .where('expiresAt', '<', Date.now())
-    .limit(400)
-    .get();
+  const expired = await db.collection(DELIVERIES).where('expiresAt', '<', Date.now()).limit(400).get();
   if (expired.empty) return 0;
   const batch = db.batch();
-  expired.docs.forEach(doc => batch.delete(doc.ref));
+  expired.docs.forEach((doc) => batch.delete(doc.ref));
   await batch.commit();
   return expired.size;
 }

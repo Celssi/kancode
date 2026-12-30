@@ -13,9 +13,7 @@ export interface PullCleanup {
  * branch) is closed and removed. A done ticket's PR is merged history and
  * stays. Pure.
  */
-export function pullCleanup(
-  ticket: Pick<Ticket, 'status' | 'prNumber' | 'branch'>
-): PullCleanup {
+export function pullCleanup(ticket: Pick<Ticket, 'status' | 'prNumber' | 'branch'>): PullCleanup {
   if (ticket.status === 'done') return { closePull: null, deleteBranch: null };
   return {
     closePull: ticket.prNumber ?? null,

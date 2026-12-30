@@ -12,15 +12,10 @@ export const PHASE_LABEL: Record<RunPhase, string> = {
   done: 'Valmis',
 };
 
-export type ActiveRunSlice = Pick<
-  Run,
-  'status' | 'phase' | 'activity' | 'summary'
->;
+export type ActiveRunSlice = Pick<Run, 'status' | 'phase' | 'activity' | 'summary'>;
 
 /** Short line for kanban cards and headers while a run is active. */
-export function activeRunHeadline(
-  run: ActiveRunSlice | null | undefined
-): string | null {
+export function activeRunHeadline(run: ActiveRunSlice | null | undefined): string | null {
   if (!run) return null;
   if (run.status === 'queued') return 'Jonossa';
   if (run.status !== 'running') return null;
@@ -32,7 +27,7 @@ export function activeRunHeadline(
 /** Detail under the "Työn alla" progress step. */
 export function workProgressDetail(
   ticket: Pick<Ticket, 'status'>,
-  run: ActiveRunSlice | null | undefined
+  run: ActiveRunSlice | null | undefined,
 ): string | null {
   if (ticket.status === 'needs_input') return 'Agentti kysyy';
   if (ticket.status === 'needs_approval') return 'Odottaa lupaa';

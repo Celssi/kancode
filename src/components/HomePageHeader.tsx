@@ -23,12 +23,8 @@ function ProjectControls({
 }) {
   return (
     <>
-      <FilterControls
-        filter={filter}
-        onChange={onFilter}
-        onToggleSearch={onToggleSearch}
-      />
-      <Button size="sm" colorPalette="purple" onClick={onNewTicket}>
+      <FilterControls filter={filter} onChange={onFilter} onToggleSearch={onToggleSearch} />
+      <Button size='sm' colorPalette='purple' onClick={onNewTicket}>
         <LuPlus /> <Box display={{ base: 'none', sm: 'inline' }}>Tiketti</Box>
       </Button>
     </>
@@ -66,12 +62,12 @@ export function HomePageHeader({
       {/* Phone: brand and menus on the first row, toggles on the second.
           Wider screens: everything on one row. */}
       <Flex
-        as="header"
+        as='header'
         px={{ base: 3, md: 6 }}
         py={3}
         columnGap={3}
         rowGap={2}
-        align="center"
+        align='center'
         wrap={{ base: 'wrap', md: 'nowrap' }}
       >
         <Box order={1} minW={0} flex={{ base: '1', md: '0 1 auto' }}>
@@ -104,13 +100,7 @@ export function HomePageHeader({
           {appMenu}
         </HStack>
       </Flex>
-      {board && project ? (
-        <FilterRow
-          filter={filter}
-          onChange={onFilter}
-          searchOpen={searchOpen}
-        />
-      ) : null}
+      {board && project ? <FilterRow filter={filter} onChange={onFilter} searchOpen={searchOpen} /> : null}
     </>
   );
 }

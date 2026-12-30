@@ -19,7 +19,7 @@ const autoGreen = {
 } as const;
 
 function patch(path: string, added: string[]): string {
-  const lines = added.map(line => `+${line}`).join('\n');
+  const lines = added.map((line) => `+${line}`).join('\n');
   return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n${lines}\n`;
 }
 
@@ -48,10 +48,7 @@ test('fix_ci that edits only production code may auto-merge', () => {
   assert.equal(gate.hold, false);
   assert.deepEqual(gate.files, []);
   assert.equal(gate.reason, '');
-  assert.equal(
-    decideCiAction({ ...autoGreen, testGateHold: gate.hold }),
-    'merge'
-  );
+  assert.equal(decideCiAction({ ...autoGreen, testGateHold: gate.hold }), 'merge');
 });
 
 test('fix_ci that edits an existing test file holds auto-merge and records why', () => {
@@ -64,10 +61,7 @@ test('fix_ci that edits an existing test file holds auto-merge and records why',
   assert.deepEqual(gate.files, ['src/search.test.ts']);
   assert.match(gate.reason, /src\/search\.test\.ts/);
   assert.match(gate.reason, /automaattinen merge on pysäytetty/i);
-  assert.equal(
-    decideCiAction({ ...autoGreen, testGateHold: gate.hold }),
-    'hold_for_review'
-  );
+  assert.equal(decideCiAction({ ...autoGreen, testGateHold: gate.hold }), 'hold_for_review');
   assert.match(
     ciActionComment('hold_for_review', {
       review: null,
@@ -77,7 +71,7 @@ test('fix_ci that edits an existing test file holds auto-merge and records why',
         skips: gate.skips,
       },
     }),
-    /src\/search\.test\.ts/
+    /src\/search\.test\.ts/,
   );
   assert.doesNotMatch(
     ciActionComment('hold_for_review', {
@@ -88,7 +82,7 @@ test('fix_ci that edits an existing test file holds auto-merge and records why',
         skips: gate.skips,
       },
     }),
-    /katselmoinnissa/
+    /katselmoinnissa/,
   );
 });
 
@@ -101,10 +95,7 @@ test('fix_ci that deletes an existing test file holds auto-merge', () => {
   assert.equal(gate.hold, true);
   assert.deepEqual(gate.files, ['tests/search.test.ts']);
   assert.match(gate.reason, /tests\/search\.test\.ts/);
-  assert.equal(
-    decideCiAction({ ...autoGreen, testGateHold: testGateHoldsMerge(gate) }),
-    'hold_for_review'
-  );
+  assert.equal(decideCiAction({ ...autoGreen, testGateHold: testGateHoldsMerge(gate) }), 'hold_for_review');
 });
 
 test('a renamed test file and a test config count as existing tests', () => {
@@ -114,10 +105,7 @@ test('a renamed test file and a test config count as existing tests', () => {
     patch: '',
   });
   assert.equal(renamed.hold, true);
-  assert.match(
-    renamed.files[0] ?? '',
-    /src\/old\.test\.ts -> src\/new\.test\.ts/
-  );
+  assert.match(renamed.files[0] ?? '', /src\/old\.test\.ts -> src\/new\.test\.ts/);
 
   const zipped = assessRunDiff({
     kind: 'fix_ci',
@@ -185,16 +173,11 @@ test('implement and address_review may change tests without this gate', () => {
     const gate = assessRunDiff({
       kind,
       nameStatus: 'M\tsrc/search.test.ts\nD\ttests/old.test.ts\n',
-      patch: patch('src/search.ts', [
-        '// eslint-disable-next-line no-explicit-any',
-      ]),
+      patch: patch('src/search.ts', ['// eslint-disable-next-line no-explicit-any']),
     });
     assert.equal(gate.hold, false, kind);
     assert.ok(gate.files.length > 0);
-    assert.equal(
-      decideCiAction({ ...autoGreen, testGateHold: gate.hold }),
-      'merge'
-    );
+    assert.equal(decideCiAction({ ...autoGreen, testGateHold: gate.hold }), 'merge');
   }
 });
 

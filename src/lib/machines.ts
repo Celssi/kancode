@@ -45,9 +45,7 @@ const LEGACY_LOCAL_ID = 'local';
 
 /** Which node ran (or runs) a run. Runs from before runner ids: 'local'. Pure. */
 export function machineIdOf(run: Pick<Run, 'runnerExecutor' | 'runnerId'>) {
-  return runExecutorFor(run) === 'cloud_run'
-    ? CLOUD_NODE_ID
-    : (run.runnerId ?? 'local');
+  return runExecutorFor(run) === 'cloud_run' ? CLOUD_NODE_ID : (run.runnerId ?? 'local');
 }
 
 /**
@@ -65,10 +63,10 @@ export function buildMachines(input: {
   cloudCapacity: number;
 }): MachineView[] {
   const { runners, running, recent, now, windowMs, cloudCapacity } = input;
-  const maxRunsOf = new Map(runners.map(r => [r.runnerId, r.maxRuns]));
+  const maxRunsOf = new Map(runners.map((r) => [r.runnerId, r.maxRuns]));
   const since = now - windowMs;
-  const heartbeats = new Map(runners.map(r => [r.runnerId, r.heartbeatAt]));
-  const problemsOf = new Map(runners.map(r => [r.runnerId, r.problems ?? []]));
+  const heartbeats = new Map(runners.map((r) => [r.runnerId, r.heartbeatAt]));
+  const problemsOf = new Map(runners.map((r) => [r.runnerId, r.problems ?? []]));
   const ids = new Set<string>([CLOUD_NODE_ID]);
   for (const runner of runners) {
     if (runner.heartbeatAt >= since) ids.add(runner.runnerId);
@@ -82,27 +80,20 @@ export function buildMachines(input: {
   }
 
   const machines = [...ids].map((id): MachineView => {
-    const finished = recent.filter(
-      run => run.finishedAt != null && machineIdOf(run) === id
-    );
-    const mine = running.filter(entry => machineIdOf(entry.run) === id);
+    const finished = recent.filter((run) => run.finishedAt != null && machineIdOf(run) === id);
+    const mine = running.filter((entry) => machineIdOf(entry.run) === id);
     const busyMs = coveredMs(
       [
-        ...finished.map(run => [run.startedAt, run.finishedAt ?? 0] as const),
-        ...mine.map(entry => [now - entry.elapsedMs, now] as const),
+        ...finished.map((run) => [run.startedAt, run.finishedAt ?? 0] as const),
+        ...mine.map((entry) => [now - entry.elapsedMs, now] as const),
       ],
       since,
-      now
+      now,
     );
     const heartbeatAt = heartbeats.get(id) ?? null;
-    const online =
-      id === CLOUD_NODE_ID ||
-      localRunnerOnline(heartbeatAt === null ? null : { heartbeatAt }, now);
+    const online = id === CLOUD_NODE_ID || localRunnerOnline(heartbeatAt === null ? null : { heartbeatAt }, now);
     const problems = problemsOf.get(id) ?? [];
-    const ownCapacity =
-      id === CLOUD_NODE_ID
-        ? cloudCapacity
-        : (maxRunsOf.get(id) ?? LEGACY_LOCAL_CAPACITY);
+    const ownCapacity = id === CLOUD_NODE_ID ? cloudCapacity : (maxRunsOf.get(id) ?? LEGACY_LOCAL_CAPACITY);
     return {
       id,
       kind: id === CLOUD_NODE_ID ? 'cloud' : 'local',
@@ -121,7 +112,7 @@ export function buildMachines(input: {
       Number(b.running.length > 0) - Number(a.running.length > 0) ||
       Number(b.online) - Number(a.online) ||
       Number(a.kind === 'cloud') - Number(b.kind === 'cloud') ||
-      a.id.localeCompare(b.id)
+      a.id.localeCompare(b.id),
   );
 }
 
@@ -134,11 +125,7 @@ export function totalCapacity(machines: readonly MachineView[]): number {
  * Time covered by the intervals inside [from, to], overlaps counted once:
  * a restarted or stale run must not double the busy time. Pure.
  */
-export function coveredMs(
-  intervals: readonly (readonly [number, number])[],
-  from: number,
-  to: number
-): number {
+export function coveredMs(intervals: readonly (readonly [number, number])[], from: number, to: number): number {
   const clipped = intervals
     .map(([start, end]) => [Math.max(start, from), Math.min(end, to)] as const)
     .filter(([start, end]) => end > start)

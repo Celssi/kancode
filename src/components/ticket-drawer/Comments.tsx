@@ -26,12 +26,9 @@ export function Comments({ ticket }: { ticket: Ticket }) {
     if (!text.trim()) return;
     setSending(true);
     try {
-      const result = await api<{ resumed: boolean }>(
-        `/api/tickets/${ticket.id}/answer`,
-        {
-          body: text,
-        }
-      );
+      const result = await api<{ resumed: boolean }>(`/api/tickets/${ticket.id}/answer`, {
+        body: text,
+      });
       setText('');
       if (result.resumed) toaster.success({ title: 'Agentti jatkaa työtä' });
     } catch (error) {
@@ -44,27 +41,21 @@ export function Comments({ ticket }: { ticket: Ticket }) {
   return (
     <Stack gap={3}>
       {comments?.length === 0 ? (
-        <Text fontSize="sm" color="fg.subtle">
+        <Text fontSize='sm' color='fg.subtle'>
           Ei kommentteja.
         </Text>
       ) : null}
-      {comments?.map(comment => (
+      {comments?.map((comment) => (
         <Box
           key={comment.id}
-          bg={
-            comment.author === 'user'
-              ? 'purple.subtle'
-              : comment.author === 'agent'
-                ? 'bg.muted'
-                : 'transparent'
-          }
+          bg={comment.author === 'user' ? 'purple.subtle' : comment.author === 'agent' ? 'bg.muted' : 'transparent'}
           borderWidth={comment.author === 'system' ? '1px' : 0}
-          borderColor="border"
-          borderRadius="lg"
+          borderColor='border'
+          borderRadius='lg'
           px={3}
           py={2}
         >
-          <Text fontSize="xs" color="fg.muted" mb={1}>
+          <Text fontSize='xs' color='fg.muted' mb={1}>
             {AUTHOR_LABEL[comment.author]} · {formatDateTime(comment.createdAt)}
           </Text>
           <Markdown>{comment.body}</Markdown>
@@ -73,24 +64,13 @@ export function Comments({ ticket }: { ticket: Ticket }) {
       <Stack gap={2}>
         <Textarea
           value={text}
-          onChange={e => setText(e.target.value)}
-          placeholder={
-            ticket.status === 'needs_input'
-              ? 'Vastaa agentin kysymykseen…'
-              : 'Kirjoita kommentti…'
-          }
+          onChange={(e) => setText(e.target.value)}
+          placeholder={ticket.status === 'needs_input' ? 'Vastaa agentin kysymykseen…' : 'Kirjoita kommentti…'}
           autoresize
-          minH="80px"
+          minH='80px'
         />
-        <Button
-          alignSelf="flex-end"
-          size="sm"
-          colorPalette="purple"
-          onClick={send}
-          loading={sending}
-        >
-          <LuSend />{' '}
-          {ticket.status === 'needs_input' ? 'Vastaa ja jatka' : 'Lähetä'}
+        <Button alignSelf='flex-end' size='sm' colorPalette='purple' onClick={send} loading={sending}>
+          <LuSend /> {ticket.status === 'needs_input' ? 'Vastaa ja jatka' : 'Lähetä'}
         </Button>
       </Stack>
     </Stack>

@@ -21,8 +21,7 @@ const OPTIONS: { value: Target; label: string; hint: string }[] = [
  */
 export function TicketRunTarget({ ticket }: { ticket: Ticket }) {
   const [pending, setPending] = useState<Target | undefined>(undefined);
-  const target =
-    pending === undefined ? (ticket.runnerTarget ?? null) : pending;
+  const target = pending === undefined ? (ticket.runnerTarget ?? null) : pending;
 
   const select = async (next: Target) => {
     if (next === target) return;
@@ -40,46 +39,36 @@ export function TicketRunTarget({ ticket }: { ticket: Ticket }) {
     <Menu.Root>
       <Menu.Trigger asChild>
         <Badge
-          as="button"
-          size="md"
+          as='button'
+          size='md'
           variant={target ? 'subtle' : 'outline'}
           colorPalette={target ? 'purple' : 'gray'}
           gap={1.5}
-          cursor="pointer"
-          title="Mihin tämän tiketin ajot menevät"
-          aria-label="Ajokohde"
+          cursor='pointer'
+          title='Mihin tämän tiketin ajot menevät'
+          aria-label='Ajokohde'
           opacity={pending === undefined ? 1 : 0.6}
         >
-          {target === 'cloud_run' ? (
-            <LuCloud />
-          ) : target === 'local' ? (
-            <LuLaptop />
-          ) : (
-            <LuRoute />
-          )}
-          {target === 'cloud_run'
-            ? 'Pilvi'
-            : target === 'local'
-              ? 'Lokaali'
-              : 'Ajokohde: oletus'}
+          {target === 'cloud_run' ? <LuCloud /> : target === 'local' ? <LuLaptop /> : <LuRoute />}
+          {target === 'cloud_run' ? 'Pilvi' : target === 'local' ? 'Lokaali' : 'Ajokohde: oletus'}
         </Badge>
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
           <Menu.Content>
-            {OPTIONS.map(option => (
+            {OPTIONS.map((option) => (
               <Menu.Item
                 key={option.label}
                 value={option.label}
                 onClick={() => void select(option.value)}
-                flexDirection="column"
-                alignItems="start"
+                flexDirection='column'
+                alignItems='start'
                 gap={0}
               >
                 <span>
                   {option.value === target ? <LuCheck /> : null} {option.label}
                 </span>
-                <Menu.ItemCommand ms={0} fontSize="xs">
+                <Menu.ItemCommand ms={0} fontSize='xs'>
                   {option.hint}
                 </Menu.ItemCommand>
               </Menu.Item>

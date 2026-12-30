@@ -16,7 +16,7 @@ function textFromMcp(result: unknown): string {
   const content = (result as { content?: unknown }).content;
   if (!Array.isArray(content)) return JSON.stringify(result);
   return content
-    .map(part => {
+    .map((part) => {
       if (part && typeof part === 'object' && 'text' in part) {
         return String((part as { text: unknown }).text ?? '');
       }
@@ -33,7 +33,7 @@ async function connect(name: string, config: McpServerConfig): Promise<Client> {
         command: config.command,
         args: config.args,
         env: config.env,
-      })
+      }),
     );
     return client;
   }
@@ -42,22 +42,20 @@ async function connect(name: string, config: McpServerConfig): Promise<Client> {
     await client.connect(
       new SSEClientTransport(url, {
         requestInit: { headers: config.headers },
-      })
+      }),
     );
     return client;
   }
   await client.connect(
     new StreamableHTTPClientTransport(url, {
       requestInit: { headers: config.headers },
-    })
+    }),
   );
   return client;
 }
 
 /** Connects project MCP servers and exposes their tools to the agent. */
-export async function loadMcpTools(
-  servers: Record<string, McpServerConfig>
-): Promise<McpToolHandle[]> {
+export async function loadMcpTools(servers: Record<string, McpServerConfig>): Promise<McpToolHandle[]> {
   const groups = await Promise.all(
     Object.entries(servers).map(async ([name, config]) => {
       const handles: McpToolHandle[] = [];
@@ -65,23 +63,17 @@ export async function loadMcpTools(
         const client = await connect(name, config);
         const listed = await client.listTools();
         for (const tool of listed.tools) {
-          const toolName = `${name}__${tool.name}`.replace(
-            /[^a-zA-Z0-9_]/g,
-            '_'
-          );
+          const toolName = `${name}__${tool.name}`.replace(/[^a-zA-Z0-9_]/g, '_');
           handles.push({
             spec: {
               name: toolName,
               description: tool.description || `${name} ${tool.name}`,
-              parameters: (tool.inputSchema as Record<string, unknown>) ?? {
+              parameters: tool.inputSchema ?? {
                 type: 'object',
                 properties: {},
               },
             },
-            call: async args =>
-              textFromMcp(
-                await client.callTool({ name: tool.name, arguments: args })
-              ),
+            call: async (args) => textFromMcp(await client.callTool({ name: tool.name, arguments: args })),
             close: async () => {
               await client.close();
             },
@@ -91,7 +83,7 @@ export async function loadMcpTools(
         console.error(`MCP ${name} failed`, error);
       }
       return handles;
-    })
+    }),
   );
   return groups.flat();
 }

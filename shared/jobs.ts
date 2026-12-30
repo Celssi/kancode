@@ -1,24 +1,9 @@
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-} from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  spawn,
-  type ChildProcess,
-  type SpawnOptions,
-} from 'node:child_process';
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { JobsClient } from '@google-cloud/run';
-import {
-  deploymentRunnerExecutor,
-  type Env,
-  resolveLlmConfig,
-  llmEnvOverrides,
-} from './llm.ts';
+import { deploymentRunnerExecutor, type Env, resolveLlmConfig, llmEnvOverrides } from './llm.ts';
 import { RUNNER_SECRET_ENV } from './runnerAuth.ts';
 
 const PROJECT = process.env.RUNNER_PROJECT_ID || 'celssi';
@@ -28,16 +13,9 @@ const JOB = process.env.RUNNER_JOB || 'kancode-runner';
 let client: JobsClient | null = null;
 
 /** Starts the runner for a run; `secret` is its `RUNNER_SECRET_ENV`. */
-export type StartRunnerJob = (
-  runId: string,
-  secret: string
-) => Promise<string | null>;
+export type StartRunnerJob = (runId: string, secret: string) => Promise<string | null>;
 
-export type SpawnRunner = (
-  command: string,
-  args: string[],
-  options: SpawnOptions
-) => ChildProcess;
+export type SpawnRunner = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 
 export interface RunnerStarterDeps {
   spawn?: SpawnRunner;
@@ -103,10 +81,7 @@ export function readDotEnvFile(root: string, env: Env): Record<string, string> {
     if (eq <= 0) continue;
     const key = trimmed.slice(0, eq).trim();
     let value = trimmed.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     }
     out[key] = value;
@@ -114,10 +89,7 @@ export function readDotEnvFile(root: string, env: Env): Record<string, string> {
   return out;
 }
 
-async function runCloudRunJob(
-  runId: string,
-  secret: string
-): Promise<string | null> {
+async function runCloudRunJob(runId: string, secret: string): Promise<string | null> {
   client ??= new JobsClient();
   const [operation] = await client.runJob({
     name: `projects/${PROJECT}/locations/${REGION}/jobs/${JOB}`,
@@ -140,19 +112,13 @@ async function runCloudRunJob(
  * Starts one execution of the runner job for a run. Returns as soon as
  * Cloud Run accepts it; the runner reports progress through Firestore.
  */
-export async function startRunnerJob(
-  runId: string,
-  secret: string
-): Promise<string | null> {
+export async function startRunnerJob(runId: string, secret: string): Promise<string | null> {
   const env = runnerDeploymentEnv(process.env);
   return createRunnerStarter(env)(runId, secret);
 }
 
 /** Injectable starter for cloud Run vs a local worker process. */
-export function createRunnerStarter(
-  env: Env,
-  deps: RunnerStarterDeps = {}
-): StartRunnerJob {
+export function createRunnerStarter(env: Env, deps: RunnerStarterDeps = {}): StartRunnerJob {
   const spawnFn = deps.spawn ?? spawn;
   const cloudFn = deps.runCloudJob ?? runCloudRunJob;
   if (deploymentRunnerExecutor(env) === 'local') {
@@ -163,8 +129,7 @@ export function createRunnerStarter(
 
 /** Where a local run's stdout and stderr go. Pure. */
 export function runnerLogPath(env: Env, runId: string): string {
-  const dir =
-    env.KANCODE_RUNNER_LOG_DIR?.trim() || join(tmpdir(), 'kancode-logs');
+  const dir = env.KANCODE_RUNNER_LOG_DIR?.trim() || join(tmpdir(), 'kancode-logs');
   return join(dir, `${runId.replace(/[^\w-]/g, '_')}.log`);
 }
 
@@ -184,18 +149,9 @@ function openRunnerLog(env: Env, runId: string): number | null {
  * from it. Empty values also win over `--env-file`, which never overrides
  * a variable that is already set.
  */
-export const WITHHELD_FROM_RUNNER = [
-  'GITHUB_APP_ID',
-  'GITHUB_APP_PRIVATE_KEY',
-  'GITHUB_WEBHOOK_SECRET',
-] as const;
+export const WITHHELD_FROM_RUNNER = ['GITHUB_APP_ID', 'GITHUB_APP_PRIVATE_KEY', 'GITHUB_WEBHOOK_SECRET'] as const;
 
-function startLocalRunnerJob(
-  runId: string,
-  secret: string,
-  env: Env,
-  spawnFn: SpawnRunner
-): Promise<string | null> {
+function startLocalRunnerJob(runId: string, secret: string, env: Env, spawnFn: SpawnRunner): Promise<string | null> {
   const merged = runnerDeploymentEnv(env);
   const root = repoRoot(merged);
   const llm = resolveLlmConfig(merged);

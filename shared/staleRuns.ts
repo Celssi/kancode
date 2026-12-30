@@ -1,8 +1,4 @@
-import {
-  deploymentRunnerExecutor,
-  dispatchClaimsRun,
-  type Env,
-} from './llm.ts';
+import { deploymentRunnerExecutor, dispatchClaimsRun, type Env } from './llm.ts';
 import { runStillActive } from './types.ts';
 import type { RunSlot } from './runSlots.ts';
 
@@ -17,18 +13,12 @@ import type { RunSlot } from './runSlots.ts';
  *
  * A run counts only while its status is running. Pure.
  */
-export function runsToFail<T extends RunSlot>(
-  runs: readonly T[],
-  env: Env,
-  now: number,
-  me: string | null
-): T[] {
+export function runsToFail<T extends RunSlot>(runs: readonly T[], env: Env, now: number, me: string | null): T[] {
   return runs.filter(
-    run =>
+    (run) =>
       run.status === 'running' &&
-      (deploymentRunnerExecutor(env) !== 'local' ||
-        dispatchClaimsRun(run, env)) &&
+      (deploymentRunnerExecutor(env) !== 'local' || dispatchClaimsRun(run, env)) &&
       (me === null || (run.runnerId ?? me) === me) &&
-      !runStillActive(run, now)
+      !runStillActive(run, now),
   );
 }

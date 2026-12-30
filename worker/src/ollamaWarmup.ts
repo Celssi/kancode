@@ -1,14 +1,5 @@
-import {
-  deploymentLlmProvider,
-  resolveLlmConfig,
-  type Env,
-  type LlmSettings,
-} from '../../shared/llm.ts';
-import {
-  MIN_OLLAMA_CONTEXT,
-  ollamaContextWindow,
-  ollamaKeepAlive,
-} from '../../shared/ollamaTuning.ts';
+import { deploymentLlmProvider, resolveLlmConfig, type Env, type LlmSettings } from '../../shared/llm.ts';
+import { MIN_OLLAMA_CONTEXT, ollamaContextWindow, ollamaKeepAlive } from '../../shared/ollamaTuning.ts';
 
 /**
  * Fallback dispatch poll. Locally the queue listener starts runs at once, so
@@ -29,8 +20,7 @@ export function loadedContextLength(ps: unknown, model: string): number | null {
   const models = (ps as { models?: unknown })?.models;
   if (!Array.isArray(models)) return null;
   const entry = models.find(
-    (item: { name?: unknown; model?: unknown }) =>
-      item?.name === model || item?.model === model
+    (item: { name?: unknown; model?: unknown }) => item?.name === model || item?.model === model,
   ) as { context_length?: unknown } | undefined;
   const length = entry?.context_length;
   return typeof length === 'number' && length > 0 ? length : null;
@@ -72,12 +62,12 @@ export function createOllamaWarmer(env: Env) {
       if (length !== null && length < MIN_OLLAMA_CONTEXT) {
         warnedContext = true;
         console.error(
-          `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla. Agentin kehote ja työkalut tarvitsevat vähintään ${MIN_OLLAMA_CONTEXT}; aseta OLLAMA_CONTEXT_LENGTH tai num_ctx Modelfileen.`
+          `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla. Agentin kehote ja työkalut tarvitsevat vähintään ${MIN_OLLAMA_CONTEXT}; aseta OLLAMA_CONTEXT_LENGTH tai num_ctx Modelfileen.`,
         );
       } else if (length !== null && length < ollamaContextWindow(env)) {
         warnedContext = true;
         console.error(
-          `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla, mutta KANCODE_OLLAMA_CONTEXT_WINDOW on ${ollamaContextWindow(env)}. Keskustelu täyttää kontekstin ennen tiivistystä, ja työkalukutsut katkeavat; aseta ne samoiksi.`
+          `Varoitus: ${llm.model} on ladattu ${length} tokenin kontekstilla, mutta KANCODE_OLLAMA_CONTEXT_WINDOW on ${ollamaContextWindow(env)}. Keskustelu täyttää kontekstin ennen tiivistystä, ja työkalukutsut katkeavat; aseta ne samoiksi.`,
         );
       } else if (length !== null) {
         warnedContext = true;

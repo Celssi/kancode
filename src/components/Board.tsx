@@ -1,16 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  Flex,
-  Heading,
-  HStack,
-  IconButton,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
+import { Box, Button, Flex, Heading, HStack, IconButton, Stack, Text } from '@chakra-ui/react';
 import {
   DndContext,
   DragOverlay,
@@ -25,13 +16,7 @@ import {
 import { LuPlus } from 'react-icons/lu';
 import type { Ticket } from '@shared/types';
 import type { ActiveRunSlice } from '@shared/runDisplay';
-import {
-  COLUMNS,
-  canDrop,
-  columnOf,
-  sortTickets,
-  type ColumnDef,
-} from '@/lib/board';
+import { COLUMNS, canDrop, columnOf, sortTickets, type ColumnDef } from '@/lib/board';
 import { api } from '@/lib/apiClient';
 import { toaster } from '@/components/ui/toaster-instance';
 import { showError } from '@/lib/notify';
@@ -46,14 +31,7 @@ const EMPTY_TEXT: Record<ColumnDef['id'], string> = {
 };
 
 function Dot({ color }: { color: string }) {
-  return (
-    <Box
-      boxSize="8px"
-      borderRadius="full"
-      bg={`${color}.solid`}
-      flexShrink={0}
-    />
-  );
+  return <Box boxSize='8px' borderRadius='full' bg={`${color}.solid`} flexShrink={0} />;
 }
 
 function Column({
@@ -83,56 +61,41 @@ function Column({
   const isOver = over && accepts;
   return (
     <Flex
-      ref={el => {
+      ref={(el) => {
         setNodeRef(el);
         registerRef(el);
       }}
       data-column={column.id}
-      direction="column"
+      direction='column'
       flex={{ base: '0 0 calc(100vw - 2rem)', md: '1 1 0' }}
       maxW={{ base: '440px', md: 'none' }}
       minW={{ md: '240px' }}
-      scrollSnapAlign="center"
-      bg="bg.column"
-      borderRadius="2xl"
-      borderWidth="1px"
-      borderColor={
-        isOver
-          ? `${column.color}.solid`
-          : accepts
-            ? 'border.emphasized'
-            : 'transparent'
-      }
+      scrollSnapAlign='center'
+      bg='bg.column'
+      borderRadius='2xl'
+      borderWidth='1px'
+      borderColor={isOver ? `${column.color}.solid` : accepts ? 'border.emphasized' : 'transparent'}
       borderStyle={accepts && !isOver ? 'dashed' : 'solid'}
-      opacity={
-        dragged && !accepts && columnOf(dragged.status).id !== column.id
-          ? 0.55
-          : 1
-      }
-      transition="border-color 0.15s"
-      minH="0"
+      opacity={dragged && !accepts && columnOf(dragged.status).id !== column.id ? 0.55 : 1}
+      transition='border-color 0.15s'
+      minH='0'
     >
-      <HStack px={3} h="44px" flexShrink={0} justify="space-between">
+      <HStack px={3} h='44px' flexShrink={0} justify='space-between'>
         <HStack gap={2}>
           <Dot color={column.color} />
-          <Heading size="sm">{column.title}</Heading>
-          <Text fontSize="xs" color="fg.muted" fontWeight="medium">
+          <Heading size='sm'>{column.title}</Heading>
+          <Text fontSize='xs' color='fg.muted' fontWeight='medium'>
             {tickets.length}
           </Text>
         </HStack>
         {onAdd ? (
-          <IconButton
-            aria-label={`Uusi tiketti: ${column.title}`}
-            size="xs"
-            variant="ghost"
-            onClick={onAdd}
-          >
+          <IconButton aria-label={`Uusi tiketti: ${column.title}`} size='xs' variant='ghost' onClick={onAdd}>
             <LuPlus />
           </IconButton>
         ) : null}
       </HStack>
-      <Stack gap={2} overflowY="auto" flex="1" px={2} pt={0.5} pb={2}>
-        {tickets.map(ticket => (
+      <Stack gap={2} overflowY='auto' flex='1' px={2} pt={0.5} pb={2}>
+        {tickets.map((ticket) => (
           <TicketCard
             key={ticket.id}
             ticket={ticket}
@@ -143,16 +106,16 @@ function Column({
         ))}
         {tickets.length === 0 ? (
           <Flex
-            align="center"
-            justify="center"
-            minH="88px"
-            borderWidth="1px"
-            borderStyle="dashed"
+            align='center'
+            justify='center'
+            minH='88px'
+            borderWidth='1px'
+            borderStyle='dashed'
             borderColor={isOver ? `${column.color}.solid` : 'border'}
-            borderRadius="xl"
+            borderRadius='xl'
             px={4}
           >
-            <Text fontSize="xs" color="fg.subtle" textAlign="center">
+            <Text fontSize='xs' color='fg.subtle' textAlign='center'>
               {EMPTY_TEXT[column.id]}
             </Text>
           </Flex>
@@ -162,14 +125,8 @@ function Column({
   );
 }
 
-function scrollToColumn(
-  columns: Map<string, HTMLDivElement>,
-  id: ColumnDef['id'],
-  behavior: ScrollBehavior
-) {
-  columns
-    .get(id)
-    ?.scrollIntoView({ behavior, inline: 'center', block: 'nearest' });
+function scrollToColumn(columns: Map<string, HTMLDivElement>, id: ColumnDef['id'], behavior: ScrollBehavior) {
+  columns.get(id)?.scrollIntoView({ behavior, inline: 'center', block: 'nearest' });
 }
 
 export function Board({
@@ -201,11 +158,10 @@ export function Board({
     // Long press on touch, so horizontal swipes still scroll the board.
     useSensor(TouchSensor, {
       activationConstraint: { delay: 250, tolerance: 8 },
-    })
+    }),
   );
 
-  const scrollTo = (id: ColumnDef['id']) =>
-    scrollToColumn(columnEls.current, id, 'smooth');
+  const scrollTo = (id: ColumnDef['id']) => scrollToColumn(columnEls.current, id, 'smooth');
 
   // Phones open on Todo, and the tab bar follows the column nearest the
   // centre of the board.
@@ -242,32 +198,23 @@ export function Board({
 
   const byColumn = (id: ColumnDef['id']) =>
     sortTickets(
-      tickets.filter(t => columnOf(t.status).id === id),
-      id
+      tickets.filter((t) => columnOf(t.status).id === id),
+      id,
     );
 
-  const handleDragStart = (event: DragStartEvent) =>
-    setDragged(tickets.find(t => t.id === event.active.id) ?? null);
+  const handleDragStart = (event: DragStartEvent) => setDragged(tickets.find((t) => t.id === event.active.id) ?? null);
 
   const handleDragEnd = async (event: DragEndEvent) => {
     setDragged(null);
-    const ticket = tickets.find(t => t.id === event.active.id);
-    const target = COLUMNS.find(c => c.id === event.over?.id);
-    if (
-      !ticket ||
-      !target ||
-      busy.current ||
-      !canDrop(ticket, target, projectIds)
-    ) {
+    const ticket = tickets.find((t) => t.id === event.active.id);
+    const target = COLUMNS.find((c) => c.id === event.over?.id);
+    if (!ticket || !target || busy.current || !canDrop(ticket, target, projectIds)) {
       return;
     }
     busy.current = true;
     try {
       if (target.dropStatus === null) {
-        const { runId } = await api<{ runId: string | null }>(
-          `/api/tickets/${ticket.id}/start`,
-          {}
-        );
+        const { runId } = await api<{ runId: string | null }>(`/api/tickets/${ticket.id}/start`, {});
         toaster.success({
           title: runId ? 'Lisätty agentin jonoon' : 'Odottaa riippuvuuksia',
           description: ticket.title,
@@ -285,33 +232,31 @@ export function Board({
   };
 
   return (
-    <Flex direction="column" h="full">
+    <Flex direction='column' h='full'>
       <HStack
         display={{ base: 'flex', md: 'none' }}
         gap={1.5}
         px={3}
         pb={2}
-        overflowX="auto"
+        overflowX='auto'
         flexShrink={0}
         css={{ scrollbarWidth: 'none' }}
       >
-        {COLUMNS.map(column => {
-          const count = tickets.filter(
-            t => columnOf(t.status).id === column.id
-          ).length;
+        {COLUMNS.map((column) => {
+          const count = tickets.filter((t) => columnOf(t.status).id === column.id).length;
           const selected = active === column.id;
           return (
             <Button
               key={column.id}
-              size="xs"
-              borderRadius="full"
+              size='xs'
+              borderRadius='full'
               variant={selected ? 'solid' : 'subtle'}
               colorPalette={selected ? column.color : 'gray'}
               onClick={() => scrollTo(column.id)}
               flexShrink={0}
             >
               {column.title}
-              <Text as="span" fontSize="xs" opacity={0.75}>
+              <Text as='span' fontSize='xs' opacity={0.75}>
                 {count}
               </Text>
             </Button>
@@ -326,19 +271,19 @@ export function Board({
       >
         <Box
           ref={scroller}
-          as="section"
-          aria-label="Kanban-taulu"
-          display="flex"
+          as='section'
+          aria-label='Kanban-taulu'
+          display='flex'
           gap={3}
-          overflowX="auto"
+          overflowX='auto'
           scrollSnapType={{ base: 'x mandatory', md: 'none' }}
           px={{ base: 4, md: 6 }}
           pb={{ base: 3, md: 6 }}
-          flex="1"
+          flex='1'
           minH={0}
           css={{ scrollPaddingInline: '1rem' }}
         >
-          {COLUMNS.map(column => (
+          {COLUMNS.map((column) => (
             <Column
               key={column.id}
               column={column}
@@ -348,7 +293,7 @@ export function Board({
               projectIds={projectIds}
               dragged={dragged}
               onOpen={onOpen}
-              registerRef={el => {
+              registerRef={(el) => {
                 if (el) columnEls.current.set(column.id, el);
                 else columnEls.current.delete(column.id);
               }}
@@ -361,12 +306,7 @@ export function Board({
           ))}
         </Box>
         <DragOverlay dropAnimation={null}>
-          {dragged ? (
-            <TicketCardOverlay
-              ticket={dragged}
-              activeRun={activeRunByTicketId.get(dragged.id)}
-            />
-          ) : null}
+          {dragged ? <TicketCardOverlay ticket={dragged} activeRun={activeRunByTicketId.get(dragged.id)} /> : null}
         </DragOverlay>
       </DndContext>
     </Flex>

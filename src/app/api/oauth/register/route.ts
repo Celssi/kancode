@@ -1,11 +1,5 @@
 import { adminDb } from '@/lib/server/admin';
-import {
-  ClientRegistration,
-  CORS,
-  oauthError,
-  preflight,
-  validRedirectUri,
-} from '@/lib/server/oauth';
+import { ClientRegistration, CORS, oauthError, preflight, validRedirectUri } from '@/lib/server/oauth';
 import { registerClient } from '@/lib/server/oauthStore';
 import { route } from '@/lib/server/route';
 
@@ -14,9 +8,7 @@ import { route } from '@/lib/server/route';
  * gets nothing until the owner approves it on the consent page.
  */
 export const POST = route({ auth: false }, async ({ request }) => {
-  const parsed = ClientRegistration.safeParse(
-    await request.json().catch(() => null)
-  );
+  const parsed = ClientRegistration.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return oauthError(400, 'invalid_client_metadata', 'Malformed request.');
   }
@@ -36,7 +28,7 @@ export const POST = route({ auth: false }, async ({ request }) => {
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
     },
-    { status: 201, headers: { ...CORS, 'Cache-Control': 'no-store' } }
+    { status: 201, headers: { ...CORS, 'Cache-Control': 'no-store' } },
   );
 });
 

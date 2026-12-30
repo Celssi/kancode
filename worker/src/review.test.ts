@@ -7,8 +7,5 @@ test('the reviewer treats weakened or skipped tests as a blocker', () => {
   assert.match(rules, /weakened, deleted or skipped/);
   assert.match(rules, /\.skip/);
   assert.match(rules, /xdescribe/);
-  assert.match(
-    rules,
-    /tests or checks were weakened, skipped or suppressed instead of fixing the cause/
-  );
+  assert.match(rules, /tests or checks were weakened, skipped or suppressed instead of fixing the cause/);
 });

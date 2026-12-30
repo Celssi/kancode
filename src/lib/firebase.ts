@@ -13,13 +13,9 @@ const requiredEnvVars = [
 
 function validateFirebaseConfig() {
   if (typeof window === 'undefined') {
-    const missing = requiredEnvVars.filter(
-      key => !process.env[key] || process.env[key] === ''
-    );
+    const missing = requiredEnvVars.filter((key) => !process.env[key] || process.env[key] === '');
     if (missing.length > 0) {
-      throw new Error(
-        `Missing required Firebase env vars: ${missing.join(', ')}. Check .env file.`
-      );
+      throw new Error(`Missing required Firebase env vars: ${missing.join(', ')}. Check .env file.`);
     }
   }
 }

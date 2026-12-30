@@ -1,9 +1,4 @@
-import {
-  RISK_LEVELS,
-  type RiskAssessment,
-  type RunPhase,
-  type TicketDraft,
-} from '../../shared/types.ts';
+import { RISK_LEVELS, type RiskAssessment, type RunPhase, type TicketDraft } from '../../shared/types.ts';
 import type { LlmProvider } from '../../shared/types.ts';
 import type { InFlightMetrics } from './lifecycle.ts';
 import type { EventLog } from './events.ts';
@@ -65,8 +60,7 @@ export interface AgentOutcome {
 }
 
 function describeTool(name: string, input: Record<string, unknown>): string {
-  const pick = (key: string) =>
-    typeof input[key] === 'string' ? (input[key] as string) : '';
+  const pick = (key: string) => (typeof input[key] === 'string' ? input[key] : '');
   const detail =
     pick('command') ||
     pick('file_path') ||
@@ -96,14 +90,13 @@ function kancodeTools(state: {
           properties: {
             question: {
               type: 'string',
-              description:
-                'One concise question, in the language of the ticket.',
+              description: 'One concise question, in the language of the ticket.',
             },
           },
           required: ['question'],
         },
       },
-      run: async args => {
+      run: async (args) => {
         state.question.value = String(args.question ?? '');
         return 'Question sent to the user. Stop now and end your turn with a one-line note; the run resumes when they answer.';
       },
@@ -111,8 +104,7 @@ function kancodeTools(state: {
     {
       spec: {
         name: 'kancode__report_progress',
-        description:
-          'Report which phase you are in so the user sees progress on the kanban board.',
+        description: 'Report which phase you are in so the user sees progress on the kanban board.',
         parameters: {
           type: 'object',
           properties: {
@@ -125,11 +117,8 @@ function kancodeTools(state: {
           required: ['phase', 'note'],
         },
       },
-      run: async args => {
-        await state.log.progress(
-          String(args.phase) as RunPhase,
-          String(args.note ?? '')
-        );
+      run: async (args) => {
+        await state.log.progress(String(args.phase) as RunPhase, String(args.note ?? ''));
         return 'ok';
       },
     },
@@ -139,8 +128,7 @@ function kancodeTools(state: {
     tools.push({
       spec: {
         name: 'kancode__submit_risk',
-        description:
-          'Submit the risk assessment and implementation plan. Call exactly once, then stop.',
+        description: 'Submit the risk assessment and implementation plan. Call exactly once, then stop.',
         parameters: {
           type: 'object',
           properties: {
@@ -163,29 +151,24 @@ function kancodeTools(state: {
           required: ['level', 'summary', 'factors', 'plan'],
         },
       },
-      run: async args => {
-        const level = RISK_LEVELS.includes(
-          args.level as (typeof RISK_LEVELS)[number]
-        )
+      run: async (args) => {
+        const level = RISK_LEVELS.includes(args.level as (typeof RISK_LEVELS)[number])
           ? (args.level as RiskAssessment['level'])
           : 'medium';
         state.risk.value = {
           level,
           summary: String(args.summary ?? ''),
-          factors: Array.isArray(args.factors)
-            ? args.factors.map(item => String(item))
-            : [],
+          factors: Array.isArray(args.factors) ? args.factors.map((item) => String(item)) : [],
           plan: String(args.plan ?? ''),
         };
         if (Array.isArray(args.parts) && args.parts.length >= 2) {
-          state.splitParts.value = args.parts.slice(0, 8).map(part => {
+          state.splitParts.value = args.parts.slice(0, 8).map((part) => {
             const row = part as Record<string, unknown>;
             const priority = row.priority;
             return {
               title: String(row.title ?? '').slice(0, 300),
               description: String(row.description ?? '').slice(0, 20000),
-              priority:
-                priority === 'low' || priority === 'high' ? priority : 'normal',
+              priority: priority === 'low' || priority === 'high' ? priority : 'normal',
             };
           });
         }
@@ -233,7 +216,7 @@ export async function runAgent(options: {
     mcpServers: options.mcpServers,
     allowWrite: !options.assess,
     allowBash: !options.assess,
-    onText: text => log.add('text', text),
+    onText: (text) => log.add('text', text),
     onTool: (name, args) => {
       if (
         name === 'Read' &&
@@ -255,9 +238,7 @@ export async function runAgent(options: {
   });
   log.add(
     result.isError ? 'error' : 'result',
-    result.isError
-      ? (result.text || 'Agentti pysähtyi.').slice(0, 500)
-      : 'Agentti valmis.'
+    result.isError ? (result.text || 'Agentti pysähtyi.').slice(0, 500) : 'Agentti valmis.',
   );
   return {
     summary: result.text,

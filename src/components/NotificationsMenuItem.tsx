@@ -30,7 +30,7 @@ export function NotificationsMenuItem() {
 
   const usable = state === 'on' || state === 'off';
   return (
-    <Menu.Item value="notifications" disabled={!usable} onClick={toggle}>
+    <Menu.Item value='notifications' disabled={!usable} onClick={toggle}>
       {state === 'on' ? <LuBellOff /> : <LuBell />}
       {state ? LABEL[state] : 'Ilmoitukset'}
     </Menu.Item>

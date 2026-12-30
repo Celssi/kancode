@@ -23,20 +23,15 @@ test('a merged PR belongs to the part that owns it, not the next part', () => {
 test('a shared branch picks the part with an open PR, or nothing', () => {
   // part1's PR is merged; no part has an open PR, so no guess.
   assert.equal(pickEventTicket(chain), null);
-  const reviewing = chain.map(ticket =>
-    ticket.id === 'part2'
-      ? { ...ticket, status: 'review' as const, prNumber: 13 }
-      : ticket
+  const reviewing = chain.map((ticket) =>
+    ticket.id === 'part2' ? { ...ticket, status: 'review' as const, prNumber: 13 } : ticket,
   );
   assert.equal(pickEventTicket(reviewing), 'part2');
-  const noPulls = chain.map(ticket => ({ ...ticket, prNumber: null }));
+  const noPulls = chain.map((ticket) => ({ ...ticket, prNumber: null }));
   assert.equal(pickEventTicket(noPulls), null);
 });
 
 test('a branch with one ticket is that ticket', () => {
-  assert.equal(
-    pickEventTicket([{ id: 'solo', status: 'in_progress', prNumber: null }]),
-    'solo'
-  );
+  assert.equal(pickEventTicket([{ id: 'solo', status: 'in_progress', prNumber: null }]), 'solo');
   assert.equal(pickEventTicket([]), null);
 });

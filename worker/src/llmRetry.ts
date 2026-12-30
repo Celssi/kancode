@@ -1,9 +1,7 @@
 /** Transient Vertex / Gemini errors worth one more agent attempt. Pure. */
 export function isRetryableGeminiError(detail: string): boolean {
   if (!detail.trim()) return false;
-  return /429|500|502|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|ECONNRESET|ETIMEDOUT/i.test(
-    detail
-  );
+  return /429|500|502|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|ECONNRESET|ETIMEDOUT/i.test(detail);
 }
 
 /** Ollama / llama-server flakes that are worth retrying without failing the run. */

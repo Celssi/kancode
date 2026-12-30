@@ -6,17 +6,8 @@ import { runStillActive, STALE_RUN_MS } from './types.ts';
 test('runStillActive lets a stale running run be replaced', () => {
   const now = 1_000_000;
   assert.equal(runStillActive({ status: 'queued', startedAt: 0 }, now), true);
-  assert.equal(
-    runStillActive(
-      { status: 'running', heartbeatAt: now - 1000, startedAt: 0 },
-      now
-    ),
-    true
-  );
-  assert.equal(
-    runStillActive({ status: 'running', startedAt: now - 1000 }, now),
-    true
-  );
+  assert.equal(runStillActive({ status: 'running', heartbeatAt: now - 1000, startedAt: 0 }, now), true);
+  assert.equal(runStillActive({ status: 'running', startedAt: now - 1000 }, now), true);
   assert.equal(
     runStillActive(
       {
@@ -24,14 +15,11 @@ test('runStillActive lets a stale running run be replaced', () => {
         heartbeatAt: now - STALE_RUN_MS - 1,
         startedAt: now,
       },
-      now
+      now,
     ),
-    false
+    false,
   );
-  assert.equal(
-    runStillActive({ status: 'failed', heartbeatAt: now, startedAt: now }, now),
-    false
-  );
+  assert.equal(runStillActive({ status: 'failed', heartbeatAt: now, startedAt: now }, now), false);
 });
 
 test('continuationNote describes an unfinished branch', () => {

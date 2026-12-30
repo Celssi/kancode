@@ -1,12 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import {
-  blockingFindings,
-  type LlmProvider,
-  type ReviewFinding,
-  type Ticket,
-} from '../../shared/types.ts';
+import { blockingFindings, type LlmProvider, type ReviewFinding, type Ticket } from '../../shared/types.ts';
 import { ollamaPromptAttempts } from '../../shared/ollamaTuning.ts';
-import type { Env } from '../../shared/llm.ts';
 import type { EventLog } from './events.ts';
 import { isRetryableGeminiError, isRetryableOllamaError } from './llmRetry.ts';
 import { runAgentLoop, type LoopTool } from './agentLoop.ts';
@@ -32,9 +26,7 @@ export const LOCAL_REVIEWER_NOTE = `Kancode ran the project's checks on this com
 
 /** The reviewer's system prompt suffix for the provider. Pure. */
 export function reviewerRules(provider: LlmProvider): string {
-  return provider === 'ollama'
-    ? `${REVIEWER_RULES}\n\n${LOCAL_REVIEWER_NOTE}`
-    : REVIEWER_RULES;
+  return provider === 'ollama' ? `${REVIEWER_RULES}\n\n${LOCAL_REVIEWER_NOTE}` : REVIEWER_RULES;
 }
 
 export interface ReviewResult {
@@ -51,12 +43,7 @@ function asFinding(raw: unknown): ReviewFinding | null {
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
   const severity = row.severity;
-  if (
-    severity !== 'blocker' &&
-    severity !== 'major' &&
-    severity !== 'minor' &&
-    severity !== 'nit'
-  ) {
+  if (severity !== 'blocker' && severity !== 'major' && severity !== 'minor' && severity !== 'nit') {
     return null;
   }
   return {
@@ -80,9 +67,8 @@ export async function reviewChanges(options: {
   llmProvider?: LlmProvider;
 }): Promise<ReviewResult> {
   const provider = options.llmProvider ?? 'gemini';
-  const env = process.env as Env;
-  const attempts =
-    provider === 'ollama' ? Math.min(3, ollamaPromptAttempts(env)) : 2;
+  const env = process.env;
+  const attempts = provider === 'ollama' ? Math.min(3, ollamaPromptAttempts(env)) : 2;
   let lastError: Error | null = null;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
@@ -90,9 +76,7 @@ export async function reviewChanges(options: {
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
       const retryable =
-        provider === 'ollama'
-          ? isRetryableOllamaError(lastError.message)
-          : isRetryableGeminiError(lastError.message);
+        provider === 'ollama' ? isRetryableOllamaError(lastError.message) : isRetryableGeminiError(lastError.message);
       if (attempt === attempts || !retryable) {
         throw lastError;
       }
@@ -100,7 +84,7 @@ export async function reviewChanges(options: {
         'status',
         provider === 'ollama'
           ? `Katselmointi katkesi Ollama-virheeseen, uusi yritys ${attempt + 1}/${attempts}…`
-          : `Katselmointi katkesi Gemini-virheeseen, uusi yritys ${attempt + 1}/${attempts}…`
+          : `Katselmointi katkesi Gemini-virheeseen, uusi yritys ${attempt + 1}/${attempts}…`,
       );
       await sleep(3000 * attempt);
     }
@@ -119,10 +103,7 @@ async function reviewChangesOnce(options: {
   llmProvider: LlmProvider;
 }): Promise<ReviewResult> {
   const { log } = options;
-  let submitted: Omit<
-    ReviewResult,
-    'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'
-  > | null = null;
+  let submitted: Omit<ReviewResult, 'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'> | null = null;
 
   const submit: LoopTool = {
     spec: {
@@ -138,15 +119,12 @@ async function reviewChangesOnce(options: {
         required: ['verdict', 'summary', 'findings'],
       },
     },
-    run: async args => {
+    run: async (args) => {
       submitted = {
-        verdict:
-          args.verdict === 'changes_requested'
-            ? 'changes_requested'
-            : 'approved',
+        verdict: args.verdict === 'changes_requested' ? 'changes_requested' : 'approved',
         summary: String(args.summary ?? ''),
         findings: Array.isArray(args.findings)
-          ? args.findings.flatMap(item => {
+          ? args.findings.flatMap((item) => {
               const finding = asFinding(item);
               return finding ? [finding] : [];
             })
@@ -180,23 +158,13 @@ async function reviewChangesOnce(options: {
     allowBash: true,
     onTool: (name, args) => {
       const detail =
-        typeof args.command === 'string'
-          ? args.command
-          : typeof args.file_path === 'string'
-            ? args.file_path
-            : '';
-      log.add(
-        'tool',
-        `katselmointi › ${name.replace(/^kancode__/, '')}${detail ? `: ${detail.slice(0, 200)}` : ''}`
-      );
+        typeof args.command === 'string' ? args.command : typeof args.file_path === 'string' ? args.file_path : '';
+      log.add('tool', `katselmointi › ${name.replace(/^kancode__/, '')}${detail ? `: ${detail.slice(0, 200)}` : ''}`);
     },
   });
 
   if (loop.isError) throw new Error(loop.text || 'Katselmointi epäonnistui.');
-  const review = submitted as Omit<
-    ReviewResult,
-    'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'
-  > | null;
+  const review = submitted as Omit<ReviewResult, 'costUsd' | 'turns' | 'inputTokens' | 'outputTokens'> | null;
   if (!review) {
     throw new Error('Katselmoija ei palauttanut tulosta.');
   }

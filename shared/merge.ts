@@ -13,11 +13,7 @@ import type { DeployState, TicketDeploy } from './types.ts';
  * merge only goes through while that commit is still the PR's head: a
  * commit pushed after CI was read waits for its own checks.
  */
-export async function mergeTicket(
-  db: Firestore,
-  ticketId: string,
-  headSha?: string
-) {
+export async function mergeTicket(db: Firestore, ticketId: string, headSha?: string) {
   const loaded = await loadTicket(db, ticketId);
   const prNumber = loaded?.ticket.prNumber;
   if (!loaded || !prNumber) return;
@@ -38,18 +34,10 @@ export async function mergeTicket(
   } catch (error) {
     if (headSha && httpStatusOf(error) === 409) {
       // The head moved after CI was read; its own checks decide next.
-      await db
-        .collection('tickets')
-        .doc(ticketId)
-        .update({ ciState: 'pending', updatedAt: Date.now() });
+      await db.collection('tickets').doc(ticketId).update({ ciState: 'pending', updatedAt: Date.now() });
       return;
     }
-    await transitionTicket(
-      db,
-      ticketId,
-      { status: 'failed' },
-      `Merge epäonnistui: ${errorMessage(error)}`
-    );
+    await transitionTicket(db, ticketId, { status: 'failed' }, `Merge epäonnistui: ${errorMessage(error)}`);
     return;
   }
   if (ticket.branch) {
@@ -59,12 +47,7 @@ export async function mergeTicket(
       .catch(() => undefined);
   }
   await startDeploy(db, ticketId, mergeSha);
-  await transitionTicket(
-    db,
-    ticketId,
-    { status: 'done', ciState: 'success' },
-    `PR #${prNumber} mergetty.`
-  );
+  await transitionTicket(db, ticketId, { status: 'done', ciState: 'success' }, `PR #${prNumber} mergetty.`);
 }
 
 const DEPLOY_COMMENT: Record<'success' | 'failure', string> = {
@@ -77,33 +60,20 @@ const DEPLOY_COMMENT: Record<'success' | 'failure', string> = {
  * deploy once per result, with a comment and a notification. Returns the state it
  * recorded, or null when nothing changed.
  */
-export async function checkDeploy(
-  db: Firestore,
-  ticketId: string
-): Promise<DeployState | null> {
+export async function checkDeploy(db: Firestore, ticketId: string): Promise<DeployState | null> {
   const loaded = await loadTicket(db, ticketId);
   const deploy = loaded?.ticket.deploy;
   // A failed deploy is still read: a re-run of the checks can turn it green.
   if (!loaded || !deploy || deploy.state === 'success') return null;
   const { owner, repo } = splitRepo(loaded.project.repoFullName);
-  const { state: ci } = await ciStateFor(
-    installationOctokit(loaded.project.installationId),
-    owner,
-    repo,
-    deploy.sha
-  );
+  const { state: ci } = await ciStateFor(installationOctokit(loaded.project.installationId), owner, repo, deploy.sha);
   const state = decideDeployState(ci);
   if (!state || state === 'pending') return null;
 
   const ref = db.collection('tickets').doc(ticketId);
-  const changed = await db.runTransaction(async tx => {
+  const changed = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    const next = finishDeploy(
-      snap.get('deploy') as TicketDeploy | null | undefined,
-      deploy.sha,
-      state,
-      Date.now()
-    );
+    const next = finishDeploy(snap.get('deploy') as TicketDeploy | null | undefined, deploy.sha, state, Date.now());
     if (!next) return false;
     tx.update(ref, { deploy: next });
     return true;

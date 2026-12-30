@@ -34,10 +34,7 @@ export function bearerToken(header: string | null): string | null {
 }
 
 /** Whether a request carries a valid key; notes when the key was used. */
-export async function verifyApiToken(
-  db: Firestore,
-  request: Request
-): Promise<boolean> {
+export async function verifyApiToken(db: Firestore, request: Request): Promise<boolean> {
   const token = bearerToken(request.headers.get('authorization'));
   if (!token) return false;
   const ref = db.collection(API_TOKENS).doc(hashToken(token));

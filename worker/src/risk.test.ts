@@ -23,19 +23,9 @@ test('shouldAssess: fresh implementations, unless approved or off', () => {
   };
   assert.equal(shouldAssess({ kind: 'implement' }, on, none), true);
   assert.equal(shouldAssess({ kind: 'implement' }, {}, none), true);
-  assert.equal(
-    shouldAssess({ kind: 'implement', riskApproved: true }, on, none),
-    false
-  );
-  assert.equal(
-    shouldAssess({ kind: 'implement' }, { riskThreshold: 'off' }, none),
-    false
-  );
-  for (const kind of [
-    'fix_ci',
-    'address_review',
-    'resolve_conflicts',
-  ] as const) {
+  assert.equal(shouldAssess({ kind: 'implement', riskApproved: true }, on, none), false);
+  assert.equal(shouldAssess({ kind: 'implement' }, { riskThreshold: 'off' }, none), false);
+  for (const kind of ['fix_ci', 'address_review', 'resolve_conflicts'] as const) {
     assert.equal(shouldAssess({ kind }, on, none), false);
   }
   const risk: TicketRisk = {
@@ -54,7 +44,7 @@ test('shouldAssess: fresh implementations, unless approved or off', () => {
       splitFromTicketId: undefined,
       blockedBy: undefined,
     }),
-    false
+    false,
   );
 });
 
@@ -65,9 +55,9 @@ test('shouldAssess: split second part skips when parent has no risk', () => {
       { kind: 'implement' },
       on,
       { risk: null, splitFromTicketId: 'parent', blockedBy: ['other'] },
-      { risk: null }
+      { risk: null },
     ),
-    false
+    false,
   );
 });
 
@@ -79,7 +69,7 @@ test('shouldAssess: a resume re-assesses only if no assessment was made', () => 
       splitFromTicketId: undefined,
       blockedBy: undefined,
     }),
-    true
+    true,
   );
   const risk: TicketRisk = {
     level: 'low',
@@ -97,7 +87,7 @@ test('shouldAssess: a resume re-assesses only if no assessment was made', () => 
       splitFromTicketId: undefined,
       blockedBy: undefined,
     }),
-    false
+    false,
   );
 });
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 import { errorMessage } from './errors.ts';
 import type { DeployState, Ticket, TicketStatus } from './types.ts';
 
@@ -31,10 +31,7 @@ const MESSAGES: Partial<Record<TicketStatus, string>> = {
 };
 
 /** The notification for a ticket reaching a status, or null for none. Pure. */
-export function notificationFor(
-  ticket: Pick<Ticket, 'id' | 'title'>,
-  status: TicketStatus
-): TicketNotification | null {
+export function notificationFor(ticket: Pick<Ticket, 'id' | 'title'>, status: TicketStatus): TicketNotification | null {
   const title = MESSAGES[status];
   if (!title) return null;
   return {
@@ -60,7 +57,7 @@ export function vapidKeys(): { publicKey: string; privateKey: string } | null {
 /** The notification for a finished deploy, or null while it runs. Pure. */
 export function deployNotification(
   ticket: Pick<Ticket, 'id' | 'title'>,
-  state: DeployState
+  state: DeployState,
 ): TicketNotification | null {
   if (state === 'pending') return null;
   return {
@@ -86,11 +83,11 @@ export interface DeliveryResult<S> {
  */
 export async function deliver<S>(
   subscriptions: S[],
-  send: (subscription: S) => Promise<unknown>
+  send: (subscription: S) => Promise<unknown>,
 ): Promise<DeliveryResult<S>> {
   const result: DeliveryResult<S> = { sent: 0, expired: [], failed: 0 };
   await Promise.all(
-    subscriptions.map(async subscription => {
+    subscriptions.map(async (subscription) => {
       try {
         await send(subscription);
         result.sent++;
@@ -103,7 +100,7 @@ export async function deliver<S>(
         result.failed++;
         console.error('Push failed', errorMessage(error));
       }
-    })
+    }),
   );
   return result;
 }
@@ -117,7 +114,7 @@ export async function deliver<S>(
 async function sendTicketNotification(
   db: Firestore,
   ticketId: string,
-  build: (ticket: Pick<Ticket, 'id' | 'title'>) => TicketNotification | null
+  build: (ticket: Pick<Ticket, 'id' | 'title'>) => TicketNotification | null,
 ): Promise<void> {
   const keys = vapidKeys();
   if (!keys) return;
@@ -138,40 +135,24 @@ async function sendTicketNotification(
       },
       TTL: 24 * 60 * 60,
     };
-    const { expired } = await deliver(subscriptions.docs, doc =>
-      webpush.sendNotification(
-        doc.data() as PushSubscriptionRecord,
-        payload,
-        options
-      )
+    const { expired } = await deliver(subscriptions.docs, (doc) =>
+      sendNotification(doc.data() as PushSubscriptionRecord, payload, options),
     );
     // The browser dropped these subscriptions: forget them.
-    await Promise.all(expired.map(doc => doc.ref.delete()));
+    await Promise.all(expired.map((doc) => doc.ref.delete()));
   } catch (error) {
     console.error('Notifying failed', errorMessage(error));
   }
 }
 
 /** Tells every subscribed device that a ticket reached a status. Never throws. */
-export async function notifyTicket(
-  db: Firestore,
-  ticketId: string,
-  status: TicketStatus
-): Promise<void> {
+export async function notifyTicket(db: Firestore, ticketId: string, status: TicketStatus): Promise<void> {
   if (!MESSAGES[status]) return;
-  await sendTicketNotification(db, ticketId, ticket =>
-    notificationFor(ticket, status)
-  );
+  await sendTicketNotification(db, ticketId, (ticket) => notificationFor(ticket, status));
 }
 
 /** Tells every subscribed device that a ticket's deploy finished. Never throws. */
-export async function notifyDeploy(
-  db: Firestore,
-  ticketId: string,
-  state: DeployState
-): Promise<void> {
+export async function notifyDeploy(db: Firestore, ticketId: string, state: DeployState): Promise<void> {
   if (state === 'pending') return;
-  await sendTicketNotification(db, ticketId, ticket =>
-    deployNotification(ticket, state)
-  );
+  await sendTicketNotification(db, ticketId, (ticket) => deployNotification(ticket, state));
 }

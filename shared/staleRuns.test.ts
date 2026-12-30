@@ -48,9 +48,7 @@ test('a local machine never fails another machine or the cloud', () => {
   const mine = { ...staleLocal, runnerId: 'a' };
   const other = { ...staleLocal, runnerId: 'b' };
   const cloudRun = { ...staleLocal, runnerExecutor: 'cloud_run' as const };
-  assert.deepEqual(runsToFail([mine, other, cloudRun], local, now, 'a'), [
-    mine,
-  ]);
+  assert.deepEqual(runsToFail([mine, other, cloudRun], local, now, 'a'), [mine]);
 });
 
 test('unstamped runs count as the local machine’s own', () => {

@@ -31,13 +31,15 @@ function createRegistry(): Registry {
 }
 
 export function EmotionRegistry({ children }: { children: ReactNode }) {
-  const [{ cache, flush }] = useState(createRegistry);
+  // The cache is created once for this mount and never replaced.
+  // oxlint-disable-next-line eslint/no-unused-vars -- setter is required by hook-use-state naming
+  const [registry, setRegistry] = useState(createRegistry);
+  const { cache, flush } = registry;
 
   useServerInsertedHTML(() => {
     const names = flush();
     if (names.length === 0) return null;
     let styles = '';
-    let globalStyles = '';
     const dataEmotion: string[] = [];
     const globals: { name: string; style: string }[] = [];
     for (const { name, isGlobal } of names) {
@@ -45,7 +47,6 @@ export function EmotionRegistry({ children }: { children: ReactNode }) {
       if (typeof style !== 'string') continue;
       if (isGlobal) {
         globals.push({ name, style });
-        globalStyles += style;
       } else {
         styles += style;
         dataEmotion.push(name);
@@ -54,17 +55,10 @@ export function EmotionRegistry({ children }: { children: ReactNode }) {
     return (
       <>
         {globals.map(({ name, style }) => (
-          <style
-            key={name}
-            data-emotion={`${cache.key}-global ${name}`}
-            dangerouslySetInnerHTML={{ __html: style }}
-          />
+          <style key={name} data-emotion={`${cache.key}-global ${name}`} dangerouslySetInnerHTML={{ __html: style }} />
         ))}
         {styles && (
-          <style
-            data-emotion={`${cache.key} ${dataEmotion.join(' ')}`}
-            dangerouslySetInnerHTML={{ __html: styles }}
-          />
+          <style data-emotion={`${cache.key} ${dataEmotion.join(' ')}`} dangerouslySetInnerHTML={{ __html: styles }} />
         )}
       </>
     );

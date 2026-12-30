@@ -19,16 +19,16 @@ import { AttachmentsSection } from './AttachmentsSection';
 import { Editor } from './Editor';
 
 function CountBadge({ count }: { count: number | undefined }) {
-  return count ? <Badge size="xs">{count}</Badge> : null;
+  return count ? <Badge size='xs'>{count}</Badge> : null;
 }
 
 function ReferenceBadges({ ticket }: { ticket: Ticket }) {
   const repos = ticket.referenceRepos ?? [];
   if (repos.length === 0) return null;
   return (
-    <HStack gap={1.5} flexWrap="wrap">
-      {repos.map(repo => (
-        <Badge key={repo} size="sm" variant="subtle">
+    <HStack gap={1.5} flexWrap='wrap'>
+      {repos.map((repo) => (
+        <Badge key={repo} size='sm' variant='subtle'>
           {repo}
         </Badge>
       ))}
@@ -47,11 +47,8 @@ function RiskSection({
   onOpenTicket: (ticketId: string) => void;
 }) {
   const tickets = useTickets(ticket.projectId);
-  const parent = ticket.splitFromTicketId
-    ? (tickets ?? []).find(t => t.id === ticket.splitFromTicketId)
-    : undefined;
-  const assessingRisk =
-    !chainRisk(ticket, parent ?? null) && run?.activity === 'risk_assessment';
+  const parent = ticket.splitFromTicketId ? (tickets ?? []).find((t) => t.id === ticket.splitFromTicketId) : undefined;
+  const assessingRisk = !chainRisk(ticket, parent ?? null) && run?.activity === 'risk_assessment';
   return (
     <>
       {assessingRisk ? <RiskAssessingBanner /> : null}
@@ -86,38 +83,23 @@ function Details({
   return (
     <>
       <RiskSection ticket={ticket} run={run} onOpenTicket={onOpenTicket} />
-      {testGateVisible(ticket) && ticket.testGateHold ? (
-        <TestGatePanel hold={ticket.testGateHold} />
-      ) : null}
-      {ticket.review ? (
-        <ReviewPanel
-          review={ticket.review}
-          ticketId={ticket.id}
-          activeRun={active}
-        />
-      ) : null}
+      {testGateVisible(ticket) && ticket.testGateHold ? <TestGatePanel hold={ticket.testGateHold} /> : null}
+      {ticket.review ? <ReviewPanel review={ticket.review} ticketId={ticket.id} activeRun={active} /> : null}
       {editing ? (
-        <Editor
-          ticket={ticket}
-          repo={project?.repoFullName ?? ''}
-          projects={projects}
-          onDone={onDoneEditing}
-        />
+        <Editor ticket={ticket} repo={project?.repoFullName ?? ''} projects={projects} onDone={onDoneEditing} />
       ) : ticket.description ? (
         <Markdown>{ticket.description}</Markdown>
       ) : (
-        <Text fontSize="sm" color="fg.subtle">
+        <Text fontSize='sm' color='fg.subtle'>
           Ei kuvausta.
         </Text>
       )}
       {editing ? null : <ReferenceBadges ticket={ticket} />}
       <AttachmentsSection ticket={ticket} locked={active} />
-      {editing ? null : (
-        <SplitTicketLinks ticket={ticket} onOpen={onOpenTicket} />
-      )}
+      {editing ? null : <SplitTicketLinks ticket={ticket} onOpen={onOpenTicket} />}
       <Blockers ticket={ticket} locked={active} onOpenTicket={onOpenTicket} />
       <Separator my={6} />
-      <Text fontSize="xs" color="fg.muted">
+      <Text fontSize='xs' color='fg.muted'>
         {project?.repoFullName}
         {ticket.branch ? ` · ${ticket.branch}` : ''}
       </Text>
@@ -149,36 +131,31 @@ export function TicketTabs({
   const comments = useComments(ticket.id);
   const runs = useRuns(ticket.id);
   return (
-    <Tabs.Root
-      value={tab}
-      onValueChange={e => onTab(e.value)}
-      size="sm"
-      variant="line"
-    >
+    <Tabs.Root value={tab} onValueChange={(e) => onTab(e.value)} size='sm' variant='line'>
       <Tabs.List>
-        <Tabs.Trigger value="details">
+        <Tabs.Trigger value='details'>
           Kuvaus
           {ticket.status === 'needs_approval' ? (
-            <Badge size="xs" colorPalette="orange" ms={1}>
+            <Badge size='xs' colorPalette='orange' ms={1}>
               Lupa
             </Badge>
           ) : null}
         </Tabs.Trigger>
-        <Tabs.Trigger value="comments">
+        <Tabs.Trigger value='comments'>
           Keskustelu
           <CountBadge count={comments?.length} />
           {ticket.status === 'needs_input' ? (
-            <Badge size="xs" colorPalette="orange" ms={1}>
+            <Badge size='xs' colorPalette='orange' ms={1}>
               Vastaa
             </Badge>
           ) : null}
         </Tabs.Trigger>
-        <Tabs.Trigger value="runs">
+        <Tabs.Trigger value='runs'>
           Agenttiajot
           <CountBadge count={runs?.length} />
         </Tabs.Trigger>
       </Tabs.List>
-      <Tabs.Content value="details">
+      <Tabs.Content value='details'>
         <Details
           ticket={ticket}
           run={run}
@@ -189,10 +166,10 @@ export function TicketTabs({
           onOpenTicket={onOpenTicket}
         />
       </Tabs.Content>
-      <Tabs.Content value="comments">
+      <Tabs.Content value='comments'>
         <Comments ticket={ticket} />
       </Tabs.Content>
-      <Tabs.Content value="runs">
+      <Tabs.Content value='runs'>
         <RunHistory ticketId={ticket.id} />
       </Tabs.Content>
     </Tabs.Root>

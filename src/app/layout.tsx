@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     capable: true,
     title: 'Kancode',
     statusBarStyle: 'black-translucent',
-    startupImage: appleSplashScreens.map(screen => ({
+    startupImage: appleSplashScreens.map((screen) => ({
       url: `/splash/apple-splash-${screen.width}x${screen.height}.png`,
       media: `(device-width: ${screen.deviceWidth}px) and (device-height: ${screen.deviceHeight}px) and (-webkit-device-pixel-ratio: ${screen.ratio}) and (orientation: portrait)`,
     })),
@@ -99,9 +99,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fi" suppressHydrationWarning>
+    <html lang='fi' suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
-        <a className="skip-link" href="#sisalto">
+        <a className='skip-link' href='#sisalto'>
           Siirry sisältöön
         </a>
         <Provider>

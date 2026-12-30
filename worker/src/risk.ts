@@ -1,7 +1,4 @@
-import {
-  referenceNote,
-  type ReferenceCheckout,
-} from '../../shared/referenceRepos.ts';
+import { referenceNote, type ReferenceCheckout } from '../../shared/referenceRepos.ts';
 import { shouldAssessForTicket } from '../../shared/splitChain.ts';
 import type { Project, Run, Ticket } from '../../shared/types.ts';
 
@@ -15,7 +12,7 @@ export function shouldAssess(
   run: Pick<Run, 'kind' | 'riskApproved'>,
   project: Pick<Project, 'riskThreshold'>,
   ticket: Pick<Ticket, 'risk' | 'splitFromTicketId' | 'blockedBy'>,
-  parent?: Pick<Ticket, 'risk'> | null
+  parent?: Pick<Ticket, 'risk'> | null,
 ): boolean {
   return shouldAssessForTicket(run, project, ticket, parent ?? undefined);
 }
@@ -41,12 +38,12 @@ export function riskPrompt(input: {
   if (references) parts.push(references);
   if ((input.skippedImages ?? 0) > 0) {
     parts.push(
-      `The user attached ${input.skippedImages} image(s) that this local model cannot view. Use the ticket description and any text/PDF attachments; do not use the Read tool on image files.`
+      `The user attached ${input.skippedImages} image(s) that this local model cannot view. Use the ticket description and any text/PDF attachments; do not use the Read tool on image files.`,
     );
   }
   if (images.length > 0) {
     parts.push(
-      `The user attached file(s) to the ticket (images and documents such as PDFs or logs). Open them with the Read tool:\n${images.map(p => `- ${p}`).join('\n')}`
+      `The user attached file(s) to the ticket (images and documents such as PDFs or logs). Open them with the Read tool:\n${images.map((p) => `- ${p}`).join('\n')}`,
     );
   }
   if (context) parts.push(`Conversation on the ticket:\n\n${context}`);
@@ -61,7 +58,7 @@ Risk is about what could go wrong in production or be hard to undo, not about ho
 Then call the kancode submit_risk tool once, in the language of the ticket: the level, a two-sentence summary, the factors that decided it (one per item), and your implementation plan as a short markdown list. Stop after submitting; you will be told whether to implement.`);
   if (input.allowSplit) {
     parts.push(
-      `Also decide whether this ticket should be split. Split only when one agent run is clearly too big for it (many independent areas, a long sequence of steps that each deserve their own review) – most tickets should NOT be split. When splitting, pass \`parts\` to submit_risk: 2–8 ordered parts, each a self-contained title and description that one run can finish and verify. The parts run one after another on one shared branch and end in one pull request, so later parts may build on earlier ones. The risk level and plan still cover the whole ticket.`
+      `Also decide whether this ticket should be split. Split only when one agent run is clearly too big for it (many independent areas, a long sequence of steps that each deserve their own review) – most tickets should NOT be split. When splitting, pass \`parts\` to submit_risk: 2–8 ordered parts, each a self-contained title and description that one run can finish and verify. The parts run one after another on one shared branch and end in one pull request, so later parts may build on earlier ones. The risk level and plan still cover the whole ticket.`,
     );
   }
   return parts.join('\n\n');

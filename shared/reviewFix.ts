@@ -19,12 +19,9 @@ export function reviewFixContext(review: TicketReview): string {
   const summary = review.summary.trim();
   if (summary) parts.push(`Katselmoinnin yhteenveto:\n${summary}`);
   const findings = review.findings
-    .filter(f => f.issue.trim())
-    .map(f => {
-      const location =
-        f.file === null
-          ? ''
-          : `${f.file}${f.line === null ? '' : `:${f.line}`}`;
+    .filter((f) => f.issue.trim())
+    .map((f) => {
+      const location = f.file === null ? '' : `${f.file}${f.line === null ? '' : `:${f.line}`}`;
       const head = `- ${SEVERITY_LABEL[f.severity]}${location ? ` (${location})` : ''}: ${f.issue.trim()}`;
       const suggestion = f.suggestion?.trim();
       return suggestion ? `${head}\n  Ehdotus: ${suggestion}` : head;

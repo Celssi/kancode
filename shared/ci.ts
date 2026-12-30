@@ -13,20 +13,13 @@ export interface CheckSummary {
 const PASSING = new Set(['success', 'neutral', 'skipped']);
 
 /** Combines check runs and commit statuses into one state. */
-export function combineChecks(
-  checks: CheckSummary[],
-  statuses: { state: string }[]
-): CiState {
+export function combineChecks(checks: CheckSummary[], statuses: { state: string }[]): CiState {
   if (checks.length === 0 && statuses.length === 0) return 'none';
   const failed =
-    checks.some(
-      check =>
-        check.status === 'completed' && !PASSING.has(check.conclusion ?? '')
-    ) || statuses.some(s => s.state === 'failure' || s.state === 'error');
+    checks.some((check) => check.status === 'completed' && !PASSING.has(check.conclusion ?? '')) ||
+    statuses.some((s) => s.state === 'failure' || s.state === 'error');
   if (failed) return 'failure';
-  const pending =
-    checks.some(check => check.status !== 'completed') ||
-    statuses.some(s => s.state === 'pending');
+  const pending = checks.some((check) => check.status !== 'completed') || statuses.some((s) => s.state === 'pending');
   return pending ? 'pending' : 'success';
 }
 
@@ -35,7 +28,7 @@ export async function ciStateFor(
   octokit: Octokit,
   owner: string,
   repo: string,
-  ref: string
+  ref: string,
 ): Promise<{ state: CiState; checks: CheckSummary[] }> {
   const [checkRuns, combined] = await Promise.all([
     octokit.paginate(octokit.checks.listForRef, {
@@ -46,7 +39,7 @@ export async function ciStateFor(
     }),
     octokit.repos.getCombinedStatusForRef({ owner, repo, ref }),
   ]);
-  const checks: CheckSummary[] = checkRuns.map(run => ({
+  const checks: CheckSummary[] = checkRuns.map((run) => ({
     name: run.name,
     status: run.status,
     conclusion: run.conclusion ?? null,
@@ -64,12 +57,7 @@ export async function ciStateFor(
 }
 
 /** Whether the repository has any GitHub Actions workflow files. */
-export async function hasWorkflows(
-  octokit: Octokit,
-  owner: string,
-  repo: string,
-  ref: string
-): Promise<boolean> {
+export async function hasWorkflows(octokit: Octokit, owner: string, repo: string, ref: string): Promise<boolean> {
   try {
     const { data } = await octokit.repos.getContent({
       owner,
@@ -77,7 +65,7 @@ export async function hasWorkflows(
       ref,
       path: '.github/workflows',
     });
-    return Array.isArray(data) && data.some(f => /\.ya?ml$/.test(f.name));
+    return Array.isArray(data) && data.some((f) => /\.ya?ml$/.test(f.name));
   } catch (error) {
     // No workflows folder. Anything else (auth, rate limit) is a real error:
     // guessing "no CI" here would merge without waiting for checks.
@@ -90,22 +78,14 @@ export async function hasWorkflows(
  * A readable report of failing checks for the fix-CI agent: check names,
  * their output, and the tail of failing Actions job logs.
  */
-export async function failureReport(
-  octokit: Octokit,
-  owner: string,
-  repo: string,
-  ref: string
-): Promise<string> {
+export async function failureReport(octokit: Octokit, owner: string, repo: string, ref: string): Promise<string> {
   const runs = await octokit.paginate(octokit.checks.listForRef, {
     owner,
     repo,
     ref,
     per_page: 100,
   });
-  const failing = runs.filter(
-    run =>
-      run.status === 'completed' && !PASSING.has(run.conclusion ?? 'success')
-  );
+  const failing = runs.filter((run) => run.status === 'completed' && !PASSING.has(run.conclusion ?? 'success'));
   const describeRun = async (run: (typeof failing)[number]) => {
     let text = `### ${run.name}: ${run.conclusion}\n`;
     if (run.output?.title) text += `${run.output.title}\n`;
@@ -134,9 +114,7 @@ export async function failureReport(
   ]);
   for (const status of combined.data.statuses) {
     if (status.state === 'failure' || status.state === 'error') {
-      parts.push(
-        `### ${status.context}: ${status.state}\n${status.description ?? ''} ${status.target_url ?? ''}`
-      );
+      parts.push(`### ${status.context}: ${status.state}\n${status.description ?? ''} ${status.target_url ?? ''}`);
     }
   }
   return parts.join('\n') || 'CI failed, but no details were available.';

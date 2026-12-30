@@ -14,7 +14,7 @@ export function usePushState() {
     let current = true;
     void pushState()
       .catch(() => 'unsupported' as const)
-      .then(value => {
+      .then((value) => {
         if (current) setState(value);
       });
     return () => {

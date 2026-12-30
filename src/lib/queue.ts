@@ -34,11 +34,9 @@ export function buildQueue(runs: ActiveRun[], now: number): QueueView {
   });
   return {
     running: runs
-      .filter(run => run.status === 'running')
+      .filter((run) => run.status === 'running')
       .toSorted((a, b) => a.startedAt - b.startedAt)
-      .map(run => entry(run, null)),
-    queued: orderQueue(runs.filter(run => run.status === 'queued')).map(
-      (run, i) => entry(run, i + 1)
-    ),
+      .map((run) => entry(run, null)),
+    queued: orderQueue(runs.filter((run) => run.status === 'queued')).map((run, i) => entry(run, i + 1)),
   };
 }

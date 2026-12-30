@@ -1,20 +1,7 @@
 'use client';
 
-import {
-  createContext,
-  use,
-  useEffect,
-  useState,
-  useCallback,
-  useMemo,
-  type ReactNode,
-} from 'react';
-import {
-  type User,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  onAuthStateChanged,
-} from 'firebase/auth';
+import { createContext, use, useEffect, useState, useCallback, useMemo, type ReactNode } from 'react';
+import { type User, signInWithPopup, signOut as firebaseSignOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 
 interface AuthContextType {
@@ -36,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setLoading(false), 4000);
-    const unsubscribe = onAuthStateChanged(auth, firebaseUser => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       window.clearTimeout(timeout);
       setUser(firebaseUser);
       setLoading(false);
@@ -59,12 +46,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle,
       signOut,
     }),
-    [user, loading, signInWithGoogle]
+    [user, loading, signInWithGoogle],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// oxlint-disable-next-line react/only-export-components -- auth hook is tied to AuthProvider context
 export function useAuth() {
   const context = use(AuthContext);
   if (context === undefined) {

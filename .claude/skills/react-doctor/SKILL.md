@@ -13,7 +13,7 @@ React Doctor scores the React code 0–100 for correctness, performance and main
 npx react-doctor . --yes --no-telemetry --scope changed --verbose
 ```
 
-Fix anything new before committing. The pre-commit hook runs the same check on staged files.
+Fix anything new before committing. `npm run check` includes `npm run doctor`.
 
 ## Full scan / cleanup
 

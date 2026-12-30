@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { ChildProcess } from 'node:child_process';
-import {
-  createRunnerStarter,
-  runnerLogPath,
-  WITHHELD_FROM_RUNNER,
-} from './jobs.ts';
+import { createRunnerStarter, runnerLogPath, WITHHELD_FROM_RUNNER } from './jobs.ts';
 import { RUNNER_SECRET_ENV } from './runnerAuth.ts';
 
 function fakeChild(pid: number): ChildProcess {
@@ -29,7 +25,7 @@ describe('createRunnerStarter', () => {
       {},
       {
         runCloudJob: async (runId, secret) => `cloud:${runId}:${secret}`,
-      }
+      },
     );
     assert.equal(await starter('run-abc', 's3cret'), 'cloud:run-abc:s3cret');
   });
@@ -51,7 +47,7 @@ describe('createRunnerStarter', () => {
           spawnedEnv = options.env ?? {};
           return fakeChild(4242);
         },
-      }
+      },
     );
     assert.equal(await starter('run-1', 's3cret'), 'local:4242');
     assert.equal(spawnedEnv.RUN_ID, 'run-1');
@@ -67,12 +63,6 @@ describe('createRunnerStarter', () => {
 });
 
 test('runnerLogPath keeps run ids inside the log dir', () => {
-  assert.equal(
-    runnerLogPath({ KANCODE_RUNNER_LOG_DIR: '/logs' }, 'abc-123'),
-    '/logs/abc-123.log'
-  );
-  assert.equal(
-    runnerLogPath({ KANCODE_RUNNER_LOG_DIR: '/logs' }, '../x'),
-    '/logs/___x.log'
-  );
+  assert.equal(runnerLogPath({ KANCODE_RUNNER_LOG_DIR: '/logs' }, 'abc-123'), '/logs/abc-123.log');
+  assert.equal(runnerLogPath({ KANCODE_RUNNER_LOG_DIR: '/logs' }, '../x'), '/logs/___x.log');
 });

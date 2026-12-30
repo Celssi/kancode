@@ -5,7 +5,7 @@ import { coalesce } from './coalesce.ts';
 test('coalesce runs once more for calls made while running', async () => {
   let runs = 0;
   const release: Array<() => void> = [];
-  const gate = new Promise<void>(resolve => release.push(resolve));
+  const gate = new Promise<void>((resolve) => release.push(resolve));
   const task = coalesce(async () => {
     runs++;
     if (runs === 1) await gate;

@@ -14,10 +14,10 @@ AI SDLC kanban: tickets on a board are implemented end to end by Gemini agents i
 
 ## Checks
 
-`npm run check` runs every check in order: Prettier → oxlint → tsc (web) → tsc (worker) → tests → React Doctor. `npm run check:full` adds the build. All must pass before committing; the `/check` skill runs them and fixes failures.
+`npm run check` runs every check in order: oxfmt → oxlint → tsc (web) → tsc (worker) → tests → React Doctor. `npm run check:full` adds the build. All must pass before committing; the `/check` skill runs them and fixes failures.
 
-- Prettier is enforced: a Claude hook formats every edited file, and the git pre-commit hook (`.githooks/`, wired by `npm install`) checks staged files with Prettier, oxlint and React Doctor.
-- oxlint: correctness errors and suspicious warnings are on, and warnings fail.
+- oxfmt is enforced: a Claude hook formats every edited file, and lefthook (`lefthook.yml`, installed by `npm install`) formats and lints staged files and typechecks the project.
+- oxlint is type-aware (`oxlint-tsgolint`) with the same rule set as the xkey Next apps.
 - React Doctor stays at 100 (`npm run doctor` fails on any warning; no telemetry). See the `react-doctor` skill. Suppress only a confirmed false positive: a reason comment, then `// react-doctor-disable-next-line react-doctor/<rule>` directly above the line.
 - TypeScript is strict with `noUncheckedIndexedAccess`: guard indexed access with a real fallback, not `!`.
 

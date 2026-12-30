@@ -33,21 +33,14 @@ function positive(value: unknown): number | null {
 export function agentLimits(
   project: Pick<Project, 'maxRunBudgetUsd' | 'maxTurns'>,
   env: Env,
-  settings?: LlmSettings | null
+  settings?: LlmSettings | null,
 ): AgentLimits {
   const llm = resolveLlmConfig(env, settings);
   return {
     model: llm.model,
     reviewModel: llm.reviewModel,
     llm,
-    runBudgetUsd:
-      positive(project.maxRunBudgetUsd) ??
-      positive(env.MAX_RUN_BUDGET_USD) ??
-      DEFAULT_RUN_BUDGET_USD,
-    maxTurns: Math.round(
-      positive(project.maxTurns) ??
-        positive(env.MAX_RUN_TURNS) ??
-        DEFAULT_MAX_TURNS
-    ),
+    runBudgetUsd: positive(project.maxRunBudgetUsd) ?? positive(env.MAX_RUN_BUDGET_USD) ?? DEFAULT_RUN_BUDGET_USD,
+    maxTurns: Math.round(positive(project.maxTurns) ?? positive(env.MAX_RUN_TURNS) ?? DEFAULT_MAX_TURNS),
   };
 }

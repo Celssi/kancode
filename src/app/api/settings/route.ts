@@ -21,15 +21,10 @@ const BATCH_SIZE = 400;
 async function retargetQueuedRuns(target: AppSettings['runnerTarget']) {
   const db = adminDb();
   const executor = runTargetFor({ runnerTarget: target });
-  const queued = await db
-    .collection('runs')
-    .where('status', '==', 'queued')
-    .get();
+  const queued = await db.collection('runs').where('status', '==', 'queued').get();
   // Runs whose ticket chose its own target stay where they are.
   const moving = queued.docs.filter(
-    doc =>
-      !doc.get('targetFromTicket') &&
-      (doc.get('runnerExecutor') ?? 'cloud_run') !== executor
+    (doc) => !doc.get('targetFromTicket') && (doc.get('runnerExecutor') ?? 'cloud_run') !== executor,
   );
   for (let i = 0; i < moving.length; i += BATCH_SIZE) {
     const batch = db.batch();
@@ -44,15 +39,10 @@ async function retargetQueuedRuns(target: AppSettings['runnerTarget']) {
  * Saves installation settings. Switching Lokaali / Pilvi also moves the
  * queued runs; waiting runs start when the budget or the target changes.
  */
-export const POST = route<Record<string, string>, z.infer<typeof Body>>(
-  { body: Body },
-  async ({ body }) => {
-    const patch = Object.fromEntries(
-      Object.entries(body).filter(([, value]) => value !== undefined)
-    );
-    await adminDb().doc(APP_SETTINGS_PATH).set(patch, { merge: true });
-    if (body.runnerTarget) await retargetQueuedRuns(body.runnerTarget);
-    if ('monthlyBudgetUsd' in patch || body.runnerTarget) await dispatch();
-    return { ok: true };
-  }
-);
+export const POST = route<Record<string, string>, z.infer<typeof Body>>({ body: Body }, async ({ body }) => {
+  const patch = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
+  await adminDb().doc(APP_SETTINGS_PATH).set(patch, { merge: true });
+  if (body.runnerTarget) await retargetQueuedRuns(body.runnerTarget);
+  if ('monthlyBudgetUsd' in patch || body.runnerTarget) await dispatch();
+  return { ok: true };
+});

@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import {
-  billedOutputTokens,
-  estimateCost,
-  overBudget,
-  ratesForModel,
-} from './cost.ts';
+import { billedOutputTokens, estimateCost, overBudget, ratesForModel } from './cost.ts';
 
 describe('estimateCost', () => {
   test('uses cheaper rates for Flash than Argon', () => {
@@ -16,10 +11,7 @@ describe('estimateCost', () => {
   });
 
   test('counts thinking tokens as output', () => {
-    assert.equal(
-      billedOutputTokens({ candidatesTokenCount: 10, thoughtsTokenCount: 40 }),
-      50
-    );
+    assert.equal(billedOutputTokens({ candidatesTokenCount: 10, thoughtsTokenCount: 40 }), 50);
   });
 
   test('overBudget stops at the remaining cap', () => {

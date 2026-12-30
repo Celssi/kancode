@@ -12,21 +12,15 @@ const Body = z.object({
 });
 
 /** LLM rewrites a rough ticket into a clear one. */
-export const POST = route<Record<string, never>, z.infer<typeof Body>>(
-  { body: Body },
-  async ({ body }) => {
-    if (body.projectId) {
-      const snap = await adminDb()
-        .collection('projects')
-        .doc(body.projectId)
-        .get();
-      if (!snap.exists) throw new HttpError(404, 'Projektia ei löydy.');
-    }
-    try {
-      return await refineTicket(body);
-    } catch (error) {
-      console.error('Refine failed', error);
-      throw new HttpError(502, 'Hionta ei onnistunut.');
-    }
+export const POST = route<Record<string, never>, z.infer<typeof Body>>({ body: Body }, async ({ body }) => {
+  if (body.projectId) {
+    const snap = await adminDb().collection('projects').doc(body.projectId).get();
+    if (!snap.exists) throw new HttpError(404, 'Projektia ei löydy.');
   }
-);
+  try {
+    return await refineTicket(body);
+  } catch (error) {
+    console.error('Refine failed', error);
+    throw new HttpError(502, 'Hionta ei onnistunut.');
+  }
+});

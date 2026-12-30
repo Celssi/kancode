@@ -18,7 +18,7 @@ test('formatReviewFeedback lists the body and inline comments', () => {
       'Reviewer: lauri',
       'Pari korjausta.',
       'Comments on the diff:\n\n- `src/a.ts:12`: Tämä ei käsittele tyhjää listaa.\n- `src/b.ts`: Nimeä selkeämmin.',
-    ].join('\n\n')
+    ].join('\n\n'),
   );
 });
 
@@ -30,6 +30,6 @@ test('hasFeedback needs some text', () => {
       body: '',
       comments: [{ path: 'x', line: 1, body: 'fix' }],
     }),
-    true
+    true,
   );
 });

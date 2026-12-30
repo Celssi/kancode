@@ -30,10 +30,7 @@ export function newRunnerSecret(): { secret: string; hash: string } {
 }
 
 /** Whether `secret` is the one minted for the run. Constant time. Pure. */
-export function runnerSecretMatches(
-  storedHash: string | null | undefined,
-  secret: string
-): boolean {
+export function runnerSecretMatches(storedHash: string | null | undefined, secret: string): boolean {
   if (!storedHash || !secret) return false;
   const given = Buffer.from(hashRunnerSecret(secret), 'hex');
   const stored = Buffer.from(storedHash, 'hex');
@@ -52,9 +49,7 @@ export function mayGrantTokens(run: RunState, now: number): boolean {
 /** A run that just succeeded may ask the web app to read its PR's CI. Pure. */
 export function mayRequestCi(run: RunState, now: number): boolean {
   return (
-    run.status === 'succeeded' &&
-    typeof run.finishedAt === 'number' &&
-    now - run.finishedAt <= CI_REQUEST_WINDOW_MS
+    run.status === 'succeeded' && typeof run.finishedAt === 'number' && now - run.finishedAt <= CI_REQUEST_WINDOW_MS
   );
 }
 
@@ -94,12 +89,10 @@ interface ScopeProject {
 export function runnerTokenRequests(
   project: ScopeProject,
   references: readonly string[],
-  projects: readonly ScopeProject[]
+  projects: readonly ScopeProject[],
 ): { repo: TokenRequest; references: TokenRequest[] } {
   const own = project.repoFullName.toLowerCase();
-  const byRepo = new Map(
-    projects.map(item => [item.repoFullName.toLowerCase(), item])
-  );
+  const byRepo = new Map(projects.map((item) => [item.repoFullName.toLowerCase(), item]));
   const byInstallation = new Map<number, Set<string>>();
   for (const name of references) {
     const ref = byRepo.get(name.toLowerCase());
@@ -137,9 +130,6 @@ export interface RunnerTokens {
 }
 
 /** Whether a cached token still has enough life left to use. Pure. */
-export function tokenFresh(
-  grant: TokenGrant | null | undefined,
-  now: number
-): grant is TokenGrant {
+export function tokenFresh(grant: TokenGrant | null | undefined, now: number): grant is TokenGrant {
   return grant != null && grant.expiresAt - now > TOKEN_REFRESH_MARGIN_MS;
 }

@@ -37,11 +37,7 @@ function useRunnerTarget(settings: AppSettings) {
     }
   };
 
-  const localLabel = online
-    ? machines > 1
-      ? `Lokaali (${machines})`
-      : 'Lokaali'
-    : 'Lokaali (ei yhteyttä)';
+  const localLabel = online ? (machines > 1 ? `Lokaali (${machines})` : 'Lokaali') : 'Lokaali (ei yhteyttä)';
 
   return {
     target,
@@ -55,28 +51,21 @@ function useRunnerTarget(settings: AppSettings) {
 
 /** Lokaali / Pilvi as a segmented toggle. */
 export function RunnerTargetToggle({ settings }: { settings: AppSettings }) {
-  const { target, online, localLabel, busy, shown, select } =
-    useRunnerTarget(settings);
+  const { target, online, localLabel, busy, shown, select } = useRunnerTarget(settings);
   if (!shown) return null;
 
   const option = (value: Target, label: string, icon: React.ReactNode) => (
     <Button
-      size="sm"
+      size='sm'
       variant={target === value ? 'solid' : 'ghost'}
-      colorPalette={
-        target === value
-          ? value === 'local' && !online
-            ? 'orange'
-            : 'purple'
-          : 'gray'
-      }
+      colorPalette={target === value ? (value === 'local' && !online ? 'orange' : 'purple') : 'gray'}
       onClick={() => void select(value)}
       disabled={busy}
-      borderRadius="sm"
+      borderRadius='sm'
       aria-pressed={target === value}
     >
       {icon}
-      <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+      <Box as='span' display={{ base: 'none', sm: 'inline' }}>
         {label}
       </Box>
     </Button>
@@ -85,14 +74,10 @@ export function RunnerTargetToggle({ settings }: { settings: AppSettings }) {
   return (
     <HStack
       gap={0}
-      borderWidth="1px"
-      borderRadius="md"
-      p="2px"
-      title={
-        online
-          ? 'Mihin uudet ja jonossa olevat ajot menevät'
-          : 'Lokaali ei vastaa – ajot odottavat jonossa'
-      }
+      borderWidth='1px'
+      borderRadius='md'
+      p='2px'
+      title={online ? 'Mihin uudet ja jonossa olevat ajot menevät' : 'Lokaali ei vastaa – ajot odottavat jonossa'}
     >
       {option('local', localLabel, <LuLaptop />)}
       {option('cloud_run', 'Pilvi', <LuCloud />)}
@@ -105,17 +90,14 @@ export function RunnerTargetMenuItems({ settings }: { settings: AppSettings }) {
   const { target, localLabel, busy, shown, select } = useRunnerTarget(settings);
   if (!shown) return null;
   return (
-    <Menu.RadioItemGroup
-      value={target}
-      onValueChange={e => void select(e.value as Target)}
-    >
+    <Menu.RadioItemGroup value={target} onValueChange={(e) => void select(e.value as Target)}>
       <Menu.ItemGroupLabel>Ajot</Menu.ItemGroupLabel>
-      <Menu.RadioItem value="local" disabled={busy}>
+      <Menu.RadioItem value='local' disabled={busy}>
         <LuLaptop />
         <Menu.ItemText>{localLabel}</Menu.ItemText>
         <Menu.ItemIndicator />
       </Menu.RadioItem>
-      <Menu.RadioItem value="cloud_run" disabled={busy}>
+      <Menu.RadioItem value='cloud_run' disabled={busy}>
         <LuCloud />
         <Menu.ItemText>Pilvi</Menu.ItemText>
         <Menu.ItemIndicator />

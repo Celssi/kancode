@@ -1,8 +1,4 @@
-import {
-  authorizationServerMetadata,
-  CORS,
-  preflight,
-} from '@/lib/server/oauth';
+import { authorizationServerMetadata, CORS, preflight } from '@/lib/server/oauth';
 import { publicOrigin } from '@/lib/server/oauthStore';
 
 /**

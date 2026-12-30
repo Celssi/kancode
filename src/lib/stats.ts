@@ -87,7 +87,7 @@ export function summarizeRuns(runs: Run[], now: number): RunStats {
     topTickets: [...tickets.values()]
       .toSorted(byCost)
       .slice(0, 5)
-      .map(line => ({ ...line, projectId: ticketProject.get(line.id) ?? '' })),
+      .map((line) => ({ ...line, projectId: ticketProject.get(line.id) ?? '' })),
     finished,
     successRate: finished ? succeeded / finished : null,
     medianDurationMs: median(durations),

@@ -25,7 +25,7 @@ async function snapshot() {
     const r = doc.data();
     const t = (await db.collection('tickets').doc(r.ticketId).get()).data();
     lines.push(
-      `  ▶ ${(t?.title ?? r.ticketId).slice(0, 52)} | ${r.phase} ${r.activity ?? ''} | ${r.runnerExecutor ?? '?'}`
+      `  ▶ ${(t?.title ?? r.ticketId).slice(0, 52)} | ${r.phase} ${r.activity ?? ''} | ${r.runnerExecutor ?? '?'}`,
     );
   }
   for (const doc of queued.docs) {
@@ -41,6 +41,6 @@ async function snapshot() {
 
 console.error(`Kancode jono-seuranta (${intervalSec}s)`);
 for (;;) {
-  await snapshot().catch(e => console.error(e));
-  await new Promise(r => setTimeout(r, intervalSec * 1000));
+  await snapshot().catch((e) => console.error(e));
+  await new Promise((r) => setTimeout(r, intervalSec * 1000));
 }

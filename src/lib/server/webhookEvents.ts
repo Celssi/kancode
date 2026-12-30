@@ -45,12 +45,8 @@ export const Payload = z.object({
       author_association: z.string().optional(),
     })
     .optional(),
-  issue: z
-    .object({ number: z.number(), pull_request: z.unknown().optional() })
-    .optional(),
-  comment: z
-    .object({ body: z.string(), author_association: z.string().optional() })
-    .optional(),
+  issue: z.object({ number: z.number(), pull_request: z.unknown().optional() }).optional(),
+  comment: z.object({ body: z.string(), author_association: z.string().optional() }).optional(),
   sender: z.object({ login: z.string(), type: z.string() }).optional(),
   /** `push`: the updated ref, e.g. refs/heads/main. */
   ref: z.string().optional(),
@@ -65,13 +61,8 @@ export interface CiTarget {
 }
 
 /** PR numbers of a check, or nothing when GitHub gave none. Pure. */
-function withPulls(
-  target: CiTarget,
-  pulls: { number: number }[] | undefined
-): CiTarget {
-  return pulls?.length
-    ? { ...target, prNumbers: pulls.map(pull => pull.number) }
-    : target;
+function withPulls(target: CiTarget, pulls: { number: number }[] | undefined): CiTarget {
+  return pulls?.length ? { ...target, prNumbers: pulls.map((pull) => pull.number) } : target;
 }
 
 /** Branches whose CI result this event reports. */
@@ -79,25 +70,15 @@ export function ciTargets(event: string | null, payload: Payload): CiTarget[] {
   if (payload.action === 'completed') {
     if (event === 'check_suite' && payload.check_suite?.head_branch) {
       const suite = payload.check_suite;
-      return [
-        withPulls(
-          { branch: suite.head_branch ?? '', sha: suite.head_sha },
-          suite.pull_requests
-        ),
-      ];
+      return [withPulls({ branch: suite.head_branch ?? '', sha: suite.head_sha }, suite.pull_requests)];
     }
     const branch = payload.check_run?.check_suite?.head_branch;
     if (event === 'check_run' && branch) {
-      return [
-        withPulls(
-          { branch, sha: payload.check_run?.head_sha },
-          payload.check_run?.pull_requests
-        ),
-      ];
+      return [withPulls({ branch, sha: payload.check_run?.head_sha }, payload.check_run?.pull_requests)];
     }
   }
   if (event === 'status' && payload.state !== 'pending') {
-    return (payload.branches ?? []).map(b => ({
+    return (payload.branches ?? []).map((b) => ({
       branch: b.name,
       sha: payload.sha,
     }));
@@ -114,10 +95,7 @@ function outside(branch: string | null | undefined): boolean {
  * Commits outside Kancode's branches whose checks this event reports
  * finished: a merge commit's checks are its deploy. Pure.
  */
-export function deployTargets(
-  event: string | null,
-  payload: Payload
-): string[] {
+export function deployTargets(event: string | null, payload: Payload): string[] {
   if (payload.action === 'completed') {
     const suite = payload.check_suite;
     if (event === 'check_suite' && suite && outside(suite.head_branch)) {
@@ -130,7 +108,7 @@ export function deployTargets(
   }
   if (event === 'status' && payload.state !== 'pending' && payload.sha) {
     const branches = payload.branches ?? [];
-    if (branches.length === 0 || branches.some(b => outside(b.name))) {
+    if (branches.length === 0 || branches.some((b) => outside(b.name))) {
       return [payload.sha];
     }
   }
@@ -158,10 +136,7 @@ function trusted(association: string | undefined): boolean {
 }
 
 /** The feedback this event carries, or null when it is not for the agent. */
-export function feedbackEvent(
-  event: string | null,
-  payload: Payload
-): FeedbackEvent | null {
+export function feedbackEvent(event: string | null, payload: Payload): FeedbackEvent | null {
   // Bots include Kancode itself, which posts its own review on every PR.
   if (!payload.sender || payload.sender.type === 'Bot') return null;
   const author = payload.sender.login;
@@ -207,10 +182,7 @@ export function isKancodeBranch(branch: string): boolean {
  * The branch a `push` moved, when it may be someone's base branch (not one
  * of Kancode's own); null otherwise. Pure.
  */
-export function pushedBaseBranch(
-  event: string | null,
-  payload: Payload
-): string | null {
+export function pushedBaseBranch(event: string | null, payload: Payload): string | null {
   if (event !== 'push' || !payload.ref?.startsWith('refs/heads/')) return null;
   const branch = payload.ref.slice('refs/heads/'.length);
   return isKancodeBranch(branch) ? null : branch;

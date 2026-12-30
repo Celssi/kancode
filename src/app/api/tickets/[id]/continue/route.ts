@@ -8,8 +8,6 @@ const Body = z.object({
 });
 
 /** Queues the agent to continue without wiping risk or branch state. */
-export const POST = route<{ id: string }, z.infer<typeof Body>>(
-  { body: Body },
-  ({ params, body }) =>
-    continueTicket(adminDb(), params.id, { context: body.context })
+export const POST = route<{ id: string }, z.infer<typeof Body>>({ body: Body }, ({ params, body }) =>
+  continueTicket(adminDb(), params.id, { context: body.context }),
 );

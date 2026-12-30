@@ -36,7 +36,7 @@ export function finishDeploy(
   current: TicketDeploy | null | undefined,
   sha: string,
   state: DeployState | null,
-  now: number
+  now: number,
 ): TicketDeploy | null {
   if (!current || current.sha !== sha || !state) return null;
   if (current.state === state) return null;
@@ -48,10 +48,7 @@ export function finishDeploy(
 }
 
 /** Whether the tick should ask GitHub about a pending deploy. Pure. */
-export function deployRecheckDue(
-  deploy: TicketDeploy | null | undefined,
-  now: number
-): boolean {
+export function deployRecheckDue(deploy: TicketDeploy | null | undefined, now: number): boolean {
   if (deploy?.state !== 'pending') return false;
   const age = now - deploy.mergedAt;
   return age >= DEPLOY_RECHECK_MS && age < DEPLOY_WATCH_MS;
@@ -61,13 +58,9 @@ export function deployRecheckDue(
  * Starts tracking the deploy of a merged ticket. Idempotent: the merge
  * call and GitHub's "closed" webhook both report the same commit.
  */
-export async function startDeploy(
-  db: Firestore,
-  ticketId: string,
-  sha: string
-): Promise<void> {
+export async function startDeploy(db: Firestore, ticketId: string, sha: string): Promise<void> {
   const ref = db.collection('tickets').doc(ticketId);
-  await db.runTransaction(async tx => {
+  await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return;
     const current = snap.get('deploy') as TicketDeploy | null | undefined;
@@ -77,38 +70,21 @@ export async function startDeploy(
 }
 
 /** Tickets in a repository whose merge commit is `sha`. */
-export async function ticketsForMergeCommit(
-  db: Firestore,
-  repoFullName: string,
-  sha: string
-): Promise<string[]> {
-  const projects = await db
-    .collection('projects')
-    .where('repoFullName', '==', repoFullName)
-    .get();
+export async function ticketsForMergeCommit(db: Firestore, repoFullName: string, sha: string): Promise<string[]> {
+  const projects = await db.collection('projects').where('repoFullName', '==', repoFullName).get();
   const matches = await Promise.all(
-    projects.docs.map(project =>
-      db
-        .collection('tickets')
-        .where('projectId', '==', project.id)
-        .where('deploy.sha', '==', sha)
-        .get()
-    )
+    projects.docs.map((project) =>
+      db.collection('tickets').where('projectId', '==', project.id).where('deploy.sha', '==', sha).get(),
+    ),
   );
-  return matches.flatMap(snap => snap.docs.map(doc => doc.id));
+  return matches.flatMap((snap) => snap.docs.map((doc) => doc.id));
 }
 
 /** Pending deploys the tick should ask GitHub about. */
-export async function dueDeploys(
-  db: Firestore,
-  now: number
-): Promise<string[]> {
-  const pending = await db
-    .collection('tickets')
-    .where('deploy.state', '==', 'pending')
-    .get();
+export async function dueDeploys(db: Firestore, now: number): Promise<string[]> {
+  const pending = await db.collection('tickets').where('deploy.state', '==', 'pending').get();
   return pending.docs
-    .map(doc => docOf<Ticket>(doc))
-    .filter(ticket => deployRecheckDue(ticket.deploy, now))
-    .map(ticket => ticket.id);
+    .map((doc) => docOf<Ticket>(doc))
+    .filter((ticket) => deployRecheckDue(ticket.deploy, now))
+    .map((ticket) => ticket.id);
 }

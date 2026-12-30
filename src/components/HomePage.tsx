@@ -5,12 +5,7 @@ import { Box, Flex } from '@chakra-ui/react';
 import type { Project } from '@shared/types';
 import type { ActiveRunSlice } from '@shared/runDisplay';
 import { useAuth } from '@/context/AuthContext';
-import {
-  useAppSettings,
-  useProjects,
-  useActiveRuns,
-  useTickets,
-} from '@/lib/firestore';
+import { useAppSettings, useProjects, useActiveRuns, useTickets } from '@/lib/firestore';
 import {
   useBoardFilter,
   useDialog,
@@ -21,12 +16,7 @@ import {
 } from '@/lib/useHomePage';
 import { HomePageDialogs } from '@/components/HomePageDialogs';
 import { HomePageHeader } from '@/components/HomePageHeader';
-import {
-  AppMenu,
-  Brand,
-  BudgetBanner,
-  HomePageMain,
-} from '@/components/HomePageParts';
+import { AppMenu, Brand, BudgetBanner, HomePageMain } from '@/components/HomePageParts';
 
 const NO_PROJECTS: Project[] = [];
 
@@ -56,23 +46,19 @@ export default function HomePage() {
     }
     return map;
   }, [activeRuns]);
-  const { filter, setFilter, searchOpen, toggleSearch, shown } =
-    useBoardFilter(tickets);
-  const openTicket = useMemo(
-    () => tickets?.find(t => t.id === openTicketId) ?? null,
-    [tickets, openTicketId]
-  );
+  const { filter, setFilter, searchOpen, toggleSearch, shown } = useBoardFilter(tickets);
+  const openTicket = useMemo(() => tickets?.find((t) => t.id === openTicketId) ?? null, [tickets, openTicketId]);
 
   const openTicketFromProject = useCallback(
     (projectId: string, ticketId: string) => {
       selectProject(projectId);
       openTicketById(ticketId);
     },
-    [openTicketById, selectProject]
+    [openTicketById, selectProject],
   );
 
   return (
-    <Flex direction="column" h="100dvh" pt="env(safe-area-inset-top)">
+    <Flex direction='column' h='100dvh' pt='env(safe-area-inset-top)'>
       <HomePageHeader
         view={view}
         onViewChange={selectView}
@@ -108,13 +94,7 @@ export default function HomePage() {
       />
       {appSettings.budgetReached ? <BudgetBanner onStats={stats.show} /> : null}
 
-      <Box
-        as="main"
-        id="sisalto"
-        flex="1"
-        minH={0}
-        pb="env(safe-area-inset-bottom)"
-      >
+      <Box as='main' id='sisalto' flex='1' minH={0} pb='env(safe-area-inset-bottom)'>
         <HomePageMain
           view={view}
           projects={projects}
@@ -124,8 +104,7 @@ export default function HomePage() {
           onConnect={connect.show}
           onOpenTicket={openTicketFromProject}
           board={{
-            loading:
-              projects === null || (project !== null && tickets === null),
+            loading: projects === null || (project !== null && tickets === null),
             tickets: shown,
             onOpen: openTicketById,
             onAdd: newTicket.show,

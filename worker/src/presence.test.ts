@@ -7,7 +7,7 @@ test('ollamaModelNames reads, dedupes and sorts names', () => {
     ollamaModelNames({
       models: [{ name: 'qwen:b' }, { name: 'llama:a' }, { name: 'qwen:b' }, {}],
     }),
-    ['llama:a', 'qwen:b']
+    ['llama:a', 'qwen:b'],
   );
   assert.deepEqual(ollamaModelNames(null), []);
   assert.deepEqual(ollamaModelNames({ models: 'x' }), []);
@@ -15,16 +15,14 @@ test('ollamaModelNames reads, dedupes and sorts names', () => {
 
 test('runnerProblems: Ollama down or the model missing blocks claims', () => {
   const model = 'qwen4:latest';
-  assert.deepEqual(runnerProblems({ reachable: false, models: [], model }), [
-    'Ollama ei vastaa.',
-  ]);
+  assert.deepEqual(runnerProblems({ reachable: false, models: [], model }), ['Ollama ei vastaa.']);
   assert.equal(
     runnerProblems({
       reachable: true,
       models: ['nomic-embed-text:latest'],
       model,
     }).length,
-    1
+    1,
   );
   assert.deepEqual(
     runnerProblems({
@@ -32,6 +30,6 @@ test('runnerProblems: Ollama down or the model missing blocks claims', () => {
       models: ['qwen4:latest'],
       model: 'qwen4',
     }),
-    []
+    [],
   );
 });

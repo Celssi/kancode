@@ -25,21 +25,16 @@ export function jsonError(status: number, message: string): Response {
  */
 export function route<P extends Params = Params, B = undefined>(
   options: { auth?: boolean; body?: z.ZodType<B> },
-  handler: (ctx: RouteContext<P, B>) => Promise<unknown>
+  handler: (ctx: RouteContext<P, B>) => Promise<unknown>,
 ) {
-  return async (
-    request: Request,
-    ctx: { params: Promise<P> }
-  ): Promise<Response> => {
+  return async (request: Request, ctx: { params: Promise<P> }): Promise<Response> => {
     try {
       if (options.auth !== false && !(await allowedUser(request))) {
         return jsonError(401, 'Kirjaudu sisään.');
       }
       let body = undefined as B;
       if (options.body) {
-        const parsed = options.body.safeParse(
-          await request.json().catch(() => null)
-        );
+        const parsed = options.body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return jsonError(400, 'Virheellinen pyyntö.');
         body = parsed.data;
       }
@@ -50,10 +45,7 @@ export function route<P extends Params = Params, B = undefined>(
       if (error instanceof HttpError) {
         return jsonError(error.status, error.message);
       }
-      console.error(
-        `${request.method} ${new URL(request.url).pathname}`,
-        error
-      );
+      console.error(`${request.method} ${new URL(request.url).pathname}`, error);
       return jsonError(500, 'Palvelinvirhe. Yritä uudelleen.');
     }
   };

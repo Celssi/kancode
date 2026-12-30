@@ -18,26 +18,19 @@ const warm = createOllamaWarmer(startEnv);
 // Only a local dispatcher announces itself: it is what the toggle routes to.
 let settings: AppSettings | null = null;
 const announce =
-  deploymentRunnerExecutor(startEnv) === 'local'
-    ? createPresenceWriter(db, startEnv, () => settings)
-    : null;
+  deploymentRunnerExecutor(startEnv) === 'local' ? createPresenceWriter(db, startEnv, () => settings) : null;
 let lastProblems = '';
 
 const dispatch = coalesce(async () => {
   // Re-read .env.local each time so edits apply without a restart.
   const env = runnerDeploymentEnv(process.env);
-  await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch(error =>
-    console.error('Dispatch failed', error)
-  );
+  await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch((error) => console.error('Dispatch failed', error));
 });
 
 /** Keeps a Firestore listener alive: a failed one is re-subscribed later. */
-function keepListening(
-  label: string,
-  subscribe: (onError: (error: Error) => void) => void
-) {
+function keepListening(label: string, subscribe: (onError: (error: Error) => void) => void) {
   const start = () =>
-    subscribe(error => {
+    subscribe((error) => {
       console.error(`${label} listener failed: ${errorMessage(error)}`);
       setTimeout(start, LISTEN_RETRY_MS);
     });
@@ -45,26 +38,26 @@ function keepListening(
 }
 
 console.error(
-  `Kancode local dispatcher (executor=${startEnv.KANCODE_RUNNER_EXECUTOR ?? 'cloud_run'}, runner ${localRunnerId(startEnv)}, fallback poll ${FALLBACK_MS}ms)`
+  `Kancode local dispatcher (executor=${startEnv.KANCODE_RUNNER_EXECUTOR ?? 'cloud_run'}, runner ${localRunnerId(startEnv)}, fallback poll ${FALLBACK_MS}ms)`,
 );
 
 // Queued runs: a new run, or one moved here by the toggle, starts at once.
 // The listener costs a read per changed run instead of a poll every tick.
 // Finished runs dispatch the next one themselves (lifecycle.ts).
-keepListening('Queue', onError =>
+keepListening('Queue', (onError) =>
   db
     .collection('runs')
     .where('status', '==', 'queued')
-    .onSnapshot(() => void dispatch(), onError)
+    .onSnapshot(() => void dispatch(), onError),
 );
 
 // The model choice lives in settings; warm the model when it changes.
 // The warm-up does not block dispatching; a cold model loads meanwhile.
-keepListening('Settings', onError =>
-  db.doc(APP_SETTINGS_PATH).onSnapshot(snap => {
+keepListening('Settings', (onError) =>
+  db.doc(APP_SETTINGS_PATH).onSnapshot((snap) => {
     settings = (snap.data() as AppSettings | undefined) ?? null;
     void warm(settings);
-  }, onError)
+  }, onError),
 );
 
 // Fallback: stale runs and anything the listener missed.
@@ -77,11 +70,7 @@ setInterval(() => {
 async function heartbeat(present: NonNullable<typeof announce>) {
   const problems = (await present()).join(' ');
   if (problems === lastProblems) return;
-  console.error(
-    problems
-      ? `Kone ei ota ajoja: ${problems}`
-      : 'Kone on valmis ottamaan ajoja.'
-  );
+  console.error(problems ? `Kone ei ota ajoja: ${problems}` : 'Kone on valmis ottamaan ajoja.');
   lastProblems = problems;
   if (!problems) void dispatch();
 }

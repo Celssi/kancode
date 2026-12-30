@@ -9,15 +9,7 @@ export interface AlertProps extends Omit<ChakraAlert.RootProps, 'title'> {
   ref?: Ref<HTMLDivElement>;
 }
 
-export function Alert({
-  ref,
-  title,
-  children,
-  icon,
-  startElement,
-  endElement,
-  ...rest
-}: AlertProps) {
+export function Alert({ ref, title, children, icon, startElement, endElement, ...rest }: AlertProps) {
   return (
     <ChakraAlert.Root ref={ref} {...rest}>
       {startElement || <ChakraAlert.Indicator>{icon}</ChakraAlert.Indicator>}
@@ -27,7 +19,7 @@ export function Alert({
           <ChakraAlert.Description>{children}</ChakraAlert.Description>
         </ChakraAlert.Content>
       ) : (
-        <ChakraAlert.Title flex="1">{title}</ChakraAlert.Title>
+        <ChakraAlert.Title flex='1'>{title}</ChakraAlert.Title>
       )}
       {endElement}
     </ChakraAlert.Root>

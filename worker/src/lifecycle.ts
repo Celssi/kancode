@@ -9,13 +9,7 @@ import type { RepoSession } from './repo.ts';
 import type { AgentLimits } from './limits.ts';
 import type { Env } from '../../shared/llm.ts';
 import type { RunTotals } from './session.ts';
-import {
-  heartbeatIntervalMs,
-  OwnershipLost,
-  runAbort,
-  runOwnership,
-  terminateAction,
-} from './ownership.ts';
+import { heartbeatIntervalMs, OwnershipLost, runAbort, runOwnership, terminateAction } from './ownership.ts';
 
 const DEFAULT_WIP_CHECKPOINT_MS = 10 * 60 * 1000;
 /** Locally the checkout is kept, so a crash loses less; push less often. */
@@ -25,9 +19,7 @@ const LOCAL_WIP_CHECKPOINT_MS = 20 * 60 * 1000;
 export function wipCheckpointMs(env: Env): number {
   const raw = env.KANCODE_WIP_CHECKPOINT_MS?.trim();
   if (raw) return Math.max(60_000, Number.parseInt(raw, 10) || 0);
-  return env.KANCODE_RUNNER_EXECUTOR === 'local'
-    ? LOCAL_WIP_CHECKPOINT_MS
-    : DEFAULT_WIP_CHECKPOINT_MS;
+  return env.KANCODE_RUNNER_EXECUTOR === 'local' ? LOCAL_WIP_CHECKPOINT_MS : DEFAULT_WIP_CHECKPOINT_MS;
 }
 
 /** Snapshot of the in-flight agent query (stream), not yet added to totals. */
@@ -79,19 +71,16 @@ export function createContext(run: Run): RunContext {
  */
 export function writeOwned(
   ctx: RunContext,
-  patch: { run?: Record<string, unknown>; ticket?: Record<string, unknown> }
+  patch: { run?: Record<string, unknown>; ticket?: Record<string, unknown> },
 ): Promise<{ run: boolean; ticket: boolean }> {
-  return db.runTransaction(async tx => {
-    const [runSnap, ticketSnap] = await Promise.all([
-      tx.get(ctx.runRef),
-      tx.get(ctx.ticketRef),
-    ]);
+  return db.runTransaction(async (tx) => {
+    const [runSnap, ticketSnap] = await Promise.all([tx.get(ctx.runRef), tx.get(ctx.ticketRef)]);
     const owns = runOwnership(
       {
         runStatus: runSnap.get('status'),
         ticketCurrentRunId: ticketSnap.get('currentRunId'),
       },
-      RUN_ID
+      RUN_ID,
     );
     if (owns.run && patch.run) tx.update(ctx.runRef, patch.run);
     if (owns.ticket && patch.ticket) {
@@ -110,10 +99,7 @@ export function abandonRun(ctx: RunContext) {
   ctx.lost = true;
   console.error(`Run ${RUN_ID} is no longer ours; stopping.`);
   runAbort.abort();
-  ctx.log.add(
-    'error',
-    'Ajo peruttiin tai merkittiin pysähtyneeksi; lopetetaan.'
-  );
+  ctx.log.add('error', 'Ajo peruttiin tai merkittiin pysähtyneeksi; lopetetaan.');
   void ctx.log.flush().finally(() => process.exit(1));
 }
 
@@ -130,11 +116,7 @@ export async function confirmRunning(ctx: RunContext) {
  * Updates the run's own ticket while the run owns it, then comments and
  * notifies like `transitionTicket`. Throws `OwnershipLost` otherwise.
  */
-export async function transitionOwnTicket(
-  ctx: RunContext,
-  patch: Partial<Omit<Ticket, 'id'>>,
-  comment?: string
-) {
+export async function transitionOwnTicket(ctx: RunContext, patch: Partial<Omit<Ticket, 'id'>>, comment?: string) {
   const owns = await writeOwned(ctx, { ticket: patch });
   if (!owns.ticket) {
     ctx.lost = true;
@@ -163,7 +145,7 @@ export function syncRunProgress(ctx: RunContext) {
       heartbeatAt: now,
       metricsUpdatedAt: now,
     })
-    .catch(error => console.error('Run progress sync failed', error));
+    .catch((error) => console.error('Run progress sync failed', error));
 }
 
 /**
@@ -181,15 +163,9 @@ async function heartbeat(ctx: RunContext) {
 }
 
 /** Push current metrics to Firestore on a fixed interval while a run is active. */
-export function startLiveProgressSync(
-  ctx: RunContext,
-  env: NodeJS.ProcessEnv = process.env
-): () => void {
+export function startLiveProgressSync(ctx: RunContext, env: NodeJS.ProcessEnv = process.env): () => void {
   const intervalMs = heartbeatIntervalMs(env);
-  const beat = () =>
-    void heartbeat(ctx).catch(error =>
-      console.error('Run heartbeat failed', error)
-    );
+  const beat = () => void heartbeat(ctx).catch((error) => console.error('Run heartbeat failed', error));
   beat();
   const id = setInterval(beat, intervalMs);
   return () => clearInterval(id);
@@ -199,10 +175,7 @@ export function startLiveProgressSync(
  * Periodically commits and pushes the working tree so a crash or flake does
  * not lose uncommitted agent edits (agent normally commits only at the end).
  */
-export function startWipCheckpoint(
-  ctx: RunContext,
-  env: Env = process.env as Env
-): () => void {
+export function startWipCheckpoint(ctx: RunContext, env: Env = process.env): () => void {
   const intervalMs = wipCheckpointMs(env);
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) return () => {};
   const id = setInterval(() => {
@@ -227,10 +200,7 @@ function finalPatch(ctx: RunContext, patch: Partial<Run>) {
  * Writes the run's final state with its cost and turns, only while the run
  * is still ours. Returns false (and marks the run lost) otherwise.
  */
-export async function finishRun(
-  ctx: RunContext,
-  patch: Partial<Run>
-): Promise<boolean> {
+export async function finishRun(ctx: RunContext, patch: Partial<Run>): Promise<boolean> {
   await ctx.log.flush();
   ctx.finishing = true;
   const owns = await writeOwned(ctx, { run: finalPatch(ctx, patch) });
@@ -251,7 +221,7 @@ export async function failRun(
     why: string;
     comment: string;
     statusFirst?: boolean;
-  }
+  },
 ) {
   if (ctx.lost || ctx.finishing) return;
   ctx.finishing = true;
@@ -288,17 +258,15 @@ export async function failRun(
 export async function releaseTicket(ctx: RunContext) {
   if (!ctx.lost) {
     await db
-      .runTransaction(async tx => {
+      .runTransaction(async (tx) => {
         const snap = await tx.get(ctx.ticketRef);
         if (snap.get('currentRunId') !== RUN_ID) return;
         tx.update(ctx.ticketRef, { currentRunId: null });
       })
-      .catch(error => console.error('Releasing the ticket failed', error));
+      .catch((error) => console.error('Releasing the ticket failed', error));
   }
   const env = runnerDeploymentEnv(process.env);
-  await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch(error =>
-    console.error('Dispatch failed', error)
-  );
+  await dispatchQueuedRuns(db, createRunnerStarter(env), env).catch((error) => console.error('Dispatch failed', error));
 }
 
 /**
@@ -320,8 +288,7 @@ export function failOnTerminate(ctx: RunContext) {
           await failRun(ctx, {
             error: 'Ajo keskeytyi.',
             why: 'ajo keskeytyi',
-            comment:
-              'Ajo keskeytyi. Keskeneräinen työ on tallennettu haaraan, jos muutoksia ehti syntyä.',
+            comment: 'Ajo keskeytyi. Keskeneräinen työ on tallennettu haaraan, jos muutoksia ehti syntyä.',
             statusFirst: true,
           });
           await releaseTicket(ctx);

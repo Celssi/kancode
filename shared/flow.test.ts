@@ -24,31 +24,18 @@ test('green CI merges under the auto policy', () => {
 });
 
 test('green CI waits for a person under the manual policy', () => {
-  assert.equal(
-    decideCiAction({ ...base, mergePolicy: 'manual' }),
-    'ready_for_manual_merge'
-  );
+  assert.equal(decideCiAction({ ...base, mergePolicy: 'manual' }), 'ready_for_manual_merge');
 });
 
 test('blocking review findings hold the merge', () => {
-  assert.equal(
-    decideCiAction({ ...base, reviewBlocking: true }),
-    'hold_for_review'
-  );
+  assert.equal(decideCiAction({ ...base, reviewBlocking: true }), 'hold_for_review');
 });
 
 test('a fix_ci test-gate hold stops auto-merge and records the files', () => {
-  assert.equal(
-    decideCiAction({ ...base, testGateHold: true }),
-    'hold_for_review'
-  );
+  assert.equal(decideCiAction({ ...base, testGateHold: true }), 'hold_for_review');
   assert.equal(decideCiAction({ ...base, testGateHold: false }), 'merge');
-  assert.equal(
-    decideCiAction({ ...base, state: 'failure', testGateHold: true }),
-    'fix'
-  );
-  const reason =
-    'Automaattinen merge on pysäytetty.\n\nMuokatut tai poistetut testitiedostot:\n- `src/a.test.ts`';
+  assert.equal(decideCiAction({ ...base, state: 'failure', testGateHold: true }), 'fix');
+  const reason = 'Automaattinen merge on pysäytetty.\n\nMuokatut tai poistetut testitiedostot:\n- `src/a.test.ts`';
   const comment = ciActionComment('hold_for_review', {
     review: null,
     testGateHold: {
@@ -67,10 +54,7 @@ test('pending CI waits', () => {
 
 test('red CI is fixed until the attempts run out', () => {
   assert.equal(decideCiAction({ ...base, state: 'failure' }), 'fix');
-  assert.equal(
-    decideCiAction({ ...base, state: 'failure', attempts: MAX_ATTEMPTS }),
-    'give_up'
-  );
+  assert.equal(decideCiAction({ ...base, state: 'failure', attempts: MAX_ATTEMPTS }), 'give_up');
 });
 
 test('nextAttempts: a restart starts over, review fixes do not count', () => {
@@ -80,28 +64,16 @@ test('nextAttempts: a restart starts over, review fixes do not count', () => {
 });
 
 test('a conflict is fixed before CI is looked at, within the attempts', () => {
-  assert.equal(
-    decideCiAction({ ...base, state: 'pending', conflict: true }),
-    'resolve_conflicts'
-  );
-  assert.equal(
-    decideCiAction({ ...base, conflict: true, attempts: MAX_ATTEMPTS }),
-    'give_up'
-  );
+  assert.equal(decideCiAction({ ...base, state: 'pending', conflict: true }), 'resolve_conflicts');
+  assert.equal(decideCiAction({ ...base, conflict: true, attempts: MAX_ATTEMPTS }), 'give_up');
   assert.equal(decideCiAction({ ...base, conflict: false }), 'merge');
 });
 
 test("hasConflicts reads both of GitHub's signals", () => {
   assert.equal(hasConflicts({ mergeable: false }), true);
-  assert.equal(
-    hasConflicts({ mergeable: null, mergeable_state: 'dirty' }),
-    true
-  );
+  assert.equal(hasConflicts({ mergeable: null, mergeable_state: 'dirty' }), true);
   assert.equal(hasConflicts({ mergeable: null }), false);
-  assert.equal(
-    hasConflicts({ mergeable: true, mergeable_state: 'clean' }),
-    false
-  );
+  assert.equal(hasConflicts({ mergeable: true, mergeable_state: 'clean' }), false);
 });
 
 test("approvedContext carries the plan and the owner's note", () => {
@@ -112,28 +84,16 @@ test("approvedContext carries the plan and the owner's note", () => {
   } as const;
   assert.equal(
     approvedContext(risk, '  Älä koske webhookiin. '),
-    'Risk level high: Koskee maksuja.\n\nPlan:\n- vaihe 1\n\nNote from the owner:\nÄlä koske webhookiin.'
+    'Risk level high: Koskee maksuja.\n\nPlan:\n- vaihe 1\n\nNote from the owner:\nÄlä koske webhookiin.',
   );
-  assert.equal(
-    approvedContext(risk, ''),
-    'Risk level high: Koskee maksuja.\n\nPlan:\n- vaihe 1'
-  );
+  assert.equal(approvedContext(risk, ''), 'Risk level high: Koskee maksuja.\n\nPlan:\n- vaihe 1');
 });
 
 test('a CI claim is rolled back only while it still stands', () => {
-  assert.equal(
-    ciClaimRollback({ status: 'review', ciState: 'failure' }, 'failure'),
-    true
-  );
+  assert.equal(ciClaimRollback({ status: 'review', ciState: 'failure' }, 'failure'), true);
   // A merge moved the ticket on, or a newer result replaced the claim.
-  assert.equal(
-    ciClaimRollback({ status: 'done', ciState: 'success' }, 'success'),
-    false
-  );
-  assert.equal(
-    ciClaimRollback({ status: 'review', ciState: 'pending' }, 'failure'),
-    false
-  );
+  assert.equal(ciClaimRollback({ status: 'done', ciState: 'success' }, 'success'), false);
+  assert.equal(ciClaimRollback({ status: 'review', ciState: 'pending' }, 'failure'), false);
 });
 
 test('a merged PR moves its ticket to done once', () => {
@@ -153,23 +113,15 @@ test('a PR closed unmerged returns a review ticket to the backlog', () => {
 });
 
 test('a closed PR clears a pending CI state', () => {
-  assert.deepEqual(
-    closedPullTransition(true, { status: 'todo', ciState: 'pending' }, 7),
-    {
-      patch: { ciState: 'none', status: 'done' },
-      comment: 'PR #7 mergetty GitHubissa.',
-    }
-  );
-  assert.deepEqual(
-    closedPullTransition(true, { status: 'done', ciState: 'pending' }, 7),
-    { patch: { ciState: 'none' } }
-  );
-  assert.deepEqual(
-    closedPullTransition(false, { status: 'backlog', ciState: 'pending' }, 7),
-    { patch: { ciState: 'none' } }
-  );
-  assert.equal(
-    closedPullTransition(true, { status: 'done', ciState: 'success' }, 7),
-    null
-  );
+  assert.deepEqual(closedPullTransition(true, { status: 'todo', ciState: 'pending' }, 7), {
+    patch: { ciState: 'none', status: 'done' },
+    comment: 'PR #7 mergetty GitHubissa.',
+  });
+  assert.deepEqual(closedPullTransition(true, { status: 'done', ciState: 'pending' }, 7), {
+    patch: { ciState: 'none' },
+  });
+  assert.deepEqual(closedPullTransition(false, { status: 'backlog', ciState: 'pending' }, 7), {
+    patch: { ciState: 'none' },
+  });
+  assert.equal(closedPullTransition(true, { status: 'done', ciState: 'success' }, 7), null);
 });

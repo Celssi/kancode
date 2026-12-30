@@ -17,7 +17,7 @@ import type { AgentLimits } from './limits.ts';
 export async function tryRequeueAfterOllamaFlake(
   ctx: RunContext,
   message: string,
-  limits: AgentLimits
+  limits: AgentLimits,
 ): Promise<boolean> {
   if (limits.llm.provider !== 'ollama' || !isRetryableOllamaError(message)) {
     return false;
@@ -69,7 +69,7 @@ export async function tryRequeueAfterOllamaFlake(
           'implement',
           continuationEnqueueOptions(ticket, context, {
             priorRunRiskApproved: ctx.run.riskApproved,
-          })
+          }),
         );
 
   if (!runId) {
@@ -78,21 +78,18 @@ export async function tryRequeueAfterOllamaFlake(
       db,
       ticket.id,
       { status: 'failed' },
-      `Ollama katkaisi ajon, eikä uutta yritystä voitu lisätä jonoon:\n\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``
+      `Ollama katkaisi ajon, eikä uutta yritystä voitu lisätä jonoon:\n\n\`\`\`\n${message.slice(0, 1500)}\n\`\`\``,
     );
     return true;
   }
 
-  ctx.log.add(
-    'status',
-    `Automaattinen uudelleenyritys ${autoRetries + 1}/${maxRequeue} (ajo ${runId}).`
-  );
+  ctx.log.add('status', `Automaattinen uudelleenyritys ${autoRetries + 1}/${maxRequeue} (ajo ${runId}).`);
 
   await transitionTicket(
     db,
     ticket.id,
     { status: 'todo' },
-    `Ollama katkaisi ajon; uusi yritys jonossa (${autoRetries + 1}/${maxRequeue}).`
+    `Ollama katkaisi ajon; uusi yritys jonossa (${autoRetries + 1}/${maxRequeue}).`,
   );
 
   await dispatchQueuedRuns(db, createRunnerStarter(env), env);

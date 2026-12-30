@@ -57,16 +57,8 @@ export function authorizationServerMetadata(origin: string) {
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: [
-      'none',
-      'client_secret_post',
-      'client_secret_basic',
-    ],
-    revocation_endpoint_auth_methods_supported: [
-      'none',
-      'client_secret_post',
-      'client_secret_basic',
-    ],
+    token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
+    revocation_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
   };
 }
 
@@ -95,9 +87,7 @@ export function validRedirectUri(uri: string): boolean {
   }
   // Private-use schemes (RFC 8252) contain a dot or are app names; never
   // allow schemes that run code in the browser.
-  return !['javascript:', 'data:', 'file:', 'vbscript:', 'blob:'].includes(
-    url.protocol
-  );
+  return !['javascript:', 'data:', 'file:', 'vbscript:', 'blob:'].includes(url.protocol);
 }
 
 /** RFC 7591 registration request (the fields Kancode uses). */
@@ -105,9 +95,7 @@ export const ClientRegistration = z.object({
   redirect_uris: z.array(z.string().max(2000)).min(1).max(10),
   client_name: z.string().max(200).optional(),
   client_uri: z.string().max(2000).optional(),
-  token_endpoint_auth_method: z
-    .enum(['none', 'client_secret_post', 'client_secret_basic'])
-    .optional(),
+  token_endpoint_auth_method: z.enum(['none', 'client_secret_post', 'client_secret_basic']).optional(),
   grant_types: z.array(z.string()).optional(),
   response_types: z.array(z.string()).optional(),
   scope: z.string().optional(),
@@ -159,10 +147,7 @@ export type AuthorizeRequest = z.infer<typeof AuthorizeRequest>;
  * The URL the browser returns to: the client's redirect URI with either
  * the code or an error, plus the client's state and our issuer. Pure.
  */
-export function redirectWith(
-  redirectUri: string,
-  params: Record<string, string | undefined>
-): string {
+export function redirectWith(redirectUri: string, params: Record<string, string | undefined>): string {
   const url = new URL(redirectUri);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) url.searchParams.set(key, value);
@@ -173,7 +158,7 @@ export function redirectWith(
 /** Client credentials from a token request: body or Basic header. Pure. */
 export function clientCredentials(
   form: URLSearchParams,
-  authorization: string | null
+  authorization: string | null,
 ): { clientId: string | null; secret: string | null } {
   const basic = /^Basic\s+(.+)$/i.exec(authorization ?? '');
   if (basic?.[1]) {
@@ -195,7 +180,7 @@ export function clientCredentials(
 /** Whether the client authenticated as it registered. Pure. */
 export function clientAuthenticated(
   client: Pick<OAuthClient, 'authMethod' | 'secretHash'>,
-  secret: string | null
+  secret: string | null,
 ): boolean {
   if (client.authMethod === 'none') return true;
   return secret !== null && secretMatches(secret, client.secretHash);
@@ -213,14 +198,10 @@ export function tokenResponse(access: string, refresh: string) {
 }
 
 /** An OAuth error response (RFC 6749 §5.2). */
-export function oauthError(
-  status: number,
-  error: string,
-  description?: string
-): Response {
+export function oauthError(status: number, error: string, description?: string): Response {
   return Response.json(
     { error, ...(description ? { error_description: description } : {}) },
-    { status, headers: { ...CORS, 'Cache-Control': 'no-store' } }
+    { status, headers: { ...CORS, 'Cache-Control': 'no-store' } },
   );
 }
 
@@ -231,8 +212,7 @@ export function oauthError(
 export const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers':
-    'Authorization, Content-Type, mcp-protocol-version',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, mcp-protocol-version',
 };
 
 export function preflight(): Response {

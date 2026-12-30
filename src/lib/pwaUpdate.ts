@@ -54,7 +54,7 @@ function bind(registration: ServiceWorkerRegistration) {
 function unregisterWorkers() {
   void navigator.serviceWorker
     .getRegistrations()
-    .then(list => Promise.all(list.map(item => item.unregister())))
+    .then((list) => Promise.all(list.map((item) => item.unregister())))
     .catch(() => undefined);
 }
 
@@ -88,7 +88,7 @@ export function startPwaUpdates(options: { registerWorker?: boolean } = {}) {
 
   if (hadController) {
     navigator.serviceWorker.addEventListener('controllerchange', reload);
-    navigator.serviceWorker.addEventListener('message', event => {
+    navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'RELOAD') reload();
     });
   }

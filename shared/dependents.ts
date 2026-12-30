@@ -19,34 +19,22 @@ export async function queueUnblocked(db: Firestore, doneId: string) {
     .where('projectId', '==', done.get('projectId'))
     .where('blockedBy', 'array-contains', doneId)
     .get();
-  const waiting = dependents.docs
-    .map(doc => docOf<Ticket>(doc))
-    .filter(isWaiting);
+  const waiting = dependents.docs.map((doc) => docOf<Ticket>(doc)).filter(isWaiting);
   await Promise.all(
-    waiting.map(async ticket => {
+    waiting.map(async (ticket) => {
       const blockers = await ticketsById(db, ticket.blockedBy ?? []);
       if (pendingBlockers(ticket, blockers).length > 0) return;
-      const projectSnap = await db
-        .collection('projects')
-        .doc(ticket.projectId)
-        .get();
+      const projectSnap = await db.collection('projects').doc(ticket.projectId).get();
       const project = projectSnap.exists ? docOf<Project>(projectSnap) : null;
-      const splitExtras = project
-        ? await enqueueOptionsForSplitPart(db, ticket, project)
-        : {};
+      const splitExtras = project ? await enqueueOptionsForSplitPart(db, ticket, project) : {};
       const runId = await enqueueRun(db, ticket.id, 'implement', {
         restart: false,
         countsAttempt: true,
         ...splitExtras,
       });
       if (runId) {
-        await addComment(
-          db,
-          ticket.id,
-          'system',
-          'Riippuvuudet ovat valmiita – agentti aloittaa.'
-        );
+        await addComment(db, ticket.id, 'system', 'Riippuvuudet ovat valmiita – agentti aloittaa.');
       }
-    })
+    }),
   );
 }

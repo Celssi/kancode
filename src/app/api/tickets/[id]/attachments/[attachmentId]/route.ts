@@ -1,21 +1,17 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import type { TicketAttachment } from '@shared/types';
 import { adminDb } from '@/lib/server/admin';
-import {
-  deleteAttachmentFile,
-  readAttachmentBytes,
-} from '@/lib/server/attachments';
+import { deleteAttachmentFile, readAttachmentBytes } from '@/lib/server/attachments';
 import { route } from '@/lib/server/route';
 
 type Params = { id: string; attachmentId: string };
 
 async function find(id: string, attachmentId: string) {
   const ref = adminDb().collection('tickets').doc(id);
-  const attachments = ((await ref.get()).get('attachments') ??
-    []) as TicketAttachment[];
+  const attachments = ((await ref.get()).get('attachments') ?? []) as TicketAttachment[];
   return {
     ref,
-    attachment: attachments.find(a => a.id === attachmentId) ?? null,
+    attachment: attachments.find((a) => a.id === attachmentId) ?? null,
   };
 }
 

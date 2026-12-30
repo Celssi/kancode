@@ -25,9 +25,7 @@ export function TicketDrawerBody({
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState(() =>
-    ticket.status === 'needs_input' ? 'comments' : 'details'
-  );
+  const [tab, setTab] = useState(() => (ticket.status === 'needs_input' ? 'comments' : 'details'));
   const run = useRun(ticket.currentRunId);
 
   return (
@@ -35,12 +33,11 @@ export function TicketDrawerBody({
       <Drawer.Header pr={12}>
         <Stack gap={2}>
           <TicketMeta ticket={ticket} queued={isQueued(ticket)} />
-          <Drawer.Title fontSize="lg" lineHeight="1.35">
+          <Drawer.Title fontSize='lg' lineHeight='1.35'>
             {ticket.title}
           </Drawer.Title>
-          <Text fontSize="xs" color="fg.muted">
-            Luotu {timeAgo(ticket.createdAt)} · päivitetty{' '}
-            {timeAgo(ticket.updatedAt)}
+          <Text fontSize='xs' color='fg.muted'>
+            Luotu {timeAgo(ticket.createdAt)} · päivitetty {timeAgo(ticket.updatedAt)}
           </Text>
         </Stack>
       </Drawer.Header>
@@ -52,11 +49,7 @@ export function TicketDrawerBody({
           onEdit={() => setEditing(true)}
           onClose={onClose}
         />
-        <TicketActiveRunBanner
-          ticket={ticket}
-          run={run}
-          onOpenLog={() => setTab('runs')}
-        />
+        <TicketActiveRunBanner ticket={ticket} run={run} onOpenLog={() => setTab('runs')} />
         <TicketProgress ticket={ticket} activeRun={run} />
         <TicketTabs
           ticket={ticket}

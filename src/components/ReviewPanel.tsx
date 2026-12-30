@@ -32,43 +32,37 @@ export function ReviewPanel({
   const ok = !review.blocking;
   return (
     <Box
-      borderWidth="1px"
+      borderWidth='1px'
       borderColor={ok ? 'green.muted' : 'orange.muted'}
       bg={ok ? 'green.subtle' : 'orange.subtle'}
-      borderRadius="xl"
+      borderRadius='xl'
       p={3}
       mb={5}
     >
-      <HStack justify="space-between" mb={1.5} gap={2}>
-        <HStack
-          gap={2}
-          color={ok ? 'green.fg' : 'orange.fg'}
-          fontWeight="semibold"
-          fontSize="sm"
-        >
+      <HStack justify='space-between' mb={1.5} gap={2}>
+        <HStack gap={2} color={ok ? 'green.fg' : 'orange.fg'} fontWeight='semibold' fontSize='sm'>
           {ok ? <LuShieldCheck /> : <LuShieldAlert />}
           {ok ? 'Katselmointi hyväksyi' : 'Katselmointi: muutoksia tarvitaan'}
         </HStack>
-        <Text fontSize="xs" color="fg.muted">
+        <Text fontSize='xs' color='fg.muted'>
           {review.rounds > 1 ? `${review.rounds} kierrosta · ` : ''}
           {timeAgo(review.createdAt)}
         </Text>
       </HStack>
-      <Text fontSize="sm" color="fg.muted">
+      <Text fontSize='sm' color='fg.muted'>
         {review.summary}
       </Text>
       {!ok ? (
         <Stack gap={2} mt={1.5}>
-          <Text fontSize="xs" color="orange.fg">
-            Automaattinen merge on estetty. Tarkista PR ja mergeä käsin tai aja
-            agentti uudelleen.
+          <Text fontSize='xs' color='orange.fg'>
+            Automaattinen merge on estetty. Tarkista PR ja mergeä käsin tai aja agentti uudelleen.
           </Text>
           {!activeRun ? (
             <Button
-              size="xs"
-              variant="outline"
-              colorPalette="orange"
-              alignSelf="flex-start"
+              size='xs'
+              variant='outline'
+              colorPalette='orange'
+              alignSelf='flex-start'
               onClick={async () => {
                 try {
                   await api(`/api/tickets/${ticketId}/address-review`, {});
@@ -87,29 +81,21 @@ export function ReviewPanel({
       ) : null}
       {review.findings.length > 0 ? (
         <Stack gap={2} mt={3}>
-          {review.findings.map(finding => (
+          {review.findings.map((finding) => (
             <Box
               key={`${finding.severity}:${finding.file}:${finding.line}:${finding.issue}`}
-              bg="bg.panel"
-              borderRadius="lg"
+              bg='bg.panel'
+              borderRadius='lg'
               px={3}
               py={2}
-              fontSize="sm"
+              fontSize='sm'
             >
-              <HStack gap={2} mb={0.5} flexWrap="wrap">
-                <Badge
-                  size="sm"
-                  colorPalette={SEVERITY[finding.severity].color}
-                >
+              <HStack gap={2} mb={0.5} flexWrap='wrap'>
+                <Badge size='sm' colorPalette={SEVERITY[finding.severity].color}>
                   {SEVERITY[finding.severity].label}
                 </Badge>
                 {finding.file ? (
-                  <Text
-                    fontFamily="mono"
-                    fontSize="xs"
-                    color="fg.muted"
-                    truncate
-                  >
+                  <Text fontFamily='mono' fontSize='xs' color='fg.muted' truncate>
                     {finding.file}
                     {finding.line ? `:${finding.line}` : ''}
                   </Text>
@@ -117,7 +103,7 @@ export function ReviewPanel({
               </HStack>
               <Text>{finding.issue}</Text>
               {finding.suggestion ? (
-                <Text color="fg.muted" fontSize="xs" mt={0.5}>
+                <Text color='fg.muted' fontSize='xs' mt={0.5}>
                   ↳ {finding.suggestion}
                 </Text>
               ) : null}

@@ -27,10 +27,9 @@ export function useHomeView() {
 /** The chosen project (remembered in localStorage), or the first one. */
 export function useSelectedProject(projects: Project[] | null) {
   const [chosenId, setChosenId] = useState<string | null>(() =>
-    typeof window === 'undefined' ? null : localStorage.getItem(PROJECT_KEY)
+    typeof window === 'undefined' ? null : localStorage.getItem(PROJECT_KEY),
   );
-  const project =
-    projects?.find(p => p.id === chosenId) ?? projects?.[0] ?? null;
+  const project = projects?.find((p) => p.id === chosenId) ?? projects?.[0] ?? null;
   const selectProject = useCallback((id: string) => {
     setChosenId(id);
     localStorage.setItem(PROJECT_KEY, id);
@@ -56,7 +55,7 @@ export function useTicketInUrl(selectProject: (id: string) => void) {
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('ticket');
     if (!id) return;
-    void getDoc(doc(db, 'tickets', id)).then(snap => {
+    void getDoc(doc(db, 'tickets', id)).then((snap) => {
       if (!snap.exists()) return;
       selectProject(snap.get('projectId') as string);
       setOpenTicketId(id);
@@ -72,11 +71,8 @@ export function useTicketInUrl(selectProject: (id: string) => void) {
  */
 export function useDialog() {
   const [state, setState] = useState({ open: false, key: 0 });
-  const show = useCallback(
-    () => setState(s => ({ open: true, key: s.key + 1 })),
-    []
-  );
-  const hide = useCallback(() => setState(s => ({ ...s, open: false })), []);
+  const show = useCallback(() => setState((s) => ({ open: true, key: s.key + 1 })), []);
+  const hide = useCallback(() => setState((s) => ({ ...s, open: false })), []);
   return { ...state, show, hide };
 }
 
@@ -91,11 +87,8 @@ export function useNewTicket() {
     status: NewTicketTarget | null;
     key: number;
   }>({ status: null, key: 0 });
-  const show = useCallback(
-    (status: NewTicketTarget) => setState(s => ({ status, key: s.key + 1 })),
-    []
-  );
-  const hide = useCallback(() => setState(s => ({ ...s, status: null })), []);
+  const show = useCallback((status: NewTicketTarget) => setState((s) => ({ status, key: s.key + 1 })), []);
+  const hide = useCallback(() => setState((s) => ({ ...s, status: null })), []);
   return { ...state, show, hide };
 }
 
@@ -103,10 +96,7 @@ export function useNewTicket() {
 export function useBoardFilter(tickets: Ticket[] | null) {
   const [filter, setFilter] = useState(NO_FILTER);
   const [searchOpen, setSearchOpen] = useState(false);
-  const shown = useMemo(
-    () => filterTickets(tickets ?? [], filter),
-    [tickets, filter]
-  );
-  const toggleSearch = useCallback(() => setSearchOpen(open => !open), []);
+  const shown = useMemo(() => filterTickets(tickets ?? [], filter), [tickets, filter]);
+  const toggleSearch = useCallback(() => setSearchOpen((open) => !open), []);
   return { filter, setFilter, searchOpen, toggleSearch, shown };
 }

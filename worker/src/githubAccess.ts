@@ -1,10 +1,5 @@
 import { tokenOctokit } from '../../shared/github.ts';
-import {
-  RUNNER_SECRET_ENV,
-  tokenFresh,
-  type RunnerTokens,
-  type TokenGrant,
-} from '../../shared/runnerAuth.ts';
+import { RUNNER_SECRET_ENV, tokenFresh, type RunnerTokens, type TokenGrant } from '../../shared/runnerAuth.ts';
 import { APP_URL, RUN_ID } from './config.ts';
 
 /**
@@ -23,9 +18,7 @@ let pending: Promise<RunnerTokens> | null = null;
 
 async function callRunnerApi(path: string): Promise<Response> {
   if (!SECRET) {
-    throw new Error(
-      `${RUNNER_SECRET_ENV} puuttuu: ajo pitää käynnistää dispatcherin kautta.`
-    );
+    throw new Error(`${RUNNER_SECRET_ENV} puuttuu: ajo pitää käynnistää dispatcherin kautta.`);
   }
   const response = await fetch(`${APP_URL}/api/runner/${path}`, {
     method: 'POST',
@@ -38,9 +31,7 @@ async function callRunnerApi(path: string): Promise<Response> {
   });
   if (!response.ok) {
     const text = await response.text().catch(() => '');
-    throw new Error(
-      `Kancoden ${path}-kutsu epäonnistui (${response.status}): ${text.slice(0, 300)}`
-    );
+    throw new Error(`Kancoden ${path}-kutsu epäonnistui (${response.status}): ${text.slice(0, 300)}`);
   }
   return response;
 }
@@ -71,12 +62,8 @@ export async function repoOctokit() {
 }
 
 /** A read-only token for a reference repo, or null if the run may not read it. */
-export async function referenceToken(
-  repoFullName: string
-): Promise<string | null> {
-  const grant: TokenGrant | undefined = (await tokens()).references[
-    repoFullName.toLowerCase()
-  ];
+export async function referenceToken(repoFullName: string): Promise<string | null> {
+  const grant: TokenGrant | undefined = (await tokens()).references[repoFullName.toLowerCase()];
   return grant?.token ?? null;
 }
 

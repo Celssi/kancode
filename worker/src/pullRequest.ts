@@ -1,16 +1,8 @@
 import { errorMessage } from '../../shared/errors.ts';
 import { splitRepo } from '../../shared/github.ts';
-import {
-  appendTestGateNote,
-  preserveTestGateNote,
-} from '../../shared/testGate.ts';
+import { appendTestGateNote, preserveTestGateNote } from '../../shared/testGate.ts';
 import { repoOctokit } from './githubAccess.ts';
-import {
-  isPullFollowUp,
-  type Project,
-  type Run,
-  type Ticket,
-} from '../../shared/types.ts';
+import { isPullFollowUp, type Project, type Run, type Ticket } from '../../shared/types.ts';
 import { APP_URL } from './config.ts';
 import type { EventLog } from './events.ts';
 
@@ -26,12 +18,12 @@ async function openPull(
   owner: string,
   repo: string,
   branch: string,
-  known: number | null
+  known: number | null,
 ): Promise<PullRef | null> {
   if (known) {
     const got = await octokit.pulls
       .get({ owner, repo, pull_number: known })
-      .then(response => response.data)
+      .then((response) => response.data)
       // The stored PR may have been deleted; fall back to the branch search.
       .catch(() => null);
     if (got?.state === 'open') {
@@ -45,19 +37,19 @@ async function openPull(
     state: 'open',
     per_page: 20,
   });
-  const found = data.find(pr => pr.head.ref === branch);
+  const found = data.find((pr) => pr.head.ref === branch);
   if (found) return { number: found.number, html_url: found.html_url };
   // Branch names contain a slash, which the head filter sometimes drops.
   const searched = await octokit.search
     .issuesAndPullRequests({
       q: `repo:${owner}/${repo} is:pr is:open head:"${branch}"`,
     })
-    .then(response => response.data.items)
-    .catch(error => {
+    .then((response) => response.data.items)
+    .catch((error) => {
       console.warn('PR search failed', error);
       return [];
     });
-  const hit = searched.find(item => item.pull_request);
+  const hit = searched.find((item) => item.pull_request);
   return hit ? { number: hit.number, html_url: hit.html_url } : null;
 }
 
@@ -126,11 +118,11 @@ export async function noteTestGateOnPull(
   project: Project,
   pullNumber: number,
   note: string,
-  log: EventLog
+  log: EventLog,
 ): Promise<void> {
   const { owner, repo } = splitRepo(project.repoFullName);
   await repoOctokit()
-    .then(async octokit => {
+    .then(async (octokit) => {
       const { data } = await octokit.pulls.get({
         owner,
         repo,
@@ -143,12 +135,7 @@ export async function noteTestGateOnPull(
         body: appendTestGateNote(data.body ?? '', note),
       });
     })
-    .catch(error =>
-      log.add(
-        'error',
-        `Testiportin merkintä PR:ään epäonnistui: ${errorMessage(error)}`
-      )
-    );
+    .catch((error) => log.add('error', `Testiportin merkintä PR:ään epäonnistui: ${errorMessage(error)}`));
 }
 
 /** Answers on the PR's conversation. Failure is logged, not thrown. */
@@ -156,24 +143,19 @@ export async function postPullComment(
   project: Project,
   pullNumber: number,
   body: string,
-  log: EventLog
+  log: EventLog,
 ): Promise<void> {
   const { owner, repo } = splitRepo(project.repoFullName);
   await repoOctokit()
-    .then(octokit =>
+    .then((octokit) =>
       octokit.issues.createComment({
         owner,
         repo,
         issue_number: pullNumber,
         body,
-      })
+      }),
     )
-    .catch(error =>
-      log.add(
-        'error',
-        `Kommentin julkaisu PR:ään epäonnistui: ${errorMessage(error)}`
-      )
-    );
+    .catch((error) => log.add('error', `Kommentin julkaisu PR:ään epäonnistui: ${errorMessage(error)}`));
 }
 
 /** Posts the review as a PR comment review. Failure is logged, not thrown. */
@@ -181,23 +163,18 @@ export async function postReview(
   project: Project,
   pullNumber: number,
   reviewText: string,
-  log: EventLog
+  log: EventLog,
 ): Promise<void> {
   const { owner, repo } = splitRepo(project.repoFullName);
   await repoOctokit()
-    .then(octokit =>
+    .then((octokit) =>
       octokit.pulls.createReview({
         owner,
         repo,
         pull_number: pullNumber,
         event: 'COMMENT',
         body: reviewText,
-      })
+      }),
     )
-    .catch(error =>
-      log.add(
-        'error',
-        `Katselmoinnin julkaisu PR:ään epäonnistui: ${errorMessage(error)}`
-      )
-    );
+    .catch((error) => log.add('error', `Katselmoinnin julkaisu PR:ään epäonnistui: ${errorMessage(error)}`));
 }

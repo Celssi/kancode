@@ -1,29 +1,16 @@
 'use client';
 
-import {
-  Badge,
-  Box,
-  Heading,
-  HStack,
-  SimpleGrid,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
+import { Badge, Box, Heading, HStack, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { LuCloud, LuLaptop } from 'react-icons/lu';
 import { PHASE_LABEL } from '@/lib/board';
 import { phaseIndex, PHASE_TRACK, type MachineView } from '@/lib/machines';
 import type { QueueEntry } from '@/lib/queue';
-import {
-  formatDuration,
-  formatTokPerSec,
-  formatTokenCount,
-  outputTokensPerSecond,
-} from '@/lib/runHistory';
+import { formatDuration, formatTokPerSec, formatTokenCount, outputTokensPerSecond } from '@/lib/runHistory';
 import { formatUsd } from '@/lib/stats';
 
 /** Card colour per state: working, idle, offline. */
 function machineState(machine: MachineView) {
-  if (machine.running.some(entry => !entry.stale)) {
+  if (machine.running.some((entry) => !entry.stale)) {
     return { label: 'Työssä', palette: 'purple' } as const;
   }
   if (machine.online && machine.problems.length > 0) {
@@ -51,28 +38,20 @@ function machineName(machine: MachineView): string {
 function PhaseTrack({ entry }: { entry: QueueEntry }) {
   const current = phaseIndex(entry.run.phase);
   return (
-    <HStack gap={0} aria-label={PHASE_LABEL[entry.run.phase]} w="full">
+    <HStack gap={0} aria-label={PHASE_LABEL[entry.run.phase]} w='full'>
       {PHASE_TRACK.map((phase, i) => {
         const done = i < current;
         const active = i === current;
         return (
           <HStack key={phase} gap={0} flex={i === 0 ? '0 0 auto' : 1}>
-            {i > 0 ? (
-              <Box
-                h="2px"
-                flex={1}
-                bg={done || active ? 'purple.solid' : 'border'}
-              />
-            ) : null}
+            {i > 0 ? <Box h='2px' flex={1} bg={done || active ? 'purple.solid' : 'border'} /> : null}
             <Box
               title={PHASE_LABEL[phase]}
               boxSize={active ? '12px' : '8px'}
-              borderRadius="full"
+              borderRadius='full'
               bg={done || active ? 'purple.solid' : 'bg.muted'}
               borderWidth={done || active ? 0 : '1px'}
-              animation={
-                active && !entry.stale ? 'pulse 1.6s ease-in-out infinite' : ''
-              }
+              animation={active && !entry.stale ? 'pulse 1.6s ease-in-out infinite' : ''}
               flexShrink={0}
             />
           </HStack>
@@ -82,36 +61,26 @@ function PhaseTrack({ entry }: { entry: QueueEntry }) {
   );
 }
 
-function RunningRow({
-  entry,
-  title,
-  onOpen,
-}: {
-  entry: QueueEntry;
-  title: string;
-  onOpen: () => void;
-}) {
+function RunningRow({ entry, title, onOpen }: { entry: QueueEntry; title: string; onOpen: () => void }) {
   const rate = outputTokensPerSecond(entry.run.outputTokens, entry.elapsedMs);
   return (
     <Stack
-      as="button"
+      as='button'
       onClick={onOpen}
       gap={2}
-      textAlign="left"
-      borderRadius="md"
-      bg="bg.subtle"
+      textAlign='left'
+      borderRadius='md'
+      bg='bg.subtle'
       px={3}
       py={2}
       _hover={{ bg: 'bg.muted' }}
     >
-      <Text fontSize="sm" fontWeight="medium" lineClamp={1}>
+      <Text fontSize='sm' fontWeight='medium' lineClamp={1}>
         {title}
       </Text>
       <PhaseTrack entry={entry} />
-      <HStack justify="space-between" fontSize="xs" color="fg.muted">
-        <Text>
-          {entry.stale ? 'Ei tilapäivityksiä' : PHASE_LABEL[entry.run.phase]}
-        </Text>
+      <HStack justify='space-between' fontSize='xs' color='fg.muted'>
+        <Text>{entry.stale ? 'Ei tilapäivityksiä' : PHASE_LABEL[entry.run.phase]}</Text>
         <Text>
           {formatDuration(entry.elapsedMs)}
           {entry.run.turns ? ` · ${entry.run.turns} kierrosta` : ''}
@@ -125,10 +94,10 @@ function RunningRow({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Box>
-      <Text fontSize="xs" color="fg.muted">
+      <Text fontSize='xs' color='fg.muted'>
         {label}
       </Text>
-      <Text fontSize="sm" fontWeight="semibold">
+      <Text fontSize='sm' fontWeight='semibold'>
         {value}
       </Text>
     </Box>
@@ -140,46 +109,20 @@ function MachineStats({ machine }: { machine: MachineView }) {
   const { stats } = machine;
   return (
     <SimpleGrid columns={3} gap={2}>
-      <Stat label="Ajot" value={String(stats.count)} />
+      <Stat label='Ajot' value={String(stats.count)} />
+      <Stat label='Onnistui' value={stats.successRate != null ? `${Math.round(stats.successRate * 100)} %` : '—'} />
       <Stat
-        label="Onnistui"
-        value={
-          stats.successRate != null
-            ? `${Math.round(stats.successRate * 100)} %`
-            : '—'
-        }
+        label='Kesto (med.)'
+        value={stats.medianDurationMs != null ? formatDuration(stats.medianDurationMs) : '—'}
       />
       <Stat
-        label="Kesto (med.)"
-        value={
-          stats.medianDurationMs != null
-            ? formatDuration(stats.medianDurationMs)
-            : '—'
-        }
+        label='Nopeus (med.)'
+        value={stats.medianOutputTokPerSec != null ? formatTokPerSec(stats.medianOutputTokPerSec) : '—'}
       />
-      <Stat
-        label="Nopeus (med.)"
-        value={
-          stats.medianOutputTokPerSec != null
-            ? formatTokPerSec(stats.medianOutputTokPerSec)
-            : '—'
-        }
-      />
-      <Stat
-        label="Output"
-        value={
-          stats.outputTokens > 0 ? formatTokenCount(stats.outputTokens) : '—'
-        }
-      />
+      <Stat label='Output' value={stats.outputTokens > 0 ? formatTokenCount(stats.outputTokens) : '—'} />
       <Stat
         label={machine.kind === 'cloud' ? 'Kustannus' : 'Kierrokset'}
-        value={
-          machine.kind === 'cloud'
-            ? stats.costUsd > 0
-              ? formatUsd(stats.costUsd)
-              : '—'
-            : String(stats.turns)
-        }
+        value={machine.kind === 'cloud' ? (stats.costUsd > 0 ? formatUsd(stats.costUsd) : '—') : String(stats.turns)}
       />
     </SimpleGrid>
   );
@@ -199,30 +142,28 @@ function MachineCard({
   return (
     <Stack
       gap={3}
-      borderWidth="1px"
-      borderRadius="lg"
+      borderWidth='1px'
+      borderRadius='lg'
       p={4}
-      bg="bg"
+      bg='bg'
       borderColor={state.palette === 'purple' ? 'purple.muted' : 'border'}
       opacity={machine.online ? 1 : 0.7}
     >
-      <HStack justify="space-between">
+      <HStack justify='space-between'>
         <HStack gap={2} minW={0}>
-          <Box color={`${state.palette}.fg`}>
-            {machine.kind === 'cloud' ? <LuCloud /> : <LuLaptop />}
-          </Box>
-          <Text fontWeight="semibold" truncate>
+          <Box color={`${state.palette}.fg`}>{machine.kind === 'cloud' ? <LuCloud /> : <LuLaptop />}</Box>
+          <Text fontWeight='semibold' truncate>
             {machineName(machine)}
           </Text>
         </HStack>
-        <Badge colorPalette={state.palette} variant="subtle">
+        <Badge colorPalette={state.palette} variant='subtle'>
           {state.label}
         </Badge>
       </HStack>
 
       {machine.running.length > 0 ? (
         <Stack gap={2}>
-          {machine.running.map(entry => (
+          {machine.running.map((entry) => (
             <RunningRow
               key={entry.run.id}
               entry={entry}
@@ -232,26 +173,23 @@ function MachineCard({
           ))}
         </Stack>
       ) : (
-        <Text
-          fontSize="sm"
-          color={machine.problems.length > 0 ? 'orange.fg' : 'fg.subtle'}
-        >
+        <Text fontSize='sm' color={machine.problems.length > 0 ? 'orange.fg' : 'fg.subtle'}>
           {idleText(machine)}
         </Text>
       )}
 
       <Box>
-        <HStack justify="space-between" fontSize="xs" color="fg.muted" mb={1}>
+        <HStack justify='space-between' fontSize='xs' color='fg.muted' mb={1}>
           <Text>Käyttöaste 24 h</Text>
           <Text>{percent} %</Text>
         </HStack>
-        <Box h="6px" bg="bg.muted" borderRadius="full" overflow="hidden">
+        <Box h='6px' bg='bg.muted' borderRadius='full' overflow='hidden'>
           <Box
-            h="full"
+            h='full'
             w={`${percent}%`}
             bg={`${state.palette}.solid`}
-            borderRadius="full"
-            transition="width 0.6s ease"
+            borderRadius='full'
+            transition='width 0.6s ease'
           />
         </Box>
       </Box>
@@ -273,17 +211,12 @@ export function DashboardMachines({
 }) {
   return (
     <Box>
-      <Heading size="sm" mb={3}>
+      <Heading size='sm' mb={3}>
         Koneet
       </Heading>
       <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={3}>
-        {machines.map(machine => (
-          <MachineCard
-            key={machine.id}
-            machine={machine}
-            titleOf={titleOf}
-            onOpenRun={onOpenRun}
-          />
+        {machines.map((machine) => (
+          <MachineCard key={machine.id} machine={machine} titleOf={titleOf} onOpenRun={onOpenRun} />
         ))}
       </SimpleGrid>
     </Box>

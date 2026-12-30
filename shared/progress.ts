@@ -9,8 +9,7 @@ import type { Ticket } from './types.ts';
 export type ProgressStepId = 'planned' | 'work' | 'pr' | 'merged' | 'deploy';
 
 /** done = passed, current = here now, failed = stopped here, skipped = no data. */
-export type ProgressStepState =
-  'done' | 'current' | 'failed' | 'upcoming' | 'skipped';
+export type ProgressStepState = 'done' | 'current' | 'failed' | 'upcoming' | 'skipped';
 
 export interface ProgressStep {
   id: ProgressStepId;
@@ -32,10 +31,7 @@ const LABEL: Record<ProgressStepId, string> = {
 
 const ORDER: ProgressStepId[] = ['planned', 'work', 'pr', 'merged', 'deploy'];
 
-type ProgressInput = Pick<
-  Ticket,
-  'status' | 'prNumber' | 'ciState' | 'deploy' | 'createdAt'
-> & {
+type ProgressInput = Pick<Ticket, 'status' | 'prNumber' | 'ciState' | 'deploy' | 'createdAt'> & {
   /** Live run for in-progress detail (phase, risk assessment, agent note). */
   activeRun?: ActiveRunSlice | null;
 };
@@ -98,19 +94,11 @@ const DEPLOY_DETAIL = {
   failure: 'Epäonnistui',
 } as const;
 
-function detailFor(
-  id: ProgressStepId,
-  ticket: ProgressInput,
-  state: ProgressStepState
-): string | null {
+function detailFor(id: ProgressStepId, ticket: ProgressInput, state: ProgressStepState): string | null {
   if (id === 'work' && state === 'current') {
     return workProgressDetail(ticket, ticket.activeRun ?? null);
   }
-  if (
-    id === 'pr' &&
-    ticket.prNumber &&
-    (state === 'current' || state === 'failed')
-  ) {
+  if (id === 'pr' && ticket.prNumber && (state === 'current' || state === 'failed')) {
     return CI_DETAIL[ticket.ciState];
   }
   if (id === 'deploy') {

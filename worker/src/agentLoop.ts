@@ -31,9 +31,7 @@ interface SessionState {
 const sessions = new Map<string, SessionState>();
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 function geminiClient() {
@@ -45,12 +43,8 @@ function geminiClient() {
   });
 }
 
-async function runNamedTool(
-  tools: LoopTool[],
-  name: string,
-  args: Record<string, unknown>
-): Promise<string> {
-  const tool = tools.find(item => item.spec.name === name);
+async function runNamedTool(tools: LoopTool[], name: string, args: Record<string, unknown>): Promise<string> {
+  const tool = tools.find((item) => item.spec.name === name);
   if (!tool) return `Unknown tool ${name}`;
   try {
     return await tool.run(args);
@@ -71,7 +65,7 @@ async function runGeminiLoop(options: {
   onTool?: (name: string, args: Record<string, unknown>) => void;
 }): Promise<Omit<LoopResult, 'sessionId'>> {
   const client = geminiClient();
-  const declarations = options.tools.map(tool => ({
+  const declarations = options.tools.map((tool) => ({
     name: tool.spec.name,
     description: tool.spec.description,
     parametersJsonSchema: tool.spec.parameters,
@@ -120,9 +114,7 @@ async function runGeminiLoop(options: {
       contents: options.session.gemini,
       config: {
         systemInstruction: options.system,
-        tools: declarations.length
-          ? [{ functionDeclarations: declarations }]
-          : undefined,
+        tools: declarations.length ? [{ functionDeclarations: declarations }] : undefined,
         thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
         abortSignal: runAbort.signal,
       },
@@ -190,10 +182,7 @@ async function runGeminiLoop(options: {
   };
 }
 
-async function ollamaChat(
-  base: string,
-  body: Record<string, unknown>
-): Promise<Record<string, unknown>> {
+async function ollamaChat(base: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch(`${base.replace(/\/+$/, '')}/api/chat`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -223,7 +212,7 @@ async function runOllamaLoop(options: {
   }
   options.session.ollama.push({ role: 'user', content: options.prompt });
 
-  const tools = options.tools.map(tool => ({
+  const tools = options.tools.map((tool) => ({
     type: 'function',
     function: {
       name: tool.spec.name,
@@ -270,9 +259,7 @@ async function runOllamaLoop(options: {
       const fn = asRecord(call.function);
       const name = String(fn.name ?? '');
       const args =
-        typeof fn.arguments === 'string'
-          ? asRecord(JSON.parse(fn.arguments || '{}'))
-          : asRecord(fn.arguments);
+        typeof fn.arguments === 'string' ? asRecord(JSON.parse(fn.arguments || '{}')) : asRecord(fn.arguments);
       options.onTool?.(name, args);
       // Tools share the working tree, so they must run one after another.
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
@@ -311,17 +298,14 @@ export async function runAgentLoop(options: {
   onText?: (text: string) => void;
   onTool?: (name: string, args: Record<string, unknown>) => void;
 }): Promise<LoopResult> {
-  const sessionId =
-    options.resume && sessions.has(options.resume)
-      ? options.resume
-      : randomUUID();
+  const sessionId = options.resume && sessions.has(options.resume) ? options.resume : randomUUID();
   const session = sessions.get(sessionId) ?? { gemini: [], ollama: [] };
   sessions.set(sessionId, session);
 
   const mcp = await loadMcpTools(options.mcpServers ?? {});
-  const coding: LoopTool[] = CODING_TOOLS.map(spec => ({
+  const coding: LoopTool[] = CODING_TOOLS.map((spec) => ({
     spec,
-    run: async args => {
+    run: async (args) => {
       const result = await runCodingTool(options.cwd, spec.name, args, {
         allowWrite: options.allowWrite,
         allowBash: options.allowBash,
@@ -335,7 +319,7 @@ export async function runAgentLoop(options: {
   const tools = [
     ...coding,
     ...(options.extraTools ?? []),
-    ...mcp.map(handle => ({
+    ...mcp.map((handle) => ({
       spec: handle.spec,
       run: handle.call,
     })),
@@ -363,6 +347,6 @@ export async function runAgentLoop(options: {
       isError: true,
     };
   } finally {
-    await Promise.all(mcp.map(handle => handle.close().catch(() => undefined)));
+    await Promise.all(mcp.map((handle) => handle.close().catch(() => undefined)));
   }
 }

@@ -1,46 +1,20 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  Box,
-  Button,
-  HStack,
-  Input,
-  InputGroup,
-  Popover,
-  Portal,
-  Separator,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
-import {
-  LuCheck,
-  LuChevronsUpDown,
-  LuGithub,
-  LuPlus,
-  LuSearch,
-  LuSettings,
-} from 'react-icons/lu';
+import { Box, Button, HStack, Input, InputGroup, Popover, Portal, Separator, Stack, Text } from '@chakra-ui/react';
+import { LuCheck, LuChevronsUpDown, LuGithub, LuPlus, LuSearch, LuSettings } from 'react-icons/lu';
 import type { Project } from '@shared/types';
 import { repoLabel } from '@/lib/board';
 
-function Row({
-  children,
-  onClick,
-  selected,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  selected?: boolean;
-}) {
+function Row({ children, onClick, selected }: { children: React.ReactNode; onClick: () => void; selected?: boolean }) {
   return (
     <Box
-      as="button"
-      w="full"
-      textAlign="left"
+      as='button'
+      w='full'
+      textAlign='left'
       px={2.5}
       py={2}
-      borderRadius="md"
+      borderRadius='md'
       bg={selected ? 'bg.muted' : undefined}
       _hover={{ bg: 'bg.muted' }}
       _focusVisible={{ outline: '2px solid', outlineColor: 'purple.solid' }}
@@ -72,11 +46,7 @@ export function ProjectSwitcher({
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return q
-      ? projects.filter(
-          p =>
-            p.name.toLowerCase().includes(q) ||
-            p.repoFullName.toLowerCase().includes(q)
-        )
+      ? projects.filter((p) => p.name.toLowerCase().includes(q) || p.repoFullName.toLowerCase().includes(q))
       : projects;
   }, [projects, filter]);
 
@@ -89,7 +59,7 @@ export function ProjectSwitcher({
   return (
     <Popover.Root
       open={open}
-      onOpenChange={e => {
+      onOpenChange={(e) => {
         setOpen(e.open);
         if (!e.open) setFilter('');
       }}
@@ -98,59 +68,50 @@ export function ProjectSwitcher({
     >
       <Popover.Trigger asChild>
         <Button
-          variant="ghost"
-          size="sm"
+          variant='ghost'
+          size='sm'
           px={2}
-          h="auto"
+          h='auto'
           py={1}
           maxW={{ base: '58vw', md: '360px' }}
-          justifyContent="flex-start"
-          aria-label="Vaihda projektia"
+          justifyContent='flex-start'
+          aria-label='Vaihda projektia'
         >
           <LuGithub />
-          <Stack gap={0} align="flex-start" minW={0} textAlign="left">
-            <Text
-              fontWeight="semibold"
-              fontSize="sm"
-              truncate
-              maxW="full"
-              lineHeight="1.25"
-            >
+          <Stack gap={0} align='flex-start' minW={0} textAlign='left'>
+            <Text fontWeight='semibold' fontSize='sm' truncate maxW='full' lineHeight='1.25'>
               {current?.name ?? 'Valitse projekti'}
             </Text>
             {current ? (
               <Text
-                fontSize="2xs"
-                color="fg.muted"
+                fontSize='2xs'
+                color='fg.muted'
                 truncate
-                maxW="full"
-                lineHeight="1.25"
+                maxW='full'
+                lineHeight='1.25'
                 display={{ base: 'none', sm: 'block' }}
               >
                 {repoLabel(current.repoFullName, current.id, backlogCounts)}
               </Text>
             ) : null}
           </Stack>
-          <Box color="fg.muted" flexShrink={0}>
+          <Box color='fg.muted' flexShrink={0}>
             <LuChevronsUpDown />
           </Box>
         </Button>
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content
-            w={{ base: 'calc(100vw - 1.5rem)', sm: '340px' }}
-            p={0}
-          >
+          <Popover.Content w={{ base: 'calc(100vw - 1.5rem)', sm: '340px' }} p={0}>
             <Box p={2}>
               <InputGroup startElement={<LuSearch />}>
                 <Input
-                  id="project-filter"
-                  size="sm"
-                  placeholder="Hae projektia…"
+                  id='project-filter'
+                  size='sm'
+                  placeholder='Hae projektia…'
                   value={filter}
-                  onChange={e => setFilter(e.target.value)}
-                  onKeyDown={e => {
+                  onChange={(e) => setFilter(e.target.value)}
+                  onKeyDown={(e) => {
                     const first = shown[0];
                     if (e.key === 'Enter' && first) {
                       choose(() => onSelect(first.id));
@@ -159,30 +120,20 @@ export function ProjectSwitcher({
                 />
               </InputGroup>
             </Box>
-            <Stack
-              gap={0.5}
-              px={1.5}
-              pb={1.5}
-              maxH="min(55dvh, 420px)"
-              overflowY="auto"
-            >
-              {shown.map(project => (
+            <Stack gap={0.5} px={1.5} pb={1.5} maxH='min(55dvh, 420px)' overflowY='auto'>
+              {shown.map((project) => (
                 <Row
                   key={project.id}
                   selected={project.id === current?.id}
                   onClick={() => choose(() => onSelect(project.id))}
                 >
-                  <HStack justify="space-between" gap={3}>
+                  <HStack justify='space-between' gap={3}>
                     <Stack gap={0} minW={0}>
-                      <Text fontSize="sm" fontWeight="medium" truncate>
+                      <Text fontSize='sm' fontWeight='medium' truncate>
                         {project.name}
                       </Text>
-                      <Text fontSize="xs" color="fg.muted" truncate>
-                        {repoLabel(
-                          project.repoFullName,
-                          project.id,
-                          backlogCounts
-                        )}
+                      <Text fontSize='xs' color='fg.muted' truncate>
+                        {repoLabel(project.repoFullName, project.id, backlogCounts)}
                       </Text>
                     </Stack>
                     {project.id === current?.id ? <LuCheck /> : null}
@@ -190,7 +141,7 @@ export function ProjectSwitcher({
                 </Row>
               ))}
               {shown.length === 0 ? (
-                <Text fontSize="sm" color="fg.subtle" px={2.5} py={3}>
+                <Text fontSize='sm' color='fg.subtle' px={2.5} py={3}>
                   Ei osumia.
                 </Text>
               ) : null}
@@ -198,13 +149,13 @@ export function ProjectSwitcher({
             <Separator />
             <Stack gap={0.5} p={1.5}>
               <Row onClick={() => choose(onConnect)}>
-                <HStack gap={2} fontSize="sm">
+                <HStack gap={2} fontSize='sm'>
                   <LuPlus /> Kytke repo
                 </HStack>
               </Row>
               {current ? (
                 <Row onClick={() => choose(onSettings)}>
-                  <HStack gap={2} fontSize="sm">
+                  <HStack gap={2} fontSize='sm'>
                     <LuSettings /> Projektin asetukset
                   </HStack>
                 </Row>

@@ -11,7 +11,7 @@ describe('activeRunHeadline', () => {
         activity: 'risk_assessment',
         summary: '',
       }),
-      'Riskiarvioidaan'
+      'Riskiarvioidaan',
     );
     assert.equal(
       activeRunHeadline({
@@ -19,7 +19,7 @@ describe('activeRunHeadline', () => {
         phase: 'implementing',
         summary: 'Lisätään testit',
       }),
-      'Lisätään testit'
+      'Lisätään testit',
     );
     assert.equal(
       activeRunHeadline({
@@ -27,17 +27,14 @@ describe('activeRunHeadline', () => {
         phase: 'verifying',
         summary: '',
       }),
-      'Ajaa testejä'
+      'Ajaa testejä',
     );
   });
 });
 
 describe('workProgressDetail', () => {
   it('maps ticket status and live run', () => {
-    assert.equal(
-      workProgressDetail({ status: 'needs_approval' }, null),
-      'Odottaa lupaa'
-    );
+    assert.equal(workProgressDetail({ status: 'needs_approval' }, null), 'Odottaa lupaa');
     assert.equal(
       workProgressDetail(
         { status: 'in_progress' },
@@ -46,9 +43,9 @@ describe('workProgressDetail', () => {
           phase: 'planning',
           activity: 'risk_assessment',
           summary: '',
-        }
+        },
       ),
-      'Riskiarvioidaan'
+      'Riskiarvioidaan',
     );
   });
 });

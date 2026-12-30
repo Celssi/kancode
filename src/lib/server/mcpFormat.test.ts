@@ -1,13 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ticket } from '../../../shared/types.ts';
-import {
-  formatDraft,
-  formatDrafts,
-  formatProject,
-  formatTicket,
-  formatTicketLine,
-} from './mcpFormat.ts';
+import { formatDraft, formatDrafts, formatProject, formatTicket, formatTicketLine } from './mcpFormat.ts';
 
 const ticket = {
   id: 't1',
@@ -38,18 +32,9 @@ const ticket = {
 } satisfies Ticket;
 
 test('formatProject and formatTicketLine', () => {
-  assert.equal(
-    formatProject({ id: 'p1', name: 'web', repoFullName: 'acme/web' }),
-    '- web (acme/web) · id p1'
-  );
-  assert.equal(
-    formatTicketLine({ ...ticket, prNumber: 7 }),
-    '- [needs_approval] Lisää haku · high · PR #7 · id t1'
-  );
-  assert.equal(
-    formatTicketLine({ ...ticket, priority: 'normal' }),
-    '- [needs_approval] Lisää haku · id t1'
-  );
+  assert.equal(formatProject({ id: 'p1', name: 'web', repoFullName: 'acme/web' }), '- web (acme/web) · id p1');
+  assert.equal(formatTicketLine({ ...ticket, prNumber: 7 }), '- [needs_approval] Lisää haku · high · PR #7 · id t1');
+  assert.equal(formatTicketLine({ ...ticket, priority: 'normal' }), '- [needs_approval] Lisää haku · id t1');
 });
 
 test('formatTicket includes risk, the latest run and the conversation', () => {
@@ -61,23 +46,13 @@ test('formatTicket includes risk, the latest run and the conversation', () => {
     costUsd: 0.4,
   });
   assert.match(text, /^# Lisää haku/);
-  assert.match(
-    text,
-    /## Risk: high\nKoskee hakuindeksiä\.[\s\S]*- Indeksin muutos/
-  );
-  assert.match(
-    text,
-    /## Latest run: implement, needs_approval, \$0\.40\nOdottaa\./
-  );
+  assert.match(text, /## Risk: high\nKoskee hakuindeksiä\.[\s\S]*- Indeksin muutos/);
+  assert.match(text, /## Latest run: implement, needs_approval, \$0\.40\nOdottaa\./);
   assert.match(text, /## Conversation\nagent: Kysymys\?/);
 });
 
 test('formatTicket lists reference repos', () => {
-  const text = formatTicket(
-    { ...ticket, referenceRepos: ['acme/ui', 'acme/api'] },
-    [],
-    null
-  );
+  const text = formatTicket({ ...ticket, referenceRepos: ['acme/ui', 'acme/api'] }, [], null);
   assert.match(text, /Reference repos: acme\/ui, acme\/api/);
 });
 
@@ -87,13 +62,10 @@ test('formatDraft and formatDrafts show title, priority and description', () => 
     description: 'Hae otsikoista.',
     priority: 'low',
   } as const;
-  assert.equal(
-    formatDraft(draft),
-    '# Haku\n\nPriority: low\n\nHae otsikoista.'
-  );
+  assert.equal(formatDraft(draft), '# Haku\n\nPriority: low\n\nHae otsikoista.');
   assert.equal(
     formatDrafts([draft, { ...draft, title: 'Suodatus', priority: 'high' }]),
-    '## 1. Haku\n\nPriority: low\n\nHae otsikoista.\n\n## 2. Suodatus\n\nPriority: high\n\nHae otsikoista.'
+    '## 1. Haku\n\nPriority: low\n\nHae otsikoista.\n\n## 2. Suodatus\n\nPriority: high\n\nHae otsikoista.',
   );
   assert.equal(formatDrafts([]), 'No proposals.');
 });

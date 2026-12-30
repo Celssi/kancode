@@ -11,28 +11,23 @@ export interface RepoOption {
 /** Repositories the Kancode GitHub App can reach, plus its install link. */
 export const GET = route({}, async () => {
   const slug = process.env.GITHUB_APP_SLUG ?? '';
-  const installUrl = slug
-    ? `https://github.com/apps/${slug}/installations/new`
-    : null;
+  const installUrl = slug ? `https://github.com/apps/${slug}/installations/new` : null;
   try {
     const app = appOctokit();
     const installations = await app.paginate(app.apps.listInstallations, {
       per_page: 100,
     });
     const perInstallation = await Promise.all(
-      installations.map(async installation => {
+      installations.map(async (installation) => {
         const octokit = installationOctokit(installation.id);
-        const list = await octokit.paginate(
-          octokit.apps.listReposAccessibleToInstallation,
-          { per_page: 100 }
-        );
+        const list = await octokit.paginate(octokit.apps.listReposAccessibleToInstallation, { per_page: 100 });
         return list.map((repo): RepoOption => ({
           fullName: repo.full_name,
           installationId: installation.id,
           defaultBranch: repo.default_branch,
           private: repo.private,
         }));
-      })
+      }),
     );
     const repos = perInstallation.flat();
     repos.sort((a, b) => a.fullName.localeCompare(b.fullName));
@@ -45,7 +40,7 @@ export const GET = route({}, async () => {
         repos: [],
         error: 'GitHub App -yhteys ei toimi. Tarkista asetukset.',
       },
-      { status: 502 }
+      { status: 502 },
     );
   }
 });

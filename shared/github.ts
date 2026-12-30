@@ -5,10 +5,7 @@ import type { TokenGrant, TokenRequest } from './runnerAuth.ts';
 /** GitHub App credentials, read from the environment. */
 export function appCredentials() {
   const appId = process.env.GITHUB_APP_ID;
-  const privateKey = (process.env.GITHUB_APP_PRIVATE_KEY ?? '').replace(
-    /\\n/g,
-    '\n'
-  );
+  const privateKey = (process.env.GITHUB_APP_PRIVATE_KEY ?? '').replace(/\\n/g, '\n');
   if (!appId || !privateKey) {
     throw new Error('GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY must be set.');
   }
@@ -33,12 +30,10 @@ export function installationOctokit(installationId: number): Octokit {
  * installation and to the given permissions. Only the web app calls this;
  * the runner gets these through `/api/runner/token`.
  */
-export async function scopedInstallationToken(
-  request: TokenRequest
-): Promise<TokenGrant> {
+export async function scopedInstallationToken(request: TokenRequest): Promise<TokenGrant> {
   const { data } = await appOctokit().apps.createInstallationAccessToken({
     installation_id: request.installationId,
-    repositories: request.repositories.map(name => splitRepo(name).repo),
+    repositories: request.repositories.map((name) => splitRepo(name).repo),
     permissions: request.permissions,
   });
   return { token: data.token, expiresAt: Date.parse(data.expires_at) };

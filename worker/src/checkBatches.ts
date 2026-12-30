@@ -7,11 +7,11 @@
 export function checkBatches(
   commands: readonly string[],
   previouslyFailed: readonly string[],
-  failedFirst: boolean
+  failedFirst: boolean,
 ): string[][] {
   if (!failedFirst || previouslyFailed.length === 0) return [[...commands]];
   const failedSet = new Set(previouslyFailed);
-  const failed = commands.filter(command => failedSet.has(command));
-  const rest = commands.filter(command => !failedSet.has(command));
-  return [failed, rest].filter(batch => batch.length > 0);
+  const failed = commands.filter((command) => failedSet.has(command));
+  const rest = commands.filter((command) => !failedSet.has(command));
+  return [failed, rest].filter((batch) => batch.length > 0);
 }

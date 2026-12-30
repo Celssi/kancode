@@ -54,19 +54,11 @@ export function Brand({
   onSettings: () => void;
 }) {
   const backlog = useBacklogTickets();
-  const backlogCounts = useMemo(
-    () => (backlog ? countBacklog(backlog) : null),
-    [backlog]
-  );
+  const backlogCounts = useMemo(() => (backlog ? countBacklog(backlog) : null), [backlog]);
   return (
     <HStack gap={2} minW={0}>
-      <Image
-        src="/icons/icon-96x96.png"
-        alt=""
-        boxSize="28px"
-        borderRadius="md"
-      />
-      <Heading size="md" display={{ base: 'none', lg: 'block' }} me={2}>
+      <Image src='/icons/icon-96x96.png' alt='' boxSize='28px' borderRadius='md' />
+      <Heading size='md' display={{ base: 'none', lg: 'block' }} me={2}>
         Kancode
       </Heading>
       {projectsForSwitcher && projectsForSwitcher.length > 0 && project ? (
@@ -106,7 +98,7 @@ function MainContent({
 }) {
   if (loading) {
     return (
-      <Center h="full">
+      <Center h='full'>
         <Spinner />
       </Center>
     );
@@ -114,24 +106,10 @@ function MainContent({
   if (!hasProjects) return <NoProjects onConnect={onConnect} />;
 
   if (view === 'board-all') {
-    return (
-      <BoardAll
-        filter={filter}
-        activeRunByTicketId={activeRunByTicketId}
-        onOpen={onOpen}
-        onAdd={onAdd}
-      />
-    );
+    return <BoardAll filter={filter} activeRunByTicketId={activeRunByTicketId} onOpen={onOpen} onAdd={onAdd} />;
   }
 
-  return (
-    <Board
-      tickets={tickets}
-      activeRunByTicketId={activeRunByTicketId}
-      onOpen={onOpen}
-      onAdd={onAdd}
-    />
-  );
+  return <Board tickets={tickets} activeRunByTicketId={activeRunByTicketId} onOpen={onOpen} onAdd={onAdd} />;
 }
 
 export function AppMenu({
@@ -159,7 +137,7 @@ export function AppMenu({
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <IconButton aria-label="Valikko" variant="ghost" size="sm">
+        <IconButton aria-label='Valikko' variant='ghost' size='sm'>
           <LuEllipsisVertical />
         </IconButton>
       </Menu.Trigger>
@@ -167,35 +145,35 @@ export function AppMenu({
         <Menu.Positioner>
           <Menu.Content>
             {/* The header shows the runner toggle on wider screens. */}
-            <Box hideFrom="md">
+            <Box hideFrom='md'>
               <RunnerTargetMenuItems settings={appSettings} />
             </Box>
-            <Menu.Item value="connect" onClick={onConnect}>
+            <Menu.Item value='connect' onClick={onConnect}>
               <LuGithub /> Kytke repo
             </Menu.Item>
             {onSettings ? (
-              <Menu.Item value="settings" onClick={onSettings}>
+              <Menu.Item value='settings' onClick={onSettings}>
                 <LuSettings /> Projektin asetukset
               </Menu.Item>
             ) : null}
-            <Menu.Item value="models" onClick={onModels}>
+            <Menu.Item value='models' onClick={onModels}>
               <LuCpu /> Mallit
             </Menu.Item>
-            <Menu.Item value="queue" onClick={onQueue}>
+            <Menu.Item value='queue' onClick={onQueue}>
               <LuListOrdered /> Jono
             </Menu.Item>
-            <Menu.Item value="stats" onClick={onStats}>
+            <Menu.Item value='stats' onClick={onStats}>
               <LuChartColumn /> Tilastot
             </Menu.Item>
-            <Menu.Item value="help" onClick={onHelp}>
+            <Menu.Item value='help' onClick={onHelp}>
               <LuCircleHelp /> Ohje
             </Menu.Item>
             <NotificationsMenuItem />
-            <Menu.Item value="tokens" onClick={onTokens}>
+            <Menu.Item value='tokens' onClick={onTokens}>
               <LuKeyRound /> API-avaimet (MCP)
             </Menu.Item>
             <Menu.Separator />
-            <Menu.Item value="logout" onClick={onSignOut}>
+            <Menu.Item value='logout' onClick={onSignOut}>
               <LuLogOut /> Kirjaudu ulos
             </Menu.Item>
           </Menu.Content>
@@ -212,25 +190,17 @@ export function BudgetBanner({ onStats }: { onStats: () => void }) {
       mb={2}
       px={3}
       py={2}
-      borderRadius="md"
-      bg="orange.subtle"
-      color="orange.fg"
-      fontSize="sm"
-      align="center"
-      justify="space-between"
+      borderRadius='md'
+      bg='orange.subtle'
+      color='orange.fg'
+      fontSize='sm'
+      align='center'
+      justify='space-between'
       gap={3}
-      wrap="wrap"
+      wrap='wrap'
     >
-      <Text>
-        Kuukausibudjetti on täynnä. Uudet ajot odottavat jonossa, kunnes nostat
-        budjettia.
-      </Text>
-      <Button
-        size="xs"
-        variant="outline"
-        colorPalette="orange"
-        onClick={onStats}
-      >
+      <Text>Kuukausibudjetti on täynnä. Uudet ajot odottavat jonossa, kunnes nostat budjettia.</Text>
+      <Button size='xs' variant='outline' colorPalette='orange' onClick={onStats}>
         Avaa tilastot
       </Button>
     </Flex>
@@ -239,14 +209,13 @@ export function BudgetBanner({ onStats }: { onStats: () => void }) {
 
 function NoProjects({ onConnect }: { onConnect: () => void }) {
   return (
-    <Center h="full" px={6}>
-      <Stack align="center" gap={4} textAlign="center" maxW="sm">
-        <Heading size="lg">Kytke ensimmäinen repo</Heading>
-        <Text color="fg.muted">
-          Kancode toteuttaa tikettisi Gemini-agenteilla suoraan GitHub-repoosi:
-          koodi, testit, PR ja merge.
+    <Center h='full' px={6}>
+      <Stack align='center' gap={4} textAlign='center' maxW='sm'>
+        <Heading size='lg'>Kytke ensimmäinen repo</Heading>
+        <Text color='fg.muted'>
+          Kancode toteuttaa tikettisi Gemini-agenteilla suoraan GitHub-repoosi: koodi, testit, PR ja merge.
         </Text>
-        <Button colorPalette="purple" onClick={onConnect}>
+        <Button colorPalette='purple' onClick={onConnect}>
           <LuGithub /> Kytke GitHub-repo
         </Button>
       </Stack>
@@ -283,13 +252,7 @@ export function HomePageMain({
     if (projectList.length === 0 && projects !== null) {
       return <NoProjects onConnect={onConnect} />;
     }
-    return (
-      <Dashboard
-        projects={projectList}
-        appSettings={appSettings}
-        onOpenTicket={onOpenTicket}
-      />
-    );
+    return <Dashboard projects={projectList} appSettings={appSettings} onOpenTicket={onOpenTicket} />;
   }
   return (
     <MainContent

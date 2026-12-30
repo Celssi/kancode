@@ -25,17 +25,12 @@ function fileName(header: string | null): string {
  */
 export const POST = route<{ id: string }>({}, async ({ request, params }) => {
   const { id } = params;
-  const [declaredType = ''] = (request.headers.get('content-type') ?? '')
-    .split(';')
-    .map(part => part.trim());
+  const [declaredType = ''] = (request.headers.get('content-type') ?? '').split(';').map((part) => part.trim());
   const name = fileName(request.headers.get('x-file-name'));
   const contentType = attachmentType(name, declaredType);
   const ext = contentType ? extensionFor(contentType) : null;
   if (!contentType || !ext) {
-    throw new HttpError(
-      400,
-      'Tuetut liitteet: kuvat, PDF, teksti, loki, Markdown, CSV, JSON ja YAML.'
-    );
+    throw new HttpError(400, 'Tuetut liitteet: kuvat, PDF, teksti, loki, Markdown, CSV, JSON ja YAML.');
   }
   const declared = Number(request.headers.get('content-length') ?? '0');
   if (declared > MAX_ATTACHMENT_BYTES) {
@@ -65,7 +60,7 @@ export const POST = route<{ id: string }>({}, async ({ request, params }) => {
     if (reason?.includes('billing account')) {
       throw new HttpError(
         503,
-        'Liitteen tallennus epäonnistui (GCS-laskutus projektissa celssi). Tiketti voidaan silti luoda ilman liitettä.'
+        'Liitteen tallennus epäonnistui (GCS-laskutus projektissa celssi). Tiketti voidaan silti luoda ilman liitettä.',
       );
     }
     throw error;

@@ -1,9 +1,4 @@
-import type {
-  AppSettings,
-  LlmProvider,
-  LocalRunnerStatus,
-  Ticket,
-} from './types.ts';
+import type { AppSettings, LlmProvider, LocalRunnerStatus, Ticket } from './types.ts';
 import { MAX_CONCURRENT_RUNS } from './types.ts';
 
 /** The installation's model choices, one per backend. */
@@ -52,16 +47,11 @@ export function deploymentRunnerExecutor(env: Env): RunnerExecutor {
 }
 
 /** Runs without a tag are treated as cloud (legacy queue rows). */
-export function runExecutorFor(
-  run: Pick<{ runnerExecutor?: RunnerExecutor }, 'runnerExecutor'>
-): RunnerExecutor {
+export function runExecutorFor(run: Pick<{ runnerExecutor?: RunnerExecutor }, 'runnerExecutor'>): RunnerExecutor {
   return run.runnerExecutor ?? 'cloud_run';
 }
 
-export function dispatchClaimsRun(
-  run: Pick<{ runnerExecutor?: RunnerExecutor }, 'runnerExecutor'>,
-  env: Env
-): boolean {
+export function dispatchClaimsRun(run: Pick<{ runnerExecutor?: RunnerExecutor }, 'runnerExecutor'>, env: Env): boolean {
   return runExecutorFor(run) === deploymentRunnerExecutor(env);
 }
 
@@ -82,7 +72,7 @@ export function maxConcurrentRuns(env: Env): number {
  */
 export function runTargetFor(
   settings: Pick<AppSettings, 'runnerTarget'> | null | undefined,
-  ticket?: Pick<Ticket, 'runnerTarget'> | null
+  ticket?: Pick<Ticket, 'runnerTarget'> | null,
 ): RunnerExecutor {
   const target = ticket?.runnerTarget ?? settings?.runnerTarget;
   return target === 'local' ? 'local' : 'cloud_run';
@@ -94,7 +84,7 @@ export const LOCAL_RUNNER_ONLINE_MS = 3 * 60_000;
 /** True while the local dispatcher's heartbeat is fresh. Pure. */
 export function localRunnerOnline(
   status: Pick<LocalRunnerStatus, 'heartbeatAt'> | null | undefined,
-  now: number
+  now: number,
 ): boolean {
   if (!status || typeof status.heartbeatAt !== 'number') return false;
   return now - status.heartbeatAt < LOCAL_RUNNER_ONLINE_MS;
@@ -103,9 +93,9 @@ export function localRunnerOnline(
 /** The local machines whose heartbeat is fresh, by id. Pure. */
 export function onlineRunners<T extends Pick<LocalRunnerStatus, 'heartbeatAt'>>(
   statuses: readonly T[],
-  now: number
+  now: number,
 ): T[] {
-  return statuses.filter(status => localRunnerOnline(status, now));
+  return statuses.filter((status) => localRunnerOnline(status, now));
 }
 
 function cloudModelId(raw: string | undefined): string {
@@ -122,29 +112,16 @@ function cloudModelId(raw: string | undefined): string {
  * Argon implement uses Flash for review. Ticket refine/split use
  * GEMINI_TICKET_MODEL or Flash. Pure.
  */
-export function resolveLlmConfig(
-  env: Env,
-  settings?: LlmSettings | null
-): ResolvedLlmConfig {
+export function resolveLlmConfig(env: Env, settings?: LlmSettings | null): ResolvedLlmConfig {
   const provider = deploymentLlmProvider(env);
   const model =
     provider === 'ollama'
-      ? settings?.localModel?.trim() ||
-        env.OLLAMA_MODEL?.trim() ||
-        env.CLAUDE_MODEL?.trim() ||
-        DEFAULT_GEMINI_MODEL
+      ? settings?.localModel?.trim() || env.OLLAMA_MODEL?.trim() || env.CLAUDE_MODEL?.trim() || DEFAULT_GEMINI_MODEL
       : cloudModelId(settings?.cloudModel ?? env.GEMINI_MODEL);
-  const reviewOverride =
-    env.GEMINI_REVIEW_MODEL?.trim() || env.CLAUDE_REVIEW_MODEL?.trim();
+  const reviewOverride = env.GEMINI_REVIEW_MODEL?.trim() || env.CLAUDE_REVIEW_MODEL?.trim();
   const reviewModel =
-    reviewOverride ||
-    (provider === 'gemini' && model === DEFAULT_GEMINI_MODEL
-      ? DEFAULT_FLASH_MODEL
-      : model);
-  const ticketModel =
-    provider === 'ollama'
-      ? model
-      : env.GEMINI_TICKET_MODEL?.trim() || DEFAULT_FLASH_MODEL;
+    reviewOverride || (provider === 'gemini' && model === DEFAULT_GEMINI_MODEL ? DEFAULT_FLASH_MODEL : model);
+  const ticketModel = provider === 'ollama' ? model : env.GEMINI_TICKET_MODEL?.trim() || DEFAULT_FLASH_MODEL;
 
   return {
     provider,
@@ -153,23 +130,15 @@ export function resolveLlmConfig(
     ticketModel,
     ollamaBaseUrl:
       provider === 'ollama'
-        ? env.OLLAMA_BASE_URL?.trim() ||
-          env.ANTHROPIC_BASE_URL?.trim() ||
-          DEFAULT_OLLAMA_BASE_URL
+        ? env.OLLAMA_BASE_URL?.trim() || env.ANTHROPIC_BASE_URL?.trim() || DEFAULT_OLLAMA_BASE_URL
         : undefined,
-    geminiProject:
-      env.GOOGLE_CLOUD_PROJECT?.trim() ||
-      env.RUNNER_PROJECT_ID?.trim() ||
-      'celssi',
+    geminiProject: env.GOOGLE_CLOUD_PROJECT?.trim() || env.RUNNER_PROJECT_ID?.trim() || 'celssi',
     geminiLocation: env.GOOGLE_CLOUD_GEMINI_LOCATION?.trim() || 'eu',
   };
 }
 
 /** Env vars the runner needs for Gemini or Ollama. */
-export function llmEnvOverrides(
-  config: ResolvedLlmConfig,
-  _deploymentEnv: Env = process.env as Env
-): Record<string, string> {
+export function llmEnvOverrides(config: ResolvedLlmConfig, _deploymentEnv: Env = process.env): Record<string, string> {
   if (config.provider === 'ollama') {
     return {
       OLLAMA_BASE_URL: config.ollamaBaseUrl ?? DEFAULT_OLLAMA_BASE_URL,
@@ -182,10 +151,7 @@ export function llmEnvOverrides(
   };
 }
 
-export function applyLlmEnv(
-  config: ResolvedLlmConfig,
-  target: Env = process.env as Env
-): void {
+export function applyLlmEnv(config: ResolvedLlmConfig, target: Env = process.env): void {
   for (const [key, value] of Object.entries(llmEnvOverrides(config, target))) {
     target[key] = value;
   }

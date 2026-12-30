@@ -30,11 +30,7 @@ export function attachmentBucket() {
   return storage.bucket(ATTACHMENT_BUCKET);
 }
 
-export async function saveAttachmentBytes(
-  objectPath: string,
-  bytes: Buffer,
-  contentType: string
-): Promise<void> {
+export async function saveAttachmentBytes(objectPath: string, bytes: Buffer, contentType: string): Promise<void> {
   const root = localAttachmentsRoot();
   if (root) {
     const file = localPath(objectPath);
@@ -54,9 +50,7 @@ export async function readAttachmentBytes(objectPath: string): Promise<Buffer> {
   if (root) {
     return readFile(localPath(objectPath));
   }
-  const [bytes] = await attachmentBucket()
-    .file(objectPath)
-    .download({ userProject: gcsUserProject() });
+  const [bytes] = await attachmentBucket().file(objectPath).download({ userProject: gcsUserProject() });
   return bytes;
 }
 
@@ -66,9 +60,7 @@ export async function deleteAttachmentFile(objectPath: string): Promise<void> {
     await rm(localPath(objectPath), { force: true });
     return;
   }
-  await attachmentBucket()
-    .file(objectPath)
-    .delete({ ignoreNotFound: true, userProject: gcsUserProject() });
+  await attachmentBucket().file(objectPath).delete({ ignoreNotFound: true, userProject: gcsUserProject() });
 }
 
 export async function deleteAttachmentPrefix(prefix: string): Promise<void> {

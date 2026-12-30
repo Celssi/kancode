@@ -2,7 +2,7 @@
 export function allowedEmails(): string[] {
   return (process.env.NEXT_PUBLIC_ALLOWED_EMAILS ?? '')
     .split(',')
-    .map(email => email.trim().toLowerCase())
+    .map((email) => email.trim().toLowerCase())
     .filter(Boolean);
 }
 

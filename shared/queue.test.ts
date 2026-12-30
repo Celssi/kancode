@@ -16,12 +16,6 @@ test('orderQueue starts high priority first, then the oldest', () => {
     run('high-new', 9, 'high'),
     run('legacy', 3),
     run('high-old', 2, 'high'),
-  ]).map(r => r.id);
-  assert.deepEqual(order, [
-    'high-old',
-    'high-new',
-    'legacy',
-    'normal-new',
-    'low-old',
-  ]);
+  ]).map((r) => r.id);
+  assert.deepEqual(order, ['high-old', 'high-new', 'legacy', 'normal-new', 'low-old']);
 });

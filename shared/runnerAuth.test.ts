@@ -46,15 +46,8 @@ describe('mayGrantTokens', () => {
   const now = 1_000_000_000;
   test('only a running run with a live heartbeat', () => {
     const base = { startedAt: now - 1000, finishedAt: null };
-    assert.ok(
-      mayGrantTokens({ ...base, status: 'running', heartbeatAt: now }, now)
-    );
-    assert.ok(
-      !mayGrantTokens(
-        { ...base, status: 'running', heartbeatAt: now - STALE_RUN_MS - 1 },
-        now
-      )
-    );
+    assert.ok(mayGrantTokens({ ...base, status: 'running', heartbeatAt: now }, now));
+    assert.ok(!mayGrantTokens({ ...base, status: 'running', heartbeatAt: now - STALE_RUN_MS - 1 }, now));
     for (const status of ['queued', 'succeeded', 'failed'] as const) {
       assert.ok(!mayGrantTokens({ ...base, status, heartbeatAt: now }, now));
     }
@@ -66,16 +59,9 @@ describe('mayRequestCi', () => {
   test('a run that succeeded within the window', () => {
     const run = { status: 'succeeded' as const, startedAt: 0 };
     assert.ok(mayRequestCi({ ...run, finishedAt: now - 1000 }, now));
-    assert.ok(
-      !mayRequestCi({ ...run, finishedAt: now - CI_REQUEST_WINDOW_MS - 1 }, now)
-    );
+    assert.ok(!mayRequestCi({ ...run, finishedAt: now - CI_REQUEST_WINDOW_MS - 1 }, now));
     assert.ok(!mayRequestCi({ ...run, finishedAt: null }, now));
-    assert.ok(
-      !mayRequestCi(
-        { status: 'running', startedAt: 0, finishedAt: now - 1000 },
-        now
-      )
-    );
+    assert.ok(!mayRequestCi({ status: 'running', startedAt: 0, finishedAt: now - 1000 }, now));
   });
 });
 
@@ -99,11 +85,7 @@ describe('runnerTokenRequests', () => {
   });
 
   test('references are read-only and grouped by installation', () => {
-    const { references } = runnerTokenRequests(
-      own,
-      ['ACME/lib', 'other/api', 'acme/docs'],
-      projects
-    );
+    const { references } = runnerTokenRequests(own, ['ACME/lib', 'other/api', 'acme/docs'], projects);
     assert.deepEqual(references, [
       {
         installationId: 1,
@@ -116,18 +98,14 @@ describe('runnerTokenRequests', () => {
         permissions: REFERENCE_PERMISSIONS,
       },
     ]);
-    assert.ok(references.every(ref => ref.permissions.contents === 'read'));
+    assert.ok(references.every((ref) => ref.permissions.contents === 'read'));
   });
 
   test('unknown repos and the own repo are not references', () => {
-    const { references } = runnerTokenRequests(
-      own,
-      ['acme/app', 'stranger/repo', 'acme/lib', 'acme/lib'],
-      projects
-    );
+    const { references } = runnerTokenRequests(own, ['acme/app', 'stranger/repo', 'acme/lib', 'acme/lib'], projects);
     assert.deepEqual(
-      references.map(ref => ref.repositories),
-      [['acme/lib']]
+      references.map((ref) => ref.repositories),
+      [['acme/lib']],
     );
   });
 });
@@ -137,14 +115,7 @@ describe('tokenFresh', () => {
   test('needs more than the refresh margin left', () => {
     assert.ok(!tokenFresh(null, now));
     assert.ok(!tokenFresh(undefined, now));
-    assert.ok(
-      tokenFresh(
-        { token: 't', expiresAt: now + TOKEN_REFRESH_MARGIN_MS + 1 },
-        now
-      )
-    );
-    assert.ok(
-      !tokenFresh({ token: 't', expiresAt: now + TOKEN_REFRESH_MARGIN_MS }, now)
-    );
+    assert.ok(tokenFresh({ token: 't', expiresAt: now + TOKEN_REFRESH_MARGIN_MS + 1 }, now));
+    assert.ok(!tokenFresh({ token: 't', expiresAt: now + TOKEN_REFRESH_MARGIN_MS }, now));
   });
 });

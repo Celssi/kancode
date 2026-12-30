@@ -1,13 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  agentServerConfig,
-  McpServerList,
-  mergeSecrets,
-  parsePairs,
-  redactServer,
-  type McpServerSpec,
-} from './mcp.ts';
+import { agentServerConfig, McpServerList, mergeSecrets, parsePairs, redactServer, type McpServerSpec } from './mcp.ts';
 
 const http: McpServerSpec = {
   name: 'docs',
@@ -46,7 +39,7 @@ test('mergeSecrets keeps saved values for empty ones and drops removed keys', ()
       { ...http, headers: { Authorization: '', 'X-New': 'uusi' } },
       { ...stdio, env: {} },
       { ...http, name: 'other', headers: { Token: '' } },
-    ]
+    ],
   );
   assert.deepEqual(merged[0], {
     ...http,
@@ -68,15 +61,9 @@ test('parsePairs reads KEY=VALUE lines', () => {
 
 test('McpServerList rejects reserved and repeated names', () => {
   assert.equal(McpServerList.safeParse([http, stdio]).success, true);
-  assert.equal(
-    McpServerList.safeParse([{ ...http, name: 'kancode' }]).success,
-    false
-  );
+  assert.equal(McpServerList.safeParse([{ ...http, name: 'kancode' }]).success, false);
   assert.equal(McpServerList.safeParse([http, http]).success, false);
-  assert.equal(
-    McpServerList.safeParse([{ ...http, name: 'Iso Nimi' }]).success,
-    false
-  );
+  assert.equal(McpServerList.safeParse([{ ...http, name: 'Iso Nimi' }]).success, false);
 });
 
 test('agentServerConfig maps to the coding agent shape', () => {

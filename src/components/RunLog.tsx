@@ -1,26 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import {
-  Badge,
-  Box,
-  Button,
-  HStack,
-  Spinner,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
+import { Badge, Box, Button, HStack, Spinner, Stack, Text } from '@chakra-ui/react';
 import { LuChevronDown, LuChevronRight } from 'react-icons/lu';
 import type { Run } from '@shared/types';
 import { formatRunCostLabel } from '@shared/runCost';
 import { useRunEvents, useRuns } from '@/lib/firestore';
-import {
-  formatDateTime,
-  PHASE_LABEL,
-  RUN_KIND_LABEL,
-  RUN_STATUS_COLOR,
-  RUN_STATUS_LABEL,
-} from '@/lib/board';
+import { formatDateTime, PHASE_LABEL, RUN_KIND_LABEL, RUN_STATUS_COLOR, RUN_STATUS_LABEL } from '@/lib/board';
 import { formatDuration, runDurationMs, runTotals } from '@/lib/runHistory';
 
 const PAGE = 10;
@@ -41,21 +27,19 @@ function RunEvents({ run }: { run: Run }) {
 
   return (
     <Box
-      bg="bg.muted"
-      borderRadius="lg"
+      bg='bg.muted'
+      borderRadius='lg'
       p={3}
-      maxH="50vh"
-      overflowY="auto"
-      fontFamily="mono"
-      fontSize="xs"
-      whiteSpace="pre-wrap"
-      wordBreak="break-word"
+      maxH='50vh'
+      overflowY='auto'
+      fontFamily='mono'
+      fontSize='xs'
+      whiteSpace='pre-wrap'
+      wordBreak='break-word'
     >
-      {events === null ? <Spinner size="sm" /> : null}
-      {events?.length === 0 ? (
-        <Text color="fg.subtle">Ei vielä tapahtumia.</Text>
-      ) : null}
-      {events?.map(event => (
+      {events === null ? <Spinner size='sm' /> : null}
+      {events?.length === 0 ? <Text color='fg.subtle'>Ei vielä tapahtumia.</Text> : null}
+      {events?.map((event) => (
         <Text
           key={event.id}
           color={
@@ -79,55 +63,42 @@ function RunEvents({ run }: { run: Run }) {
 }
 
 /** One run: a header that opens its log, the error, and the summary. */
-export function RunLog({
-  run,
-  open,
-  onToggle,
-}: {
-  run: Run;
-  open: boolean;
-  onToggle: () => void;
-}) {
+export function RunLog({ run, open, onToggle }: { run: Run; open: boolean; onToggle: () => void }) {
   const active = run.status === 'running' || run.status === 'queued';
   const duration = runDurationMs(run);
   const costLabel = formatRunCostLabel(run);
   return (
     <Stack gap={2}>
       <HStack
-        as="button"
+        as='button'
         gap={2}
-        flexWrap="wrap"
-        fontSize="xs"
-        textAlign="left"
-        cursor="pointer"
+        flexWrap='wrap'
+        fontSize='xs'
+        textAlign='left'
+        cursor='pointer'
         aria-expanded={open}
         onClick={onToggle}
       >
         {open ? <LuChevronDown /> : <LuChevronRight />}
         <Badge colorPalette={RUN_STATUS_COLOR[run.status]}>
-          {active ? <Spinner size="xs" /> : null}
+          {active ? <Spinner size='xs' /> : null}
           {RUN_KIND_LABEL[run.kind]} ·{' '}
-          {run.status === 'running'
-            ? PHASE_LABEL[run.phase]
-            : RUN_STATUS_LABEL[run.status]}
+          {run.status === 'running' ? PHASE_LABEL[run.phase] : RUN_STATUS_LABEL[run.status]}
         </Badge>
-        <Text color="fg.muted">
+        <Text color='fg.muted'>
           {formatDateTime(run.startedAt)}
-          {duration !== null ? ` · ${formatDuration(duration)}` : ''} ·{' '}
-          {run.turns} kierrosta
-          {(run.outputTokens ?? 0) > 0
-            ? ` · ${run.outputTokens} ulos-tokenia`
-            : ''}{' '}
+          {duration !== null ? ` · ${formatDuration(duration)}` : ''} · {run.turns} kierrosta
+          {(run.outputTokens ?? 0) > 0 ? ` · ${run.outputTokens} ulos-tokenia` : ''}{' '}
           {costLabel ? ` · ${costLabel}` : ''}
         </Text>
       </HStack>
       {run.error ? (
-        <Text fontSize="sm" color="red.fg">
+        <Text fontSize='sm' color='red.fg'>
           {run.error}
         </Text>
       ) : null}
       {open && run.summary && !active ? (
-        <Text fontSize="sm" color="fg.muted" whiteSpace="pre-wrap">
+        <Text fontSize='sm' color='fg.muted' whiteSpace='pre-wrap'>
           {run.summary}
         </Text>
       ) : null}
@@ -146,10 +117,10 @@ export function RunHistory({ ticketId }: { ticketId: string }) {
   // null = nothing toggled yet: the newest run is open.
   const [opened, setOpened] = useState<ReadonlySet<string> | null>(null);
   const runs = useRuns(ticketId, count);
-  if (runs === null) return <Spinner size="sm" />;
+  if (runs === null) return <Spinner size='sm' />;
   if (runs.length === 0) {
     return (
-      <Text fontSize="sm" color="fg.subtle">
+      <Text fontSize='sm' color='fg.subtle'>
         Agenttia ei ole vielä ajettu.
       </Text>
     );
@@ -167,28 +138,17 @@ export function RunHistory({ ticketId }: { ticketId: string }) {
 
   return (
     <Stack gap={5}>
-      <Text fontSize="xs" color="fg.muted">
+      <Text fontSize='xs' color='fg.muted'>
         {totals.count}
         {more ? '+' : ''} ajoa
-        {totals.costUsd > 0 ? ` · $${totals.costUsd.toFixed(2)}` : ''} ·{' '}
-        {totals.turns} kierrosta
+        {totals.costUsd > 0 ? ` · $${totals.costUsd.toFixed(2)}` : ''} · {totals.turns} kierrosta
         {totals.failed ? ` · ${totals.failed} epäonnistui` : ''}
       </Text>
-      {runs.map(run => (
-        <RunLog
-          key={run.id}
-          run={run}
-          open={isOpen(run.id)}
-          onToggle={() => toggle(run.id)}
-        />
+      {runs.map((run) => (
+        <RunLog key={run.id} run={run} open={isOpen(run.id)} onToggle={() => toggle(run.id)} />
       ))}
       {more ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          alignSelf="start"
-          onClick={() => setCount(c => c + PAGE)}
-        >
+        <Button size='sm' variant='ghost' alignSelf='start' onClick={() => setCount((c) => c + PAGE)}>
           Näytä vanhemmat ajot
         </Button>
       ) : null}

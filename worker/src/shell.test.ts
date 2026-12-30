@@ -14,6 +14,6 @@ test('must redacts every secret from the command and its output', async () => {
       assert.equal(message.includes('raw-token'), false);
       assert.equal(message.includes('also-encoded'), false);
       return true;
-    }
+    },
   );
 });

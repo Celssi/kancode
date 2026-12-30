@@ -7,8 +7,8 @@ import remarkGfm from 'remark-gfm';
 export function Markdown({ children }: { children: string }) {
   return (
     <Box
-      fontSize="sm"
-      lineHeight="1.6"
+      fontSize='sm'
+      lineHeight='1.6'
       css={{
         '& h1, & h2, & h3': { fontWeight: 600, mt: 3, mb: 1 },
         '& h1': { fontSize: 'lg' },

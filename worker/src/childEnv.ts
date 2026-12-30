@@ -24,9 +24,7 @@ const SECRET_PATTERN = /PRIVATE_KEY|SECRET|PASSWORD|CREDENTIALS|^VAPID_/i;
 const ALLOWED_SECRETS = new Set<string>();
 
 /** `env` without the runner's secrets. Pure. */
-export function agentEnv(
-  env: Record<string, string | undefined>
-): Record<string, string> {
+export function agentEnv(env: Record<string, string | undefined>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined) continue;

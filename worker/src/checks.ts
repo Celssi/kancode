@@ -19,19 +19,14 @@ export async function runSetup(
   commands: string[],
   cwd: string,
   log: EventLog,
-  options: { cache?: boolean } = {}
+  options: { cache?: boolean } = {},
 ): Promise<string> {
   if (commands.length === 0) return '';
-  const fingerprint = options.cache
-    ? await readSetupFingerprint(cwd, commands)
-    : null;
+  const fingerprint = options.cache ? await readSetupFingerprint(cwd, commands) : null;
   if (fingerprint) {
     const stamp = await readFile(setupStampPath(cwd), 'utf8').catch(() => '');
     if (stamp.trim() === fingerprint) {
-      log.add(
-        'status',
-        'Setup ohitettiin: riippuvuudet ennallaan (välimuisti)'
-      );
+      log.add('status', 'Setup ohitettiin: riippuvuudet ennallaan (välimuisti)');
       return '';
     }
   }
@@ -49,11 +44,9 @@ export async function runSetup(
   }
   if (fingerprint) {
     // Only a clean setup may be skipped next time.
-    await (
-      setupLog
-        ? rm(setupStampPath(cwd), { force: true })
-        : writeFile(setupStampPath(cwd), fingerprint)
-    ).catch(() => {});
+    await (setupLog ? rm(setupStampPath(cwd), { force: true }) : writeFile(setupStampPath(cwd), fingerprint)).catch(
+      () => {},
+    );
   }
   return setupLog;
 }
@@ -64,11 +57,7 @@ interface CheckFailure {
 }
 
 /** Runs the test commands one by one; returns the failures. */
-async function runTests(
-  commands: string[],
-  cwd: string,
-  log: EventLog
-): Promise<CheckFailure[]> {
+async function runTests(commands: string[], cwd: string, log: EventLog): Promise<CheckFailure[]> {
   const failures: CheckFailure[] = [];
   for (const command of commands) {
     log.add('tool', `$ ${command}`);
@@ -86,11 +75,7 @@ async function runTests(
 }
 
 /** Runs the batches in order and stops at the first batch with failures. */
-async function runBatches(
-  batches: string[][],
-  cwd: string,
-  log: EventLog
-): Promise<CheckFailure[]> {
+async function runBatches(batches: string[][], cwd: string, log: EventLog): Promise<CheckFailure[]> {
   for (const batch of batches) {
     // A later batch only matters once the earlier one passes.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
@@ -118,11 +103,7 @@ export async function verify(options: {
   let previouslyFailed: string[] = [];
   for (let attempt = 0; attempt <= VERIFY_RETRIES; attempt++) {
     await log.phase('verifying', 'Ajetaan testit');
-    const batches = checkBatches(
-      project.testCommands,
-      previouslyFailed,
-      options.failedFirst ?? false
-    );
+    const batches = checkBatches(project.testCommands, previouslyFailed, options.failedFirst ?? false);
     // Each attempt checks the agent's latest fix.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const failures = await runBatches(batches, repo.dir, log);
@@ -130,13 +111,11 @@ export async function verify(options: {
       log.add('status', 'Testit menivät läpi');
       return;
     }
-    previouslyFailed = failures.map(failure => failure.command);
-    const outputs = failures.map(failure => failure.output);
+    previouslyFailed = failures.map((failure) => failure.command);
+    const outputs = failures.map((failure) => failure.output);
     await repo.saveWip(ticket, 'testit epäonnistuivat');
     if (attempt === VERIFY_RETRIES) {
-      throw new Error(
-        `Testit epäonnistuvat edelleen:\n${outputs.join('\n').slice(-3000)}`
-      );
+      throw new Error(`Testit epäonnistuvat edelleen:\n${outputs.join('\n').slice(-3000)}`);
     }
     log.add('error', 'Testit epäonnistuivat – agentti korjaa');
     await session.prompt(fixChecksPrompt(outputs));

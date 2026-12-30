@@ -49,16 +49,13 @@ export function resolveReferenceRepos(
     description: string;
     referenceRepos?: string[];
   },
-  projects: readonly ReferenceProject[]
+  projects: readonly ReferenceProject[],
 ): string[] {
-  const own = projects.find(project => project.id === ticket.projectId);
+  const own = projects.find((project) => project.id === ticket.projectId);
   const byRepo = new Map(
     projects
-      .filter(project => isValidRepoName(project.repoFullName))
-      .map(project => [
-        project.repoFullName.toLowerCase(),
-        project.repoFullName,
-      ])
+      .filter((project) => isValidRepoName(project.repoFullName))
+      .map((project) => [project.repoFullName.toLowerCase(), project.repoFullName]),
   );
   const byName = new Map<string, string>();
   for (const project of projects) {
@@ -68,14 +65,9 @@ export function resolveReferenceRepos(
   }
   const resolved: string[] = [];
   const seen = new Set<string>();
-  const candidates = [
-    ...(ticket.referenceRepos ?? []),
-    ...parseRepoMentions(ticket.description),
-  ];
+  const candidates = [...(ticket.referenceRepos ?? []), ...parseRepoMentions(ticket.description)];
   for (const raw of candidates) {
-    const repo = raw.includes('/')
-      ? byRepo.get(raw.toLowerCase())
-      : byName.get(raw.toLowerCase());
+    const repo = raw.includes('/') ? byRepo.get(raw.toLowerCase()) : byName.get(raw.toLowerCase());
     if (!repo) continue;
     if (own && repo.toLowerCase() === own.repoFullName.toLowerCase()) continue;
     const key = repo.toLowerCase();
@@ -91,16 +83,12 @@ export function resolveReferenceRepos(
 export function keptReferenceRepos(
   selected: readonly string[],
   projects: readonly Pick<ReferenceProject, 'id' | 'repoFullName'>[],
-  currentProjectId: string
+  currentProjectId: string,
 ): string[] {
   const allowed = new Set(
     projects
-      .filter(
-        project =>
-          project.id !== currentProjectId &&
-          isValidRepoName(project.repoFullName)
-      )
-      .map(project => project.repoFullName)
+      .filter((project) => project.id !== currentProjectId && isValidRepoName(project.repoFullName))
+      .map((project) => project.repoFullName),
   );
   const kept: string[] = [];
   const seen = new Set<string>();
@@ -127,12 +115,8 @@ export function referenceDir(root: string, repoFullName: string): string {
 }
 
 /** Prompt text for the reference checkouts. Null when there are none. */
-export function referenceNote(
-  references: readonly ReferenceCheckout[]
-): string | null {
+export function referenceNote(references: readonly ReferenceCheckout[]): string | null {
   if (references.length === 0) return null;
-  const lines = references.map(
-    ref => `- ${ref.repoFullName} at \`${ref.dir}\``
-  );
+  const lines = references.map((ref) => `- ${ref.repoFullName} at \`${ref.dir}\``);
   return `Reference repositories are checked out read-only so you can follow their patterns. Do not edit them. Make every change only in the main repository:\n${lines.join('\n')}`;
 }

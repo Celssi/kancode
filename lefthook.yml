@@ -1,0 +1,21 @@
+# Git hooks (https://lefthook.dev). Installed by `npm install` via the "prepare" script.
+# Skip once with `git commit --no-verify` / `git push --no-verify`.
+
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,md,yml,yaml}'
+      run: npx oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    lint:
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs}'
+      run: npx oxlint {staged_files}
+    # Whole project: a change can break types in files that were not staged.
+    typecheck:
+      run: npm run typecheck
+
+pre-push:
+  commands:
+    test:
+      run: npm test
