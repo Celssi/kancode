@@ -4,6 +4,9 @@ FROM base AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json* ./
+# prepare runs during npm ci; without this file the installer cannot start.
+# The script itself no-ops when .git is absent (.dockerignore).
+COPY scripts/install-git-hooks.js ./scripts/install-git-hooks.js
 RUN npm ci
 
 FROM base AS builder
