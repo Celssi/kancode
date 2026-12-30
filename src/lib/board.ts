@@ -149,8 +149,8 @@ export function isQueued(ticket: Ticket): boolean {
 }
 
 /**
- * The test-gate warning is shown until the ticket is done. A hold with no
- * files or skips is not one.
+ * The auto-merge hold warning is shown until the ticket is done. A hold
+ * with no files or skips is not one.
  */
 export function testGateVisible(ticket: Pick<Ticket, 'status' | 'testGateHold'>): boolean {
   return ticket.status !== 'done' && testGateHoldsMerge(ticket.testGateHold);

@@ -1,5 +1,7 @@
-// Installs lefthook. Runs from `npm install` (the "prepare" script);
-// does nothing outside a git checkout, e.g. in the Docker build.
+// Installs lefthook. Runs from `npm install` (the "prepare" script).
+// package.json skips this file when it is not in the tree yet (Docker
+// deps layer copies only package.json first). Does nothing outside a
+// git checkout, e.g. in the Docker build (.dockerignore excludes .git).
 const { execFileSync } = require('node:child_process');
 const { existsSync } = require('node:fs');
 const path = require('node:path');

@@ -4,10 +4,12 @@ import { ciActionComment, decideCiAction } from './flow.ts';
 import {
   appendTestGateNote,
   assessRunDiff,
+  gatedPathKind,
   isTestPath,
   preserveTestGateNote,
   settleTestGateHold,
   testGateHoldsMerge,
+  testGateLogLine,
 } from './testGate.ts';
 import type { RunKind } from './types.ts';
 
@@ -168,11 +170,11 @@ test('fix_ci skips and unjustified suppressions hold auto-merge', () => {
 });
 
 test('implement and address_review may change tests without this gate', () => {
-  const kinds: RunKind[] = ['implement', 'address_review', 'resume'];
+  const kinds: RunKind[] = ['implement', 'address_review', 'resume', 'resolve_conflicts'];
   for (const kind of kinds) {
     const gate = assessRunDiff({
       kind,
-      nameStatus: 'M\tsrc/search.test.ts\nD\ttests/old.test.ts\n',
+      nameStatus: 'M\tsrc/search.test.ts\nD\ttests/old.test.ts\nA\tAGENTS.md\nM\t.github/workflows/check.yml\n',
       patch: patch('src/search.ts', ['// eslint-disable-next-line no-explicit-any']),
     });
     assert.equal(gate.hold, false, kind);
@@ -214,4 +216,155 @@ test('the PR note lists the hold and survives a later body rewrite', () => {
   const rewritten = preserveTestGateNote(twice, 'Uusi yhteenveto.');
   assert.match(rewritten, /^Uusi yhteenveto\./);
   assert.match(rewritten, /src\/a\.test\.ts/);
+});
+
+test('gated paths cover agent instructions, CI config and lint config', () => {
+  assert.equal(gatedPathKind('CLAUDE.md'), 'instruction');
+  assert.equal(gatedPathKind('packages/app/AGENTS.md'), 'instruction');
+  assert.equal(gatedPathKind('GEMINI.md'), 'instruction');
+  assert.equal(gatedPathKind('.cursor/rules/repo.mdc'), 'instruction');
+  assert.equal(gatedPathKind('.github/copilot-instructions.md'), 'instruction');
+  assert.equal(gatedPathKind('.github/workflows/check.yml'), 'ci');
+  assert.equal(gatedPathKind('.github/actions/setup/action.yml'), 'ci');
+  assert.equal(gatedPathKind('cloudbuild.yaml'), 'ci');
+  assert.equal(gatedPathKind('infra/cloudbuild.yaml'), 'ci');
+  assert.equal(gatedPathKind('.gitlab-ci.yml'), 'ci');
+  assert.equal(gatedPathKind('eslint.config.mjs'), 'lint');
+  assert.equal(gatedPathKind('packages/app/.oxlintrc.json'), 'lint');
+  assert.equal(gatedPathKind('biome.json'), 'lint');
+  assert.equal(gatedPathKind('.prettierrc'), 'lint');
+  assert.equal(gatedPathKind('tsconfig.json'), 'lint');
+  assert.equal(gatedPathKind('packages/web/tsconfig.build.json'), 'lint');
+  assert.equal(gatedPathKind('.codecov.yml'), 'lint');
+  assert.equal(gatedPathKind('src/search.test.ts'), 'test');
+  assert.equal(gatedPathKind('src/search.ts'), null);
+  assert.equal(gatedPathKind('README.md'), null);
+  assert.equal(gatedPathKind('CONTRIBUTING.md'), null);
+  assert.equal(gatedPathKind('.github/dependabot.yml'), null);
+  assert.equal(gatedPathKind('package.json'), null);
+  assert.equal(gatedPathKind('package-lock.json'), null);
+});
+
+function fixCi(nameStatus: string, added: string[] = []): ReturnType<typeof assessRunDiff> {
+  const path = nameStatus.split('\t')[1]?.split('\n')[0] ?? 'src/a.ts';
+  return assessRunDiff({
+    kind: 'fix_ci',
+    nameStatus,
+    patch: added.length > 0 ? patch(path, added) : '',
+  });
+}
+
+test('fix_ci that edits, deletes, renames or adds agent instruction files holds', () => {
+  const edited = fixCi('M\tCLAUDE.md\n');
+  assert.equal(edited.hold, true);
+  assert.deepEqual(edited.files, ['CLAUDE.md']);
+  assert.match(edited.reason, /agentin ohjetiedostot/i);
+  assert.match(edited.reason, /CLAUDE\.md/);
+  assert.match(testGateLogLine(edited), /agentin ohjetiedostoja/);
+
+  const nested = fixCi('A\tpackages/app/AGENTS.md\n');
+  assert.equal(nested.hold, true);
+  assert.deepEqual(nested.files, ['packages/app/AGENTS.md']);
+
+  const deleted = fixCi('D\tGEMINI.md\n');
+  assert.equal(deleted.hold, true);
+  assert.deepEqual(deleted.files, ['GEMINI.md']);
+
+  const renamed = assessRunDiff({
+    kind: 'fix_ci',
+    nameStatus: 'R100\tAGENTS.md\tpackages/app/AGENTS.md\n',
+    patch: '',
+  });
+  assert.equal(renamed.hold, true);
+  assert.match(renamed.files[0] ?? '', /AGENTS\.md -> packages\/app\/AGENTS\.md/);
+
+  const intoGated = assessRunDiff({
+    kind: 'fix_ci',
+    nameStatus: 'R100\tsrc/notes.md\tAGENTS.md\n',
+    patch: '',
+  });
+  assert.equal(intoGated.hold, true);
+  assert.match(intoGated.files[0] ?? '', /src\/notes\.md -> AGENTS\.md/);
+});
+
+test('fix_ci that edits, deletes, renames or adds CI config holds', () => {
+  const edited = fixCi('M\t.github/workflows/check.yml\n');
+  assert.equal(edited.hold, true);
+  assert.deepEqual(edited.files, ['.github/workflows/check.yml']);
+  assert.match(edited.reason, /CI-asetukset/);
+  assert.match(testGateLogLine(edited), /CI-asetuksia/);
+
+  const added = fixCi('A\t.github/workflows/skip.yml\n');
+  assert.equal(added.hold, true);
+
+  const deleted = fixCi('D\tcloudbuild.yaml\n');
+  assert.equal(deleted.hold, true);
+  assert.deepEqual(deleted.files, ['cloudbuild.yaml']);
+
+  const renamed = assessRunDiff({
+    kind: 'fix_ci',
+    nameStatus: 'R100\t.github/workflows/check.yml\t.github/workflows/ci.yml\n',
+    patch: '',
+  });
+  assert.equal(renamed.hold, true);
+  assert.match(renamed.files[0] ?? '', /check\.yml -> .*ci\.yml/);
+
+  const action = fixCi('A\t.github/actions/setup/action.yml\n');
+  assert.equal(action.hold, true);
+});
+
+test('fix_ci that edits, deletes, renames or adds lint or coverage config holds', () => {
+  const edited = fixCi('M\ttsconfig.json\n');
+  assert.equal(edited.hold, true);
+  assert.deepEqual(edited.files, ['tsconfig.json']);
+  assert.match(edited.reason, /lint-, muotoilu-, tyyppi- tai kattavuusasetukset/);
+  assert.match(testGateLogLine(edited), /tarkistusasetuksia/);
+
+  const nestedLint = fixCi('A\tpackages/app/eslint.config.js\n');
+  assert.equal(nestedLint.hold, true);
+  assert.deepEqual(nestedLint.files, ['packages/app/eslint.config.js']);
+
+  const deleted = fixCi('D\t.oxlintrc.json\n');
+  assert.equal(deleted.hold, true);
+
+  const coverage = fixCi('M\t.codecov.yml\n');
+  assert.equal(coverage.hold, true);
+
+  const renamed = assessRunDiff({
+    kind: 'fix_ci',
+    nameStatus: 'R100\tbiome.json\tpackages/app/biome.json\n',
+    patch: '',
+  });
+  assert.equal(renamed.hold, true);
+  assert.match(renamed.files[0] ?? '', /biome\.json -> packages\/app\/biome\.json/);
+});
+
+test('fix_ci production, package.json and unmatched docs do not hold', () => {
+  for (const nameStatus of [
+    'M\tsrc/search.ts\n',
+    'A\tsrc/fix.ts\n',
+    'M\tpackage.json\n',
+    'M\tpackage-lock.json\n',
+    'M\tREADME.md\n',
+    'A\tCONTRIBUTING.md\n',
+    'M\t.github/dependabot.yml\n',
+    'A\tsrc/search.test.ts\n',
+  ]) {
+    const gate = fixCi(nameStatus);
+    assert.equal(gate.hold, false, nameStatus);
+  }
+});
+
+test('a later clean fix_ci keeps an earlier instruction-file hold', () => {
+  const first = fixCi('M\tCLAUDE.md\n');
+  const stored = settleTestGateHold(null, first);
+  assert.ok(stored);
+  const clean = fixCi('M\tsrc/a.ts\n', ['export const n = 1;']);
+  assert.equal(settleTestGateHold(stored, clean), stored);
+  const again = fixCi('A\t.github/workflows/extra.yml\n');
+  const merged = settleTestGateHold(stored, again);
+  assert.match(merged?.reason ?? '', /CLAUDE\.md/);
+  assert.match(merged?.reason ?? '', /extra\.yml/);
+  assert.match(merged?.reason ?? '', /agentin ohjetiedostot/);
+  assert.match(merged?.reason ?? '', /CI-asetukset/);
 });

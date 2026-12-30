@@ -5,7 +5,7 @@ import { LuShieldAlert } from 'react-icons/lu';
 import type { TestGateHold } from '@shared/types';
 import { Markdown } from '@/components/Markdown';
 
-/** Why a fix_ci run stopped automatic merge. */
+/** Why a fix_ci run stopped automatic merge (tests, instructions or check config). */
 export function TestGatePanel({ hold }: { hold: TestGateHold }) {
   return (
     <Box borderWidth='1px' borderColor='orange.muted' bg='orange.subtle' borderRadius='xl' p={3} mb={5}>

@@ -95,6 +95,7 @@ gcloud scheduler jobs create http kancode-tick --project=celssi --location=europ
 - **Riippuvuudet:** tiketille voi valita saman projektin tikettejä, joiden pitää valmistua ensin. Jos käynnistät tiketin, jonka riippuvuudet ovat kesken, se jää Todo-sarakkeeseen odottamaan. Agentti aloittaa, kun viimeinen riippuvuus on valmis. Silmukat estetään.
 - **Liitteet:** kuvat (PNG, JPEG, WebP, GIF) ja dokumentit (PDF, teksti/loki, Markdown, CSV, JSON, YAML), enintään 10 Mt. Agentti lukee ne Read-työkalulla.
 - **Poisto:** tiketin poisto pysäyttää ajon, sulkee keskeneräisen PR:n, poistaa haaran sekä ajot, keskustelun ja liitteet. Projektin irrotus tekee saman kaikille projektin tiketeille.
+- **CI-korjauksen auto-merge:** jos `fix_ci`-ajo muuttaa olemassa olevia testejä, lisää ohituksia, tai muokkaa, poistaa, nimeää uudelleen tai lisää agentin ohjetiedostoja (`CLAUDE.md`, `AGENTS.md` yms.), CI-asetuksia tai lint-/muotoilu-/tyyppi-/kattavuusasetuksia, automaattinen merge pysähtyy ihmisen tarkistettavaksi. Toteutus- ja katselmointikorjausajot eivät jää tähän porttiin. Aiempi pysäytys säilyy, vaikka myöhempi CI-korjaus olisi siisti.
 
 ## Tarkistukset
 

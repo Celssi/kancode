@@ -20,7 +20,7 @@
     "runner:local": "node --env-file=.env.local worker/src/dispatchLoop.ts",
     "sync-firestore-rules": "node scripts/sync-firestore-rules.js",
     "generate:pwa": "python3 scripts/generate-icons.py",
-    "prepare": "node scripts/install-git-hooks.js",
+    "prepare": "[ ! -f scripts/install-git-hooks.js ] || node scripts/install-git-hooks.js",
     "dev:local": "concurrently -k -n web,runner -c blue,magenta \"npm:dev\" \"npm:runner:local\""
   },
   "dependencies": {

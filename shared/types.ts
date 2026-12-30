@@ -157,13 +157,18 @@ export interface TestGateSkip {
 }
 
 /**
- * A fix_ci run changed existing tests or added skips or suppressions.
+ * A fix_ci run changed existing tests, agent instructions, CI or
+ * lint/format/typecheck config, or added skips or suppressions.
  * Auto-merge stays held until a person merges the PR.
  */
 export interface TestGateHold {
   /** Finnish explanation, including the files and skips. */
   reason: string;
-  /** Existing test files the run modified or deleted. */
+  /**
+   * Gated files the run modified or deleted, and instruction / CI /
+   * lint-config files it added or renamed. Stored as path strings so an
+   * older hold without the newer groups still works.
+   */
   files: string[];
   /** Skip or suppression lines the run added. */
   skips: TestGateSkip[];
@@ -195,8 +200,9 @@ export interface Ticket {
   /** The latest automated code review of the PR. */
   review?: TicketReview | null;
   /**
-   * Set when a fix_ci run weakened tests or checks. Auto-merge is held
-   * even when CI is green and the review approved.
+   * Set when a fix_ci run weakened tests, agent instructions, CI config
+   * or lint/typecheck config. Auto-merge is held even when CI is green
+   * and the review approved. A later clean fix_ci must not clear this.
    */
   testGateHold?: TestGateHold | null;
   /** The risk assessment made before the implementation. */

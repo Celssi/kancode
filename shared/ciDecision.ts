@@ -26,9 +26,10 @@ export function decideCiAction(input: {
   attempts: number;
   conflict?: boolean;
   /**
-   * A fix_ci run changed existing tests or added skips. Auto-merge is held
-   * the same way as a blocking review. Implementation and address_review
-   * runs do not set this.
+   * A fix_ci run changed existing tests, agent instructions, CI or
+   * check-config files, or added skips. Auto-merge is held the same way
+   * as a blocking review. Implementation and address_review runs do not
+   * set this.
    */
   testGateHold?: boolean;
 }): CiAction {

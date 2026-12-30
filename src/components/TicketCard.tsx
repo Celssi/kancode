@@ -222,7 +222,7 @@ function CardBadges({
       ) : null}
       {testGateVisible(ticket) ? (
         <Badge size='sm' colorPalette='orange' variant='subtle'>
-          Testit: tarkistettava
+          Merge: tarkistettava
         </Badge>
       ) : null}
       {images > 0 ? (
