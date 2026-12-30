@@ -61,7 +61,7 @@ export function ticketPrompt(input: {
     parts.push(
       `The pull request for this ticket is open and CI FAILED. Your job now is to make CI pass. The branch already contains the earlier implementation.
 
-Fix the root cause in production code. Do not make CI pass by weakening or deleting tests, skipping tests (\`.skip\`, \`.only\`, \`xit\`, \`xdescribe\`), or loosening lint or type checks (\`eslint-disable\`, \`oxlint-disable\`, \`@ts-expect-error\`, \`@ts-ignore\`). If this run modifies or deletes existing test files, or adds those skips or suppressions, Kancode stops automatic merge and leaves the pull request for a person to review and merge.
+Fix the root cause in production code. Do not make CI pass by weakening or deleting tests, skipping tests (\`.skip\`, \`.only\`, \`xit\`, \`xdescribe\`), loosening lint or type checks (\`eslint-disable\`, \`oxlint-disable\`, \`@ts-expect-error\`, \`@ts-ignore\`), or changing the rules this work is judged by: agent instruction files (\`CLAUDE.md\`, \`AGENTS.md\` and equivalents), CI configuration (GitHub Actions, \`cloudbuild.yaml\` and similar), or lint, format, type-check and coverage config (ESLint, oxlint, Biome, Prettier, tsconfig, coverage thresholds). If this run modifies, deletes or renames existing test files; adds those skips or suppressions; or changes, deletes, renames or adds those instruction, CI or check-config files (including a nested \`AGENTS.md\` or lint config that would override the root one), Kancode stops automatic merge and leaves the pull request for a person to review and merge.
 
 Failure report:\n\n${run.context}`,
     );

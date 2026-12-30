@@ -27,8 +27,9 @@ import type { AgentSession } from './session.ts';
 
 /**
  * The fix_ci diff against the run's starting commit. A clean run keeps an
- * earlier hold; a run that touched tests records a new one. The ticket is
- * still in progress here, so CI cannot merge before the hold is saved.
+ * earlier hold; a run that touched tests, agent instructions, CI or
+ * check-config files records a new one. The ticket is still in progress
+ * here, so CI cannot merge before the hold is saved.
  */
 export async function fixCiGate(
   repo: RepoSession,
@@ -61,8 +62,9 @@ export async function askUser(
   if (await repo.commitAll(`WIP: ${ticket.title}\n\nKancode ticket ${ticket.id}`)) {
     await repo.push();
   }
-  // A fix_ci pause can already have weakened tests. Record that before the
-  // ticket leaves in_progress, or the next green CI would merge it.
+  // A fix_ci pause can already have weakened tests or check config. Record
+  // that before the ticket leaves in_progress, or the next green CI would
+  // merge it.
   const gate = baseSha ? await fixCiGate(repo, baseSha, ticket, ctx.log) : null;
   if (gate?.tripped && gate.stored && ticket.prNumber) {
     await noteTestGateOnPull(project, ticket.prNumber, gate.stored.reason, ctx.log);
